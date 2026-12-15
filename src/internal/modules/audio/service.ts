@@ -3,7 +3,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { messageOf } from '../../shared/errors.ts';
+import { AppError, messageOf } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 import { parseJson } from '../../shared/json.ts';
 import { mediaDuration, runTool } from '../render/service.ts';
 import type { TimedLine, Timeline } from '../timeline/model.ts';
@@ -16,7 +17,7 @@ const SAMPLE_RATE = 24000;
 /** Voice every line, lay the lines out on the film's clock and mix them with the score. */
 export async function prepareVoice({ projectDir, provider, voice, hintSeconds, music, musicVolumeDb, log, shouldAbort = () => false }: VoiceInput): Promise<VoiceResult> {
   const lines = readNarration(projectDir);
-  if (!lines.length) throw new Error('narration.json tidak berisi teks yang bisa diucapkan');
+  if (!lines.length) throw new AppError('errors.audio.noNarration');
   const voiceDir = path.join(projectDir, 'voice');
   fs.mkdirSync(voiceDir, { recursive: true });
   const manifestPath = path.join(voiceDir, 'manifest.json');
@@ -25,18 +26,18 @@ export async function prepareVoice({ projectDir, provider, voice, hintSeconds, m
   let synthChars = 0;
   const clips = [];
   for (const [index, line] of lines.entries()) {
-    if (shouldAbort()) throw new Error('dibatalkan');
+    if (shouldAbort()) throw new AppError('errors.llm.cancelled');
     const hash = crypto.createHash('sha256').update(`${voice ?? ''}\n${line.text}`).digest('hex').slice(0, 16);
     let cached: CachedClip | undefined = manifest[line.id];
     if (cached?.hash !== hash || !fs.existsSync(path.join(voiceDir, cached.file))) {
-      log(`TTS ${index + 1}/${lines.length}: ${line.text.slice(0, 70)}`);
+      log(t('logs.audio.tts', { index: index + 1, total: lines.length, text: line.text.slice(0, 70) }));
       cached = { hash, file: `${line.id}.mp3` };
       fs.writeFileSync(path.join(voiceDir, cached.file), await synthesize(provider, line.text, voice));
       synthChars += line.text.length;
     }
     const file = path.join(voiceDir, cached.file);
     const seconds = mediaDuration(file);
-    if (!seconds) throw new Error(`TTS menghasilkan audio tanpa durasi untuk "${line.id}"`);
+    if (!seconds) throw new AppError('errors.audio.ttsNoDuration', { id: line.id });
     cached.pauses ??= await detectPauses(file);
     manifest[line.id] = cached;
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
@@ -44,7 +45,7 @@ export async function prepareVoice({ projectDir, provider, voice, hintSeconds, m
   }
 
   const timeline = layOut(clips, hintSeconds);
-  log(`durasi final ${timeline.duration.toFixed(1)} s dari ${clips.length} baris (petunjuk ${hintSeconds} s; audio yang menentukan)`);
+  log(t('logs.audio.finalDuration', { seconds: timeline.duration.toFixed(1), lines: clips.length, hint: hintSeconds }));
 
   const outDir = path.join(projectDir, 'out');
   fs.mkdirSync(outDir, { recursive: true });
@@ -92,7 +93,7 @@ async function mixNarration({ timeline: { duration, lines }, files, music, music
     onLine: (line) => log(`ffmpeg · ${line}`),
     shouldAbort
   });
-  if (code !== 0) throw new Error('gagal menyusun mix narasi dengan ffmpeg');
+  if (code !== 0) throw new AppError('errors.audio.mixFailed');
   fs.renameSync(temp, mixPath);
 }
 
@@ -105,11 +106,11 @@ export async function generateMusic({ provider, prompt, seconds, out, log }: { p
     // The model fades in and out; looping the raw file would put silence under the voice.
     const trim = 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.15';
     const { code } = await runTool({ cmd: 'ffmpeg', args: ['-y', '-hide_banner', '-loglevel', 'error', '-i', raw, '-af', `${trim},areverse,${trim},areverse`, '-ac', '2', '-ar', '44100', out], timeoutMs: 120_000 });
-    if (code !== 0 || !mediaDuration(out)) throw new Error('berkas hasil tidak bisa dipakai');
-    log(`musik: ${mediaDuration(out)?.toFixed(0)} s`);
+    if (code !== 0 || !mediaDuration(out)) throw new AppError('errors.audio.musicBad');
+    log(t('logs.audio.music', { seconds: mediaDuration(out)?.toFixed(0) ?? '' }));
     return out;
   } catch (error) {
-    log(`musik dilewati: ${messageOf(error)}`);
+    log(t('logs.audio.musicSkipped', { reason: messageOf(error) }));
     return null;
   } finally {
     fs.rmSync(raw, { force: true });

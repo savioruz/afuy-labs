@@ -5,7 +5,8 @@
 //                    └─▶ art agent: art.js  ─┴─▶ scene agents: scenes/<id>.js ─▶ check ─▶ repair
 //
 // Every finished file is recorded, so a retry continues with what is missing.
-import { messageOf } from '../../shared/errors.ts';
+import { AppError, messageOf } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 import { mapPool } from '../../shared/pool.ts';
 import { writeCaptions } from '../captions/service.ts';
 import type { ProjectImage } from '../images/model.ts';
@@ -43,9 +44,9 @@ export async function authorFilm(input: AuthorInput): Promise<{ scenes: number; 
   let plan = readPlan(projectDir);
   if (!plan || note) {
     plan = await makePlan(input, client, plan, state);
-    log(`rencana: ${plan.scenes.length} adegan, ${plan.narration.length} baris narasi, ${plan.images.length} gambar, ${plan.sources.length} sumber`);
+    log(t('logs.authoring.plan', { scenes: plan.scenes.length, lines: plan.narration.length, images: plan.images.length, sources: plan.sources.length }));
   } else {
-    log(`melanjutkan rencana yang ada: ${state.scenes.length}/${plan.scenes.length} adegan selesai`);
+    log(t('logs.authoring.resumePlan', { done: state.scenes.length, total: plan.scenes.length }));
   }
 
   const timeline = estimateTimeline(plan.narration, input.durationS);
@@ -59,7 +60,7 @@ export async function authorFilm(input: AuthorInput): Promise<{ scenes: number; 
   const studio: Studio = { input, client, plan: { ...plan, scenes }, timeline, images, state, note };
   const open = scenes.filter((scene) => !state.scenes.includes(scene.id));
   if (open.length) {
-    log(`${open.length} subagent adegan, ${Math.min(input.subagents, open.length)} paralel: ${open.map((scene) => scene.id).join(', ')}`);
+    log(t('logs.authoring.subagents', { open: open.length, parallel: Math.min(input.subagents, open.length), list: open.map((scene) => scene.id).join(', ') }));
     await drawScenes(studio, open, {});
   }
   await checkFilm(studio);
@@ -90,7 +91,7 @@ function meteredClient({ agent, log, onUsage, shouldAbort }: AuthorInput): LlmCl
 
 async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPlan | null, state: AuthorState): Promise<FilmPlan> {
   const { projectDir, durationS, language, web, log, shouldAbort } = input;
-  log(previous ? 'planner merevisi rencana' : 'planner meriset dan menyusun rencana');
+  log(previous ? t('logs.authoring.planningRevision') : t('logs.authoring.planningNew'));
   const research = { found: 0, opened: 0 };
   let accepted: { plan: FilmPlan; redraw: Redraw } | null = null;
   await runAgent({
@@ -105,7 +106,7 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
   });
   // TypeScript does not see assignments made in callbacks.
   const result = accepted as { plan: FilmPlan; redraw: Redraw } | null;
-  if (!result) throw new Error('Planner tidak menghasilkan rencana yang valid. Coba retry atau ganti model agent.');
+  if (!result) throw new AppError('errors.authoring.noPlan');
 
   const { plan, redraw } = result;
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -165,7 +166,7 @@ async function drawArt(input: AuthorInput, client: LlmClient, plan: FilmPlan, st
     log,
     shouldAbort
   });
-  assertUsable('Arah visual (src/art.js)', finished, problems);
+  assertUsable(t('errors.authoring.artLabel'), finished, problems);
   state.art = true;
   saveState(projectDir, state);
 }
@@ -180,19 +181,19 @@ async function drawScenes(studio: Studio, scenes: PlannedScene[], known: Record<
     const started = Date.now();
     try {
       const window = windows.find((item) => item.id === scene.id);
-      if (!window) throw new Error('adegan tidak punya waktu di timeline');
+      if (!window) throw new AppError('errors.authoring.sceneNoWindow');
       await drawScene(studio, system, scene, window, known[scene.id] ?? []);
       state.scenes = [...new Set([...state.scenes, scene.id])];
       saveState(input.projectDir, state);
-      input.log(`adegan ${scene.id} selesai · ${((Date.now() - started) / 1000).toFixed(0)} s`);
+      input.log(t('logs.authoring.sceneDone', { id: scene.id, seconds: ((Date.now() - started) / 1000).toFixed(0) }));
       return null;
     } catch (error) {
-      input.log(`adegan ${scene.id} gagal: ${messageOf(error)}`);
+      input.log(t('logs.authoring.sceneFailed', { id: scene.id, reason: messageOf(error) }));
       return messageOf(error);
     }
   });
   const failed = failures.filter((failure) => failure !== null);
-  if (failed.length) throw new Error(`${failed.length} dari ${scenes.length} adegan gagal; retry hanya mengulang yang gagal. ${failed[0]}`);
+  if (failed.length) throw new AppError('errors.authoring.scenesFailed', { failed: failed.length, total: scenes.length, reason: failed[0] });
 }
 
 async function drawScene({ input, client, plan, timeline, images, note }: Studio, system: string, scene: PlannedScene, window: { start: number; end: number }, known: Problem[]) {
@@ -202,7 +203,7 @@ async function drawScene({ input, client, plan, timeline, images, note }: Studio
   // A second, fresh agent often solves what the first one got stuck on.
   for (const attempt of [1, 2]) {
     const finished = await runAgent({
-      name: attempt === 1 ? scene.id : `${scene.id} (ulang)`,
+      name: attempt === 1 ? scene.id : `${scene.id} #2`,
       client,
       system,
       task: sceneTask({
@@ -227,7 +228,7 @@ async function drawScene({ input, client, plan, timeline, images, note }: Studio
     });
     if (finished || usable(problems)) return;
   }
-  assertUsable(`Adegan "${scene.id}"`, false, problems);
+  assertUsable(t('errors.authoring.sceneLabel', { id: scene.id }), false, problems);
 }
 
 /** Draw the whole film once; scenes that only break together with the others get one repair. */
@@ -243,17 +244,17 @@ async function checkFilm(studio: Studio) {
     const scenes = plan.scenes.filter((scene) => ids.includes(scene.id));
     state.scenes = state.scenes.filter((id) => !ids.includes(id));
     saveState(input.projectDir, state);
-    input.log(`perbaikan: ${ids.join(', ')}`);
+    input.log(t('logs.authoring.repair', { list: ids.join(', ') }));
     await drawScenes(studio, scenes, Object.fromEntries(broken));
     broken = await inspect();
   }
-  if (broken.length) throw new Error(`Film belum bisa dirender: ${broken[0][0]}: ${broken[0][1][0].text}`);
-  input.log(`pemeriksaan film lolos: ${plan.scenes.length} adegan`);
+  if (broken.length) throw new AppError('errors.authoring.filmNotRenderable', { scene: broken[0][0], reason: broken[0][1][0].text });
+  input.log(t('logs.authoring.filmChecked', { n: plan.scenes.length }));
 }
 
 const usable = (problems: Problem[] | null) => problems !== null && !problems.some((problem) => problem.fatal);
 
 function assertUsable(label: string, finished: boolean, problems: Problem[] | null) {
   if (finished || usable(problems)) return;
-  throw new Error(`${label} belum bisa digambar: ${problems?.find((problem) => problem.fatal)?.text ?? 'agent tidak menulis berkas'}`);
+  throw new AppError('errors.authoring.notDrawable', { label, reason: problems?.find((problem) => problem.fatal)?.text ?? t('errors.authoring.agentNoFile') });
 }

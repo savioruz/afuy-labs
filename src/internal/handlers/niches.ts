@@ -3,6 +3,8 @@ import { classifyTopic } from '../modules/assist/service.ts';
 import { countInbox, countUnassigned, deleteNiche, deleteTopic, findNiche, findTopic, listNiches, listTopics } from '../modules/niches/repository.ts';
 import { applyClassification, createNiche, createTopic, setTopicStatus, updateNiche, updateTopic } from '../modules/niches/service.ts';
 import { getSettings } from '../modules/settings/repository.ts';
+import { AppError } from '../shared/errors.ts';
+import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
 
 export const load = (({ url }) => {
@@ -20,33 +22,33 @@ export const actions = {
     respond(async () => {
       const { name, description } = await read(request);
       createNiche({ name, description });
-      return { ok: 'Niche ditambahkan.' };
+      return { ok: t('niches.ok.create') };
     }),
 
   updateNiche: ({ request }) =>
     respond(async () => {
       const { id, name, description } = await read(request);
       updateNiche(Number(id), { name, description });
-      return { ok: 'Niche diperbarui.' };
+      return { ok: t('niches.ok.update') };
     }),
 
   deleteNiche: ({ request }) =>
     respond(async () => {
       deleteNiche(Number((await read(request)).id));
-      return { ok: 'Niche dihapus; topiknya tetap ada tanpa niche.' };
+      return { ok: t('niches.ok.deleteNiche') };
     }),
 
   addTopic: ({ request }) =>
     respond(async () => {
       const { topic, nicheId } = await read(request);
-      return { ok: `Topik #${createTopic({ topic, nicheId })} ditambahkan.` };
+      return { ok: t('niches.ok.addTopic', { id: createTopic({ topic, nicheId }) }) };
     }),
 
   classify: ({ request }) =>
     respond(async () => {
       const id = Number((await read(request)).id);
       const topic = findTopic(id);
-      if (!topic) throw new Error('Topik tidak ditemukan.');
+      if (!topic) throw new AppError('errors.topic.notFound');
       const result = await classifyTopic({ topic: topic.topic, niches: listNiches(), language: getSettings().default_language });
       const { nicheId, created } = applyClassification(id, result);
       const { confidence, reason, title, brief, duration, classifier } = result;
@@ -57,19 +59,19 @@ export const actions = {
     respond(async () => {
       const { id, status } = await read(request);
       setTopicStatus(Number(id), String(status));
-      return { ok: 'Status topik diperbarui.' };
+      return { ok: t('niches.ok.topicStatus') };
     }),
 
   updateTopic: ({ request }) =>
     respond(async () => {
       const { id, topic, nicheId } = await read(request);
       updateTopic(Number(id), { topic, nicheId });
-      return { ok: 'Topik diperbarui.' };
+      return { ok: t('niches.ok.topicUpdated') };
     }),
 
   deleteTopic: ({ request }) =>
     respond(async () => {
       deleteTopic(Number((await read(request)).id));
-      return { ok: 'Topik dihapus.' };
+      return { ok: t('niches.ok.deleteTopic') };
     })
 } satisfies Actions;

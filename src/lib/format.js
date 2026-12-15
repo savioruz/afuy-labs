@@ -1,20 +1,29 @@
-/** Presentation helpers shared by pages. */
+/** Presentation helpers shared by pages. All language-specific text comes from the catalogue. */
+import { intlLocale, translate } from './i18n/index.ts';
+
+/** Tones for status tags; labels come from the `status.<value>` messages. */
 export const STATUS = {
-  draft: { label: 'Draf', tone: 'gray' },
-  queued: { label: 'Antre', tone: 'gray' },
-  running: { label: 'Berjalan', tone: 'blue' },
-  awaiting_review: { label: 'Tunggu review', tone: 'purple' },
-  ready_for_review: { label: 'Siap ditinjau', tone: 'teal' },
-  changes_requested: { label: 'Minta revisi', tone: 'magenta' },
-  approved: { label: 'Disetujui', tone: 'green' },
-  archived: { label: 'Arsip', tone: 'gray' },
-  failed: { label: 'Gagal', tone: 'red' },
-  cancelled: { label: 'Dibatalkan', tone: 'gray' },
-  done: { label: 'Selesai', tone: 'green' }
+  draft: { tone: 'gray' },
+  queued: { tone: 'gray' },
+  running: { tone: 'blue' },
+  awaiting_review: { tone: 'purple' },
+  ready_for_review: { tone: 'teal' },
+  changes_requested: { tone: 'magenta' },
+  approved: { tone: 'green' },
+  archived: { tone: 'gray' },
+  failed: { tone: 'red' },
+  cancelled: { tone: 'gray' },
+  done: { tone: 'green' }
 };
 
-const DATE = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-const DATE_SHORT = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' });
+const dateFormatters = new Map();
+function formatter(locale, withTime) {
+  const key = `${locale}:${withTime}`;
+  if (!dateFormatters.has(key)) {
+    dateFormatters.set(key, new Intl.DateTimeFormat(intlLocale(locale), withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }));
+  }
+  return dateFormatters.get(key);
+}
 
 /** SQLite datetime('now') is UTC without a zone marker. */
 function toDate(value) {
@@ -24,23 +33,26 @@ function toDate(value) {
   return new Date(text.includes('T') ? text : `${text.replace(' ', 'T')}Z`);
 }
 
-export function fmtDate(value) {
+export function fmtDate(value, locale = 'id') {
   const date = toDate(value);
-  return date && !Number.isNaN(date.getTime()) ? DATE.format(date) : '—';
+  return date && !Number.isNaN(date.getTime()) ? formatter(locale, true).format(date) : '—';
 }
 
-export function fmtDay(value) {
+export function fmtDay(value, locale = 'id') {
   const date = toDate(value);
-  return date && !Number.isNaN(date.getTime()) ? DATE_SHORT.format(date) : '—';
+  return date && !Number.isNaN(date.getTime()) ? formatter(locale, false).format(date) : '—';
 }
 
-export function fmtDuration(ms) {
+export function fmtDuration(ms, locale = 'id') {
   if (ms == null || !Number.isFinite(Number(ms))) return '—';
+  const s = translate(locale, 'common.seconds');
+  const m = translate(locale, 'common.minutes');
+  const h = translate(locale, 'common.hours');
   const seconds = Math.round(Number(ms) / 1000);
-  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 60) return `${seconds} ${s}`;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} m ${seconds % 60} s`;
-  return `${Math.floor(minutes / 60)} j ${minutes % 60} m`;
+  if (minutes < 60) return `${minutes} ${m} ${seconds % 60} ${s}`;
+  return `${Math.floor(minutes / 60)} ${h} ${minutes % 60} ${m}`;
 }
 
 export function money(value) {

@@ -4,11 +4,12 @@ import { suggestBrief, suggestSetup } from '../modules/assist/service.ts';
 import { listNiches } from '../modules/niches/repository.ts';
 import { findPreset } from '../modules/presets/repository.ts';
 import { listStyleOptions } from '../modules/styles/repository.ts';
-import { messageOf } from '../shared/errors.ts';
+import { AppError, messageOf } from '../shared/errors.ts';
+import { t } from '../shared/i18n.ts';
 
 export const POST: RequestHandler = async ({ request }) => {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body) return json({ error: 'Permintaan tidak valid.' }, { status: 400 });
+  if (!body) return json({ error: t('errors.video.suggestInvalid') }, { status: 400 });
   try {
     return json(await (body.mode === 'auto' ? setup(body) : brief(body)));
   } catch (error) {
@@ -23,8 +24,8 @@ function brief(body: Record<string, unknown>) {
 
 function setup(body: Record<string, unknown>) {
   const preset = findPreset(Number(body.presetId));
-  if (!preset?.enabled) throw new Error('Preset platform tidak valid.');
+  if (!preset?.enabled) throw new AppError('errors.video.presetInvalid');
   const styles = listStyleOptions();
-  if (!styles.length) throw new Error('Belum ada style aktif. Sinkronkan library dulu.');
+  if (!styles.length) throw new AppError('errors.video.noStylesActive');
   return suggestSetup({ topic: parseTopic(body.topic), styles, niches: listNiches(), presetName: preset.name });
 }

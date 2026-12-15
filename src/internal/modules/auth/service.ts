@@ -1,5 +1,6 @@
 // Single-user local auth: scrypt password hash, random session token in an httpOnly cookie.
 import crypto from 'node:crypto';
+import { AppError } from '../../shared/errors.ts';
 import type { Credentials } from './dto.ts';
 import { SESSION_DAYS, type Session, type SessionUser } from './model.ts';
 import { countUsers, findSessionUser, findUser, insertSession, insertUser } from './repository.ts';
@@ -29,7 +30,7 @@ function openSession(userId: number): Session {
 
 /** Create the only account of this studio and sign it in. */
 export function register({ username, password }: Credentials): Session {
-  if (countUsers() > 0) throw new Error('Akun sudah ada. Webkit ini hanya untuk satu pengguna.');
+  if (countUsers() > 0) throw new AppError('errors.auth.exists');
   return openSession(insertUser(username, hashPassword(password)));
 }
 

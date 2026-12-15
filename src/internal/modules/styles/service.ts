@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config, paths, toDataRef } from '../../shared/config.ts';
 import { tx } from '../../shared/db.ts';
+import { AppError } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 import { toStyleMetadata, type LibraryStyleMeta } from './dto.ts';
 import type { DiffLine, LibraryInfo, StyleVersion } from './model.ts';
 import { findActiveVersion, findLatestVersion, findStyle, findStyleBySlug, findVersion, insertStyle, insertVersion, listVersions, saveStyleMetadata, setActiveVersion } from './repository.ts';
@@ -22,7 +24,7 @@ export function libraryInfo(): LibraryInfo {
 /** Read every styles/<slug>/style.json into the styles table. Content changes become a new version. */
 export function syncStyles() {
   const { exists, commit } = libraryInfo();
-  if (!exists) throw new Error(`Library tidak ditemukan di ${config.lemoDir}. Jalankan scripts/setup.sh atau set LEMO_DIR.`);
+  if (!exists) throw new AppError('errors.style.libraryMissing', { dir: config.lemoDir });
   const dir = path.join(config.lemoDir, 'styles');
   let created = 0;
   let updated = 0;
@@ -34,13 +36,13 @@ export function syncStyles() {
     const content = fs.readFileSync(contentPath, 'utf8');
     const existing = findStyleBySlug(slug);
     if (!existing) {
-      createVersion(insertStyle(meta), content, `Impor library ${commit ?? ''}`.trim());
+      createVersion(insertStyle(meta), content, t('styles.changeNote.import', { commit: commit ?? '' }).trim());
       created += 1;
       continue;
     }
     saveStyleMetadata(existing.id, meta);
     if (findLatestVersion(existing.id)?.content_hash !== sha256(content)) {
-      createVersion(existing.id, content, `Sinkron library ${commit ?? ''}`.trim());
+      createVersion(existing.id, content, t('styles.changeNote.sync', { commit: commit ?? '' }).trim());
       updated += 1;
     }
   }
@@ -81,7 +83,7 @@ export function createVersion(styleId: number, content: string, note: string, so
 /** Rollback appends a copy of an older version, keeping the whole history. */
 export function rollbackVersion(styleId: number, versionId: number): number {
   const source = requireVersion(styleId, versionId);
-  return createVersion(styleId, versionContent(source), `Rollback ke versi ${source.version_no}`, source.id);
+  return createVersion(styleId, versionContent(source), t('styles.changeNote.rollback', { version: source.version_no }), source.id);
 }
 
 export function activateVersion(styleId: number, versionId: number) {
@@ -97,7 +99,7 @@ export function styleWithVersions(styleId: number) {
 
 function requireVersion(styleId: number, versionId: number): StyleVersion {
   const version = findVersion(styleId, versionId);
-  if (!version) throw new Error('Versi tidak ditemukan.');
+  if (!version) throw new AppError('errors.style.versionMissing');
   return version;
 }
 
@@ -112,7 +114,7 @@ export function diffLines(before: string, after: string): DiffLine[] {
   const max = 1600;
   if (a.length > max || b.length > max) {
     return [
-      { type: 'same', text: `… file terlalu panjang untuk diff (${a.length} vs ${b.length} baris)` },
+      { type: 'same', text: t('styles.diffTooLong', { a: a.length, b: b.length }) },
       { type: 'del', text: '…' },
       { type: 'add', text: '…' }
     ];

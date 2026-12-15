@@ -1,6 +1,7 @@
 // Credentials at rest: AES-256-GCM, key from env or a 0600 file next to the database.
 // The key never lives in SQLite, so a copied studio.db alone cannot reveal a secret.
 import crypto from 'node:crypto';
+import { AppError } from './errors.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.ts';
@@ -12,14 +13,14 @@ function loadKey() {
   const fromEnv = process.env.STUDIO_SECRET_KEY;
   if (fromEnv) {
     const raw = Buffer.from(fromEnv, 'base64');
-    if (raw.length !== 32) throw new Error('STUDIO_SECRET_KEY must be 32 bytes, base64 encoded');
+    if (raw.length !== 32) throw new AppError('errors.secret.keyEnv');
     cachedKey = raw;
     return raw;
   }
   fs.mkdirSync(path.dirname(config.secretKeyPath), { recursive: true });
   if (fs.existsSync(config.secretKeyPath)) {
     const raw = Buffer.from(fs.readFileSync(config.secretKeyPath, 'utf8').trim(), 'base64');
-    if (raw.length !== 32) throw new Error(`${config.secretKeyPath} is not a 32-byte base64 key`);
+    if (raw.length !== 32) throw new AppError('errors.secret.keyFile', { path: config.secretKeyPath });
     cachedKey = raw;
     return raw;
   }

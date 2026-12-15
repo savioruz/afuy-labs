@@ -3,6 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, jobDir, toDataRef, videoDir } from '../../shared/config.ts';
+import { AppError } from '../../shared/errors.ts';
+import { setServerLocale, t } from '../../shared/i18n.ts';
 import { parseJson } from '../../shared/json.ts';
 import { musicPrompt } from '../audio/prompt.ts';
 import { usableVoice } from '../audio/repository.ts';
@@ -45,12 +47,14 @@ interface Production {
 /** Run a job from its first unfinished stage. Throws when a stage fails. */
 export async function runPipeline(job: Job): Promise<PipelineOutcome> {
   const video = job.video_id === null ? null : findVideo(job.video_id);
-  if (!video) throw new Error('Video untuk job ini tidak ditemukan.');
+  if (!video) throw new AppError('errors.video.invalid');
+  const settings = getSettings();
+  setServerLocale(settings.ui_language);
   const log = (line: string) => appendLog(job.id, line);
   const production: Production = {
     job,
     video,
-    settings: getSettings(),
+    settings,
     workspace: jobDir(job.id),
     size: { width: video.width ?? 1080, height: video.height ?? 1920 },
     fps: video.fps ?? 30,
@@ -62,14 +66,14 @@ export async function runPipeline(job: Job): Promise<PipelineOutcome> {
 
   for (const stage of STAGES) {
     if (completed.has(stage)) {
-      log(`lewati ${stage} (selesai di percobaan sebelumnya)`);
+      log(t('logs.skipStage', { stage }));
       continue;
     }
     if (isCancelled(job.id)) return 'cancelled';
     setJobStage(job.id, stage);
     const stageId = startStage(job.id, stage);
     const started = Date.now();
-    log(`— tahap ${stage}`);
+    log(t('logs.stage', { stage }));
     try {
       const { artifact, paused } = await RUN[stage](production);
       finishStage(stageId, 'done', artifact, Date.now() - started);
@@ -88,7 +92,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
     const toolchain = toolchainRecord();
     fs.writeFileSync(path.join(workspace, 'toolchain.json'), JSON.stringify(toolchain, null, 2));
     setJobPayload(job.id, { ...parseJson(job.payload, {}), toolchain });
-    log(`toolchain: ${toolchain.commit ?? '?'} · ${Object.values(toolchain.versions).join(' · ')}`);
+    log(t('logs.toolchain', { commit: toolchain.commit ?? '?', versions: Object.values(toolchain.versions).join(' · ') }));
     requireProviderFor('agent');
     requireProviderFor('tts');
     if (video.requires_image_gen) requireProviderFor('image_gen');
@@ -102,7 +106,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
     // A project from before the planner has no record of which note it already reflects.
     const planned = previous !== null && readPlan(previous) !== null;
     startProject(workspace, previous, feedback ?? (planned ? null : video.settings.feedback));
-    log(previous ? `melanjutkan dari job ${path.basename(previous)}` : `workspace ${workspace}`);
+    log(previous ? t('logs.resumeFromJob', { job: path.basename(previous) }) : t('logs.workspace', { workspace }));
     return { artifact: 'STYLE.md' };
   },
 
@@ -110,7 +114,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
     const agent = requireProviderFor('agent');
     const web = { search: webProviderFor('web_search'), fetch: webProviderFor('web_fetch') };
     const images = { search: webProviderFor('image_search'), generator: providerFor('image_gen') };
-    log(`agent ${agent.label} (${agent.model}) · cari gambar: ${images.search?.label ?? 'halaman web'} · image generator: ${images.generator?.label ?? 'tidak ada'}`);
+    log(t('logs.agent', { label: agent.label, model: agent.model, search: images.search?.label ?? t('logs.webPages'), generator: images.generator?.label ?? t('logs.none') }));
     const started = Date.now();
     const spentBefore = webUsage.usd;
     const total = { in: 0, out: 0 };
@@ -139,7 +143,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
         }
       });
       mergeStats(job.id, { images: result.images });
-      log(`author selesai · ${result.scenes} adegan · ${result.images} gambar · ${((Date.now() - started) / 1000).toFixed(0)} s · ${total.in}/${total.out} token`);
+      log(t('logs.authorDone', { scenes: result.scenes, images: result.images, seconds: ((Date.now() - started) / 1000).toFixed(0), tokensIn: total.in, tokensOut: total.out }));
     } finally {
       addCost(job.id, webUsage.usd - spentBefore);
     }
@@ -150,18 +154,18 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
     const outDir = path.join(workspace, 'preview');
     fs.rmSync(outDir, { recursive: true, force: true });
     await renderStills({ projectDir: workspace, times: previewTimes(workspace, video.settings.duration_s), outDir, ...size, ...hooks });
-    log(`pratinjau: ${listPreviews(outDir).length} still`);
+    log(t('logs.preview', { n: listPreviews(outDir).length }));
     if (!settings.review_mode || !video.settings.review_mode) return { artifact: 'preview' };
     markAwaitingReview(job.id, 'preview');
     setVideoStatus(video.id, 'awaiting_review');
-    log('mode review aktif: menunggu persetujuan storyboard');
+    log(t('logs.reviewWaiting'));
     return { artifact: 'preview', paused: true };
   },
 
   async voice({ job, video, settings, workspace, log, hooks }) {
     const provider = requireProviderFor('tts');
     const voice = usableVoice(video.settings.voice, provider.protocol);
-    if (voice !== video.settings.voice) log(`suara "${video.settings.voice}" milik protokol lain; memakai default ${provider.label}`);
+    if (voice !== video.settings.voice) log(t('logs.voiceSwitch', { voice: video.settings.voice ?? '', provider: provider.label }));
     const { timeline, mixPath, synthChars } = await prepareVoice({
       projectDir: workspace,
       provider,
@@ -183,7 +187,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
     const out = path.join(workspace, 'out', 'picture.mp4');
     const { ms, cpu, memMb } = await renderVideo({ projectDir: workspace, out, ...size, fps, workers: settings.render_workers, ...hooks });
     mergeStats(job.id, { render_ms: ms, cpu, mem_mb: memMb });
-    log(`render: ${(ms / 1000).toFixed(1)} s, cpu ${cpu ?? '?'}%, mem ${memMb ?? '?'} MB`);
+    log(t('logs.render', { seconds: (ms / 1000).toFixed(1), cpu: cpu ?? '?', mem: memMb ?? '?' }));
     return { artifact: toDataRef(out) };
   },
 
@@ -224,7 +228,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
       output: toDataRef(final)
     };
     fs.writeFileSync(path.join(workspace, 'manifest.json'), JSON.stringify(manifest, null, 2));
-    log('selesai: video siap ditinjau');
+    log(t('logs.finalizeDone'));
     return { artifact: toDataRef(final) };
   }
 };
@@ -238,7 +242,7 @@ function previousProject(videoId: number, jobId: number): string | null {
 /** The opening frame, then every scene once its entrances have settled. */
 function previewTimes(workspace: string, hintSeconds: number): number[] {
   const plan = readPlan(workspace);
-  if (!plan) throw new Error('plan.json tidak ada; ulangi tahap author.');
+  if (!plan) throw new AppError('errors.authoring.noPlan');
   const { lines, duration }: Timeline = estimateTimeline(plan.narration, hintSeconds);
   const settled = scheduleScenes(plan.scenes, lines, duration).map(({ start, end }) => start + (end - start) * 0.65);
   return [0.5, ...settled.filter((t) => t > 1)];
@@ -251,7 +255,7 @@ async function score({ video, settings, workspace, log }: Pick<Production, 'vide
   if (settings.music_mode === 'off') return null;
   const provider = requireProviderFor('tts');
   if (provider.protocol !== 'elevenlabs') {
-    log('musik otomatis dilewati: butuh provider ElevenLabs pada route TTS');
+    log(t('logs.musicSkippedAuto'));
     return null;
   }
   const seconds = video.settings.duration_s + 10;

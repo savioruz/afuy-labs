@@ -3,6 +3,7 @@ import path from 'node:path';
 import { error, type RequestHandler } from '@sveltejs/kit';
 import { config } from '../shared/config.ts';
 import { serveFile } from '../shared/file.ts';
+import { t } from '../shared/i18n.ts';
 
 const TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -26,6 +27,6 @@ const TYPES: Record<string, string> = {
 export const GET: RequestHandler = ({ params, request }) => {
   const full = path.resolve(config.dataDir, params.path ?? '');
   const type = TYPES[path.extname(full).toLowerCase()];
-  if (!type || !full.startsWith(config.dataDir + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) error(404, 'Not found');
+  if (!type || !full.startsWith(config.dataDir + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) error(404, t('errors.file.notFound'));
   return serveFile(full, type, request);
 };

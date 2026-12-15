@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { messageOf } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 import { imageSize, litShare } from '../render/service.ts';
 import { getImage } from '../research/http.ts';
 import { searchImages } from '../research/service.ts';
@@ -35,11 +36,11 @@ async function acquire(request: ImageRequest, input: AcquireInput, used: Set<str
   for (const source of sources) {
     const image = await source(request, input, used);
     if (image) {
-      input.log(`gambar ${image.key}: ${image.file} ${image.width}×${image.height} (${image.origin === 'search' ? image.page : 'image generator'})`);
+      input.log(t('logs.images.found', { key: image.key, file: image.file, width: image.width, height: image.height, source: image.origin === 'search' ? (image.page ?? '') : t('logs.images.generatorSource') }));
       return image;
     }
   }
-  input.log(`gambar ${request.key}: tidak ditemukan untuk "${request.query}"`);
+  input.log(t('logs.images.missing', { key: request.key, query: request.query }));
   return null;
 }
 
@@ -77,7 +78,7 @@ async function fromGenerator(request: ImageRequest, { projectDir, routes, log }:
     const image = store(projectDir, request, await generateImage(routes.generator, request.prompt), 'png');
     return image && { ...image, origin: 'generate', page: null, title: request.shows };
   } catch (error) {
-    log(`image generator (${request.key}): ${messageOf(error)}`);
+    log(t('logs.images.generatorError', { key: request.key, reason: messageOf(error) }));
     return null;
   }
 }

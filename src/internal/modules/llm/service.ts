@@ -3,6 +3,8 @@
 // that stays silent for about two minutes, and writing a whole file can take longer than that.
 import { parseJson } from '../../shared/json.ts';
 import { pageTitle } from '../research/html.ts';
+import { AppError } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 import type { LlmClient, LlmEndpoint, Message, Reply } from './model.ts';
 import { readEvents } from './sse.ts';
 
@@ -38,14 +40,14 @@ async function stream<T>(url: string, headers: Record<string, string>, body: obj
   const { notice = () => {}, shouldAbort = () => false } = hooks;
   let timeouts = 0;
   for (let attempt = 1; ; attempt += 1) {
-    if (shouldAbort()) throw new Error('job dibatalkan');
+    if (shouldAbort()) throw new AppError('errors.llm.cancelled');
     let reason: string;
     const cancel = new AbortController();
     const watch = setInterval(() => {
       if (shouldAbort()) cancel.abort();
     }, WATCH_MS);
     let minutes = 0;
-    const progress = setInterval(() => notice(`masih menunggu jawaban model, ${(minutes += 1)} menit`), PROGRESS_MS);
+    const progress = setInterval(() => notice(t('errors.llm.progress', { minutes: (minutes += 1) })), PROGRESS_MS);
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -58,11 +60,11 @@ async function stream<T>(url: string, headers: Record<string, string>, body: obj
       reason = `LLM ${res.status}: ${pageTitle(text) || text.slice(0, 500)}`;
       if (res.status !== 429 && res.status < 500) throw new Error(reason);
     } catch (error) {
-      if (cancel.signal.aborted) throw new Error('job dibatalkan');
+      if (cancel.signal.aborted) throw new AppError('errors.llm.cancelled');
       if (error instanceof Error && error.name === 'TimeoutError') {
         timeouts += 1;
-        reason = `Model tidak menyelesaikan jawaban dalam ${REPLY_MS / 1000} s`;
-        if (timeouts > TIMEOUT_RETRIES) throw new Error(reason);
+        reason = t('errors.llm.timeout', { seconds: REPLY_MS / 1000 });
+        if (timeouts > TIMEOUT_RETRIES) throw new AppError('errors.llm.timeout', { seconds: REPLY_MS / 1000 });
       } else if (error instanceof TransientError || error instanceof TypeError || (error instanceof Error && 'code' in error)) {
         reason = error.message;
       } else {
@@ -73,13 +75,13 @@ async function stream<T>(url: string, headers: Record<string, string>, body: obj
       clearInterval(progress);
     }
     if (attempt > MAX_RETRIES) throw new Error(reason);
-    notice(`${reason.split('\n')[0].slice(0, 160)}; mencoba lagi (${attempt}/${MAX_RETRIES})`);
+    notice(t('errors.llm.retry', { reason: reason.split('\n')[0].slice(0, 160), attempt, max: MAX_RETRIES }));
     await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
   }
 }
 
 /** A stream can break off without an error; its half-written file must not be taken for a reply. */
-const brokenOff = () => new TransientError('Jawaban model terputus di tengah jalan');
+const brokenOff = () => new TransientError(t('errors.llm.broken'));
 
 interface ChatChunk {
   choices?: {
@@ -96,7 +98,7 @@ async function readChat(events: AsyncIterable<ChatChunk>): Promise<Reply> {
   let finish: string | null = null;
   let usage: ChatChunk['usage'] = null;
   for await (const { choices, usage: counted, error } of events) {
-    if (error) throw new TransientError(`LLM: ${error.message ?? 'stream error'}`);
+    if (error) throw new TransientError(t('errors.llm.streamError', { message: error.message ?? t('errors.llm.streamUnknown') }));
     usage = counted ?? usage;
     const choice = choices?.[0];
     finish = choice?.finish_reason ?? finish;
@@ -168,7 +170,7 @@ async function readMessage(events: AsyncIterable<AnthropicEvent>): Promise<Reply
   let stopReason: string | null | undefined;
   let complete = false;
   for await (const event of events) {
-    if (event.type === 'error') throw new TransientError(`LLM: ${event.error.message ?? 'stream error'}`);
+    if (event.type === 'error') throw new TransientError(t('errors.llm.streamError', { message: event.error.message ?? t('errors.llm.streamUnknown') }));
     if (event.type === 'message_start') usage = { ...event.message.usage };
     if (event.type === 'content_block_start') {
       const { type, id = '', name = '', text = '' } = event.content_block;

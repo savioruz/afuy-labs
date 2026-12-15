@@ -1,4 +1,5 @@
 // LLM help outside a production job: briefs, topic setup and niche classification.
+import { AppError } from '../../shared/errors.ts';
 import type { Voice } from '../audio/model.ts';
 import { listVoices } from '../audio/repository.ts';
 import { clientFor } from '../llm/service.ts';
@@ -38,7 +39,7 @@ async function routedVoices(): Promise<Voice[]> {
 
 export async function suggestBrief(request: BriefRequest): Promise<Answered & { brief: string }> {
   const style = styleWithVersions(request.styleId);
-  if (!style) throw new Error('Pilih style dulu.');
+  if (!style) throw new AppError('errors.model.styleFirst');
   const { text, answered } = await ask(briefSystem(request, { name: style.style.name, content: style.content.slice(0, STYLE_CHARS) }), briefRequest(request));
   return { brief: parseBrief(text), ...answered };
 }

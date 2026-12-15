@@ -1,6 +1,9 @@
 // Provider registry: base URL + model + protocol, with the secret kept in a separate
 // encrypted row. Every change also rewrites the backup file beside the database.
 import { KEYLESS_PROTOCOLS, KIND_LABELS } from '#lib/providerCatalogue.js';
+import type { MessageKey } from '#lib/i18n/index.ts';
+import { AppError } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 import { open, seal } from '../../shared/secretbox.ts';
 import type { WebProvider } from '../research/model.ts';
 import { saveProviderBackup } from './backup.ts';
@@ -13,7 +16,7 @@ const TASKS = Object.keys(KIND_LABELS) as Task[];
 
 function requireProvider(id: number): Provider {
   const provider = findProvider(id);
-  if (!provider) throw new Error('Provider tidak ditemukan.');
+  if (!provider) throw new AppError('errors.provider.notFound');
   return provider;
 }
 
@@ -39,7 +42,7 @@ export function removeProvider(id: number): Provider {
 /** Store/replace the API key. Only the last four characters stay visible afterwards. */
 export function saveSecret(id: number, secret: string) {
   const value = secret.trim();
-  if (!value) throw new Error('API key kosong.');
+  if (!value) throw new AppError('errors.provider.emptySecret');
   const { secretEnc, keyId } = seal(value);
   saveCredential({ provider_id: requireProvider(id).id, secret_enc: secretEnc, key_id: keyId, last4: value.slice(-4), status: 'unchecked', last_checked_at: null });
   saveProviderBackup();
@@ -79,7 +82,7 @@ export function providerFor(task: Task): ProviderWithSecret | null {
 
 export function requireProviderFor(task: Task): ProviderWithSecret {
   const provider = providerFor(task);
-  if (!provider) throw new Error(`Route ${KIND_LABELS[task]} belum diatur di Pengaturan → Routes.`);
+  if (!provider) throw new AppError('errors.provider.routeMissing', { task: t(KIND_LABELS[task] as MessageKey) });
   return provider;
 }
 

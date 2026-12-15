@@ -4,6 +4,7 @@ import { SESSION_COOKIE } from '../modules/auth/model.ts';
 import { countUsers } from '../modules/auth/repository.ts';
 import { login, register } from '../modules/auth/service.ts';
 import { messageOf } from '../shared/errors.ts';
+import { t } from '../shared/i18n.ts';
 
 /** Slows down password guessing. */
 const LOGIN_DELAY_MS = 300;
@@ -33,7 +34,7 @@ export const actions = {
       await new Promise((resolve) => setTimeout(resolve, LOGIN_DELAY_MS));
       session = login(credentials);
     }
-    if (!session) return fail(400, { error: 'Nama pengguna atau kata sandi salah.', username });
+    if (!session) return fail(400, { error: t('errors.auth.invalid'), username });
     cookies.set(SESSION_COOKIE, session.token, { path: '/', httpOnly: true, sameSite: 'lax', expires: session.expires });
     redirect(303, safeNext(url));
   }

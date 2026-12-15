@@ -1,3 +1,4 @@
+import { AppError } from '../../shared/errors.ts';
 import type { Style } from './model.ts';
 
 const LIB_SOURCE = 'https://github.com/lemomo-ai/lemo-opuscar';
@@ -35,7 +36,7 @@ export function toStyleMetadata(slug: string, meta: LibraryStyleMeta, commit: st
 export function parseVersionForm(form: FormData): { content: string; note: string } {
   const content = String(form.get('content') ?? '');
   const note = String(form.get('note') ?? '').trim();
-  if (content.trim().length < 10) throw new Error('Isi STYLE.md terlalu pendek.');
-  if (!note) throw new Error('Tulis catatan versi singkat.');
+  if (content.trim().length < 10) throw new AppError('errors.style.contentShort');
+  if (!note) throw new AppError('errors.style.noteEmpty');
   return { content, note };
 }

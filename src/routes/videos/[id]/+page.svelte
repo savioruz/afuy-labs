@@ -4,8 +4,10 @@
   import Icon from '#lib/components/Icon.svelte';
   import Tag from '#lib/components/Tag.svelte';
   import { fmtDate, fmtDuration, money, truncate } from '#lib/format.js';
+  import { useT } from '#lib/i18n/context.ts';
 
   let { data, form } = $props();
+  const t = useT();
   const video = $derived(data.video);
   const latest = $derived(data.latest);
   const canPlay = $derived(Boolean(video.output_path) && ['ready_for_review', 'approved', 'archived', 'changes_requested'].includes(video.status));
@@ -23,7 +25,7 @@
 
 <svelte:head><title>{video.title} · Afuy Webkit</title></svelte:head>
 
-<div class="breadcrumb"><a href="/videos">Video</a><span class="crumb-sep">/</span><span>{truncate(video.title, 60)}</span></div>
+<div class="breadcrumb"><a href="/videos">{t('nav.videos')}</a><span class="crumb-sep">/</span><span>{truncate(video.title, 60)}</span></div>
 
 <div class="page-head">
   <div class="titles">
@@ -35,24 +37,24 @@
   </div>
   <div class="page-actions">
     {#if canPlay}
-      <a class="btn secondary" href="/files/{video.output_path}" download><Icon name="download" /> Unduh MP4</a>
+      <a class="btn secondary" href="/files/{video.output_path}" download><Icon name="download" /> {t('video.download')}</a>
     {/if}
     {#if isActive}
-      <form method="POST" action="?/cancel"><button class="btn danger"><Icon name="close" /> Batalkan</button></form>
+      <form method="POST" action="?/cancel"><button class="btn danger"><Icon name="close" /> {t('video.cancel')}</button></form>
     {/if}
   </div>
 </div>
 
 {#if form?.ok}<div class="banner ok" role="status"><Icon name="checkmark--filled" /><div class="banner-body">{form.ok}</div></div>{/if}
 {#if form?.error}<div class="banner error" role="alert"><Icon name="warning--filled" /><div class="banner-body">{form.error}</div></div>{/if}
-{#if video.error_safe}<div class="banner error" role="alert"><Icon name="error--filled" /><div class="banner-body"><b>Job gagal.</b><div class="error-note">{video.error_safe}</div></div></div>{/if}
+{#if video.error_safe}<div class="banner error" role="alert"><Icon name="error--filled" /><div class="banner-body"><b>{t('video.jobFailed')}</b><div class="error-note">{video.error_safe}</div></div></div>{/if}
 
 {#if video.status === 'awaiting_review'}
   <div class="banner warn" role="status">
     <Icon name="information" />
     <div class="banner-body">
-      <b>Berhenti di storyboard.</b> Periksa still di bawah. Setujui untuk lanjut ke narasi, render, dan mux.
-      <span class="mute small">Job di job #{latest?.id}.</span>
+      <b>{t('video.awaitingTitle')}</b> {t('video.awaitingBody')}
+      <span class="mute small">{t('video.awaitingJob', { id: latest?.id ?? '' })}</span>
     </div>
   </div>
 {/if}
@@ -62,41 +64,41 @@
     {#if canPlay}
       <div class="player-wrap">
         <video controls preload="metadata" poster={video.poster_path ? `/files/${video.poster_path}` : undefined} src="/files/{video.output_path}">
-          <track kind="captions" label="Narasi" srclang={video.settings.language ?? 'id'} src={caption ? `/files/${caption.path}` : undefined} default />
+          <track kind="captions" label={t('video.captionsTrack')} srclang={video.settings.language ?? 'id'} src={caption ? `/files/${caption.path}` : undefined} default />
         </video>
       </div>
     {:else if data.previews.length}
       <div class="panel">
-        <div class="panel-head"><h2>Pratinjau storyboard</h2><span class="mute small">still 9:16 dari halaman film</span></div>
+        <div class="panel-head"><h2>{t('video.storyboardTitle')}</h2><span class="mute small">{t('video.storyboardHint')}</span></div>
         <div class="panel-body">
           <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
             {#each data.previews as preview}
-              <a href={preview.url} target="_blank" rel="noreferrer"><img class="video-still" src={preview.url} alt={`Still ${preview.file}`} loading="lazy" /></a>
+              <a href={preview.url} target="_blank" rel="noreferrer"><img class="video-still" src={preview.url} alt={t('video.stillAlt', { file: preview.file })} loading="lazy" /></a>
             {/each}
           </div>
         </div>
       </div>
     {:else}
       <div class="empty">
-        <h3>{isActive ? 'Produksi berjalan' : 'Belum ada output'}</h3>
-        <p>{isActive ? 'Halaman video menyegarkan diri tiap 2,5 detik. Pantau tahap di panel job.' : video.error_safe ?? 'Tidak ada still maupun MP4 untuk video ini.'}</p>
+        <h3>{isActive ? t('video.runningTitle') : t('video.noOutputTitle')}</h3>
+        <p>{isActive ? t('video.runningBody') : video.error_safe ?? t('video.noOutputBody')}</p>
       </div>
     {/if}
 
     {#if video.status === 'awaiting_review'}
       <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>Keputusan storyboard</h2></div>
+        <div class="panel-head"><h2>{t('video.decisionTitle')}</h2></div>
         <div class="panel-body">
           <div class="btn-row">
-            <form method="POST" action="?/resume"><button class="btn"><Icon name="checkmark--filled" /> Setujui & lanjutkan produksi</button></form>
+            <form method="POST" action="?/resume"><button class="btn"><Icon name="checkmark--filled" /> {t('video.approveContinue')}</button></form>
           </div>
           <hr class="divider" />
           <form method="POST" action="?/requestChanges">
             <div class="field">
-              <label for="note">Minta revisi</label>
-              <textarea id="note" name="note" placeholder="Apa yang harus diubah? Catatan ini dikirim ke agent sebagai feedback."></textarea>
+              <label for="note">{t('video.requestRevision')}</label>
+              <textarea id="note" name="note" placeholder={t('video.notePlaceholder')}></textarea>
             </div>
-            <p style="margin-top:8px"><button class="btn ghost"><Icon name="edit" /> Kirim revisi</button></p>
+            <p style="margin-top:8px"><button class="btn ghost"><Icon name="edit" /> {t('video.sendRevision')}</button></p>
           </form>
         </div>
       </div>
@@ -104,19 +106,19 @@
 
     {#if video.status === 'ready_for_review'}
       <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>Tinjau hasil</h2></div>
+        <div class="panel-head"><h2>{t('video.reviewTitle')}</h2></div>
         <div class="panel-body">
           <div class="btn-row">
-            <form method="POST" action="?/approve"><button class="btn"><Icon name="checkmark--filled" /> Setujui</button></form>
-            <form method="POST" action="?/archive"><button class="btn ghost"><Icon name="archive" /> Arsipkan</button></form>
+            <form method="POST" action="?/approve"><button class="btn"><Icon name="checkmark--filled" /> {t('video.approve')}</button></form>
+            <form method="POST" action="?/archive"><button class="btn ghost"><Icon name="archive" /> {t('video.archive')}</button></form>
           </div>
           <hr class="divider" />
           <form method="POST" action="?/requestChanges">
             <div class="field">
-              <label for="note">Minta ulang dengan catatan</label>
-              <textarea id="note" name="note" placeholder="mis. tempo terlalu cepat di 6 detik pertama; pertegas teks judul"></textarea>
+              <label for="note">{t('video.requestAgainLabel')}</label>
+              <textarea id="note" name="note" placeholder={t('video.requestAgainPlaceholder')}></textarea>
             </div>
-            <p style="margin-top:8px"><button class="btn ghost"><Icon name="renew" /> Minta ulang</button></p>
+            <p style="margin-top:8px"><button class="btn ghost"><Icon name="renew" /> {t('video.requestAgain')}</button></p>
           </form>
         </div>
       </div>
@@ -124,19 +126,17 @@
 
     {#if ['failed', 'cancelled', 'changes_requested'].includes(video.status)}
       <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>Coba lagi</h2></div>
+        <div class="panel-head"><h2>{t('video.retryTitle')}</h2></div>
         <div class="panel-body">
-          <p class="mute small" style="margin-top:0">
-            Job baru memakai style yang dipin di video ini. Artefak job yang selesai dipakai ulang bila memakai job yang sama.
-          </p>
-          <form method="POST" action="?/retry"><button class="btn"><Icon name="renew" /> Antrekan ulang</button></form>
+          <p class="mute small" style="margin-top:0">{t('video.retryBody')}</p>
+          <form method="POST" action="?/retry"><button class="btn"><Icon name="renew" /> {t('video.requeue')}</button></form>
         </div>
       </div>
     {/if}
 
     {#if audioLines.length}
       <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>Narasi</h2><span class="mute small">{audioLines.length} baris · {totalVoice ? `${totalVoice.toFixed(1)} s` : ''}</span></div>
+        <div class="panel-head"><h2>{t('video.narrationTitle')}</h2><span class="mute small">{t('video.linesSummary', { n: audioLines.length })}{totalVoice ? ` · ${totalVoice.toFixed(1)} s` : ''}</span></div>
         <div class="panel-body">
           {#each audioLines as line}
             <div class="audio-line">
@@ -149,11 +149,11 @@
     {/if}
 
     <div class="panel" style="margin-top:16px">
-      <div class="panel-head"><h2>Riwayat job</h2></div>
+      <div class="panel-head"><h2>{t('video.jobHistoryTitle')}</h2></div>
       <div class="panel-body tight">
         <div class="table-wrap" style="border:0">
           <table class="data">
-            <thead><tr><th>Job</th><th>Status</th><th>Tahap</th><th>Coba</th><th>Biaya</th><th>Dibuat</th><th></th></tr></thead>
+            <thead><tr><th>{t('table.job')}</th><th>{t('table.status')}</th><th>{t('table.stage')}</th><th>{t('table.attempt')}</th><th>{t('table.cost')}</th><th>{t('table.created')}</th><th></th></tr></thead>
             <tbody>
               {#each data.jobs as job}
                 <tr>
@@ -162,12 +162,12 @@
                   <td class="mono">{job.stage ?? '—'}</td>
                   <td class="mute">{job.attempt}</td>
                   <td class="mute">{money(job.cost_estimate)}</td>
-                  <td class="mute nowrap">{fmtDate(job.created_at)}</td>
+                  <td class="mute nowrap">{fmtDate(job.created_at, data.locale)}</td>
                   <td class="actions">
                     {#if ['failed', 'cancelled'].includes(job.status) && !isActive}
                       <form method="POST" action="?/retryJob">
                         <input type="hidden" name="jobId" value={job.id} />
-                        <button class="btn ghost xs"><Icon name="renew" size={16} /> Lanjutkan job</button>
+                        <button class="btn ghost xs"><Icon name="renew" size={16} /> {t('video.continueJob')}</button>
                       </form>
                     {/if}
                   </td>
@@ -181,16 +181,16 @@
 
     {#if latest && data.stages.length}
       <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>Tahap job #{latest.id}</h2><span class="mute small">{money(latest.cost_estimate)}</span></div>
+        <div class="panel-head"><h2>{t('video.jobStagesTitle', { id: latest.id })}</h2><span class="mute small">{money(latest.cost_estimate)}</span></div>
         <div class="panel-body tight">
           <table class="data">
-            <thead><tr><th>Tahap</th><th>Status</th><th>Durasi</th><th>Artefak</th></tr></thead>
+            <thead><tr><th>{t('table.stage')}</th><th>{t('table.status')}</th><th>{t('table.duration')}</th><th>{t('table.artifact')}</th></tr></thead>
             <tbody>
               {#each data.stages as stage}
                 <tr>
                   <td class="mono">{stage.name}</td>
                   <td><Tag status={stage.status} /></td>
-                  <td class="mute nowrap">{fmtDuration(stage.duration_ms)}</td>
+                  <td class="mute nowrap">{fmtDuration(stage.duration_ms, data.locale)}</td>
                   <td class="mute mono small">{stage.artifact_ref ?? '—'}</td>
                 </tr>
               {/each}
@@ -205,32 +205,32 @@
     <div class="card">
       <table class="kv">
       <tbody>
-        <tr><th>Style</th><td><a href="/styles/{video.style_id}">{video.style_name}</a> <span class="mono">v{video.style_version_no}</span></td></tr>
-        <tr><th>Preset</th><td>{video.preset_name ?? '—'} · {video.width}×{video.height} · {video.fps} fps</td></tr>
-        <tr><th>Target durasi</th><td>{video.settings.duration_s ?? '—'} s</td></tr>
-        <tr><th>Durasi final</th><td>{video.settings.actual_duration ? `${Number(video.settings.actual_duration).toFixed(1)} s` : '—'}</td></tr>
-        <tr><th>Musik</th><td>{video.settings.music ? 'unggahan' : 'sesuai pengaturan studio'}</td></tr>
-        <tr><th>Bahasa</th><td>{video.settings.language ?? '—'}</td></tr>
-        <tr><th>Suara</th><td>{video.settings.voice ?? 'default provider'}</td></tr>
-        <tr><th>Mode review</th><td>{video.settings.review_mode === false ? 'otomatis' : 'berhenti di storyboard'}</td></tr>
-        <tr><th>Dibuat</th><td>{fmtDate(video.created_at)}</td></tr>
-        <tr><th>Diperbarui</th><td>{fmtDate(video.updated_at)}</td></tr>
-        <tr><th>Biaya job terakhir</th><td>{money(latest?.cost_estimate)}</td></tr>
+        <tr><th>{t('video.meta.style')}</th><td><a href="/styles/{video.style_id}">{video.style_name}</a> <span class="mono">v{video.style_version_no}</span></td></tr>
+        <tr><th>{t('video.meta.preset')}</th><td>{video.preset_name ?? '—'} · {video.width}×{video.height} · {video.fps} fps</td></tr>
+        <tr><th>{t('video.meta.targetDuration')}</th><td>{video.settings.duration_s ?? '—'} s</td></tr>
+        <tr><th>{t('video.meta.actualDuration')}</th><td>{video.settings.actual_duration ? `${Number(video.settings.actual_duration).toFixed(1)} s` : '—'}</td></tr>
+        <tr><th>{t('video.meta.music')}</th><td>{video.settings.music ? t('video.meta.musicUploaded') : t('video.meta.musicStudio')}</td></tr>
+        <tr><th>{t('video.meta.language')}</th><td>{video.settings.language ?? '—'}</td></tr>
+        <tr><th>{t('video.meta.voice')}</th><td>{video.settings.voice ?? t('video.meta.voiceDefault')}</td></tr>
+        <tr><th>{t('video.meta.reviewMode')}</th><td>{video.settings.review_mode === false ? t('video.meta.reviewAuto') : t('video.meta.reviewStoryboard')}</td></tr>
+        <tr><th>{t('video.meta.created')}</th><td>{fmtDate(video.created_at, data.locale)}</td></tr>
+        <tr><th>{t('video.meta.updated')}</th><td>{fmtDate(video.updated_at, data.locale)}</td></tr>
+        <tr><th>{t('video.meta.lastCost')}</th><td>{money(latest?.cost_estimate)}</td></tr>
       </tbody>
       </table>
     </div>
 
     {#if data.stats}
       <div class="card">
-        <h3 style="margin-bottom:8px">Pemakaian</h3>
+        <h3 style="margin-bottom:8px">{t('video.usage.title')}</h3>
         <table class="kv">
         <tbody>
-          <tr><th>Token</th><td>{data.stats.tokens_in} in / {data.stats.tokens_out} out</td></tr>
-          <tr><th>TTS</th><td>{data.stats.tts_chars} karakter</td></tr>
-          <tr><th>Gambar</th><td>{data.stats.images}</td></tr>
-          <tr><th>Render</th><td>{fmtDuration(data.stats.render_ms)}</td></tr>
-          <tr><th>CPU rata-rata</th><td>{data.stats.cpu ?? '—'}%</td></tr>
-          <tr><th>Memori puncak</th><td>{data.stats.mem_mb ?? '—'} MB</td></tr>
+          <tr><th>{t('video.usage.token')}</th><td>{t('video.usage.tokensValue', { in: data.stats.tokens_in, out: data.stats.tokens_out })}</td></tr>
+          <tr><th>{t('video.usage.tts')}</th><td>{t('common.characters', { n: data.stats.tts_chars })}</td></tr>
+          <tr><th>{t('video.usage.images')}</th><td>{data.stats.images}</td></tr>
+          <tr><th>{t('video.usage.render')}</th><td>{fmtDuration(data.stats.render_ms, data.locale)}</td></tr>
+          <tr><th>{t('video.usage.cpuAvg')}</th><td>{data.stats.cpu ?? '—'}%</td></tr>
+          <tr><th>{t('video.usage.peakMemory')}</th><td>{data.stats.mem_mb ?? '—'} MB</td></tr>
         </tbody>
         </table>
       </div>
@@ -238,7 +238,7 @@
 
     {#if data.sources.length}
       <div class="card">
-        <h3 style="margin-bottom:8px">Sumber fakta</h3>
+        <h3 style="margin-bottom:8px">{t('video.sourcesTitle')}</h3>
         <ul class="list-clean">
           {#each data.sources as source}
             <li style="display:block">
@@ -252,7 +252,7 @@
 
     {#if data.assets.length}
       <div class="card">
-        <h3 style="margin-bottom:8px">Artefak</h3>
+        <h3 style="margin-bottom:8px">{t('video.artifactsTitle')}</h3>
         <ul class="list-clean">
           {#each data.assets as asset}
             <li><span class="dot"></span><a href="/files/{asset.path}">{asset.kind}</a><span class="mute small mono">{asset.path}</span></li>
@@ -262,16 +262,16 @@
     {/if}
 
     <div class="card">
-      <h3 style="margin-bottom:8px">Brief</h3>
+      <h3 style="margin-bottom:8px">{t('video.briefTitle')}</h3>
       <p class="mute small" style="white-space:pre-wrap;margin:0">{video.brief}</p>
     </div>
 
     {#if !isActive}
       <div class="card">
-        <h3 style="margin-bottom:4px">Hapus</h3>
-        <p class="mute small">Menghapus video, job, dan folder kerjanya dari disk. Tidak bisa dibatalkan.</p>
+        <h3 style="margin-bottom:4px">{t('video.deleteTitle')}</h3>
+        <p class="mute small">{t('video.deleteBody')}</p>
         <form method="POST" action="?/destroy">
-          <button class="btn danger sm"><Icon name="trash-can" /> Hapus permanen</button>
+          <button class="btn danger sm"><Icon name="trash-can" /> {t('video.deletePermanent')}</button>
         </form>
       </div>
     {/if}

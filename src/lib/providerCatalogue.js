@@ -1,30 +1,32 @@
 // Provider catalogue shared by the server (validation) and the settings UI (choices).
 // Keep provider kinds, their protocols and defaults in one place.
 
+// Values are message keys looked up through the i18n catalogue (`provider.kind.*`, `provider.protocol.*`).
+// Values are message keys looked up through the i18n catalogue (`provider.kind.*`, `provider.protocol.*`).
 /** @type {Record<string, string>} */
 export const KIND_LABELS = {
-  agent: 'LLM / agent',
-  tts: 'Text to speech',
-  image_gen: 'Image generator',
-  web_search: 'Web search',
-  web_fetch: 'Web fetch',
-  image_search: 'Image search'
+  agent: 'provider.kind.agent',
+  tts: 'provider.kind.tts',
+  image_gen: 'provider.kind.image_gen',
+  web_search: 'provider.kind.web_search',
+  web_fetch: 'provider.kind.web_fetch',
+  image_search: 'provider.kind.image_search'
 };
 
 /** @type {Record<string, string>} */
 export const PROTOCOL_LABELS = {
-  openai: 'OpenAI-compatible',
-  anthropic: 'Anthropic',
-  elevenlabs: 'ElevenLabs',
-  replicate: 'Replicate',
-  searxng: 'SearXNG (self-hosted, tanpa key)',
-  tavily: 'Tavily',
-  brave: 'Brave Search',
-  firecrawl: 'Firecrawl (scrape)',
-  exa: 'Exa (search / contents)',
-  jina: 'Jina Reader (tanpa key)',
-  gateway: 'Gateway /v1/search + /v1/web/fetch',
-  serpapi: 'SerpAPI (Google, tanpa perlu Google key)'
+  openai: 'provider.protocol.openai',
+  anthropic: 'provider.protocol.anthropic',
+  elevenlabs: 'provider.protocol.elevenlabs',
+  replicate: 'provider.protocol.replicate',
+  searxng: 'provider.protocol.searxng',
+  tavily: 'provider.protocol.tavily',
+  brave: 'provider.protocol.brave',
+  firecrawl: 'provider.protocol.firecrawl',
+  exa: 'provider.protocol.exa',
+  jina: 'provider.protocol.jina',
+  gateway: 'provider.protocol.gateway',
+  serpapi: 'provider.protocol.serpapi'
 };
 
 /** Protocols a kind can actually use. @type {Record<string, string[]>} */

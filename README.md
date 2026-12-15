@@ -86,6 +86,20 @@ worker/worker.mjs    claims jobs and runs modules/production
 
 A module has only the files it needs. Import it as `#internal/modules/…`.
 
+## Interface language (i18n)
+
+- All UI text, form errors, flash messages and job/worker logs come from the message catalogues in
+  `src/lib/i18n/messages/` (`id.ts` is the source of keys, `en.ts` must define every key; a missing
+  translation fails the type check). Add a language by adding a catalogue and one entry in
+  `src/lib/i18n/locales.ts`.
+- Choose the language in **Pengaturan → Studio → Bahasa antarmuka**, the language selector in
+  the sidebar, or the one on the login card. It is stored as `ui_language` in `settings` and
+  does not change the narration language of videos.
+- The current locale is applied to `<html lang>`, dates, duration units and the running worker;
+  worker logs follow it from the next job.
+- LLM system prompts and model-facing tool feedback stay in English on purpose: they instruct
+  the model, they are not interface text.
+
 ## Setup
 
 ```sh

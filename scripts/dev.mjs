@@ -2,6 +2,7 @@
 // The web server owns the lifetime; if it stops, the worker is stopped too.
 // Use `bun run web` or `bun run worker` when you want only one of them.
 import { spawn } from 'node:child_process';
+import { t } from './i18n.mjs';
 
 const web = { name: 'web', color: '\x1b[36m', proc: null };
 const worker = { name: 'worker', color: '\x1b[35m', proc: null };
@@ -69,7 +70,7 @@ let restarting = null;
 function onExit(target, code, signal) {
   if (stopping) return;
   if (target === web) {
-    console.log(`\n${target.name} berhenti (${signal ?? `exit ${code}`}); worker ikut dihentikan.`);
+    console.log(`\n${t('cli.dev.webStopped', { name: target.name, reason: signal ?? `exit ${code}` })}`);
     stopAll(code ?? 0);
     return;
   }
@@ -78,13 +79,13 @@ function onExit(target, code, signal) {
   const livedMs = Date.now() - workerStartedAt;
   if (livedMs > 15_000) workerAttempts = 0;
   workerAttempts += 1;
-  console.log(`${target.name} berhenti (${signal ?? `exit ${code}`}) setelah ${Math.round(livedMs / 1000)} s.`);
+  console.log(t('cli.dev.workerStopped', { name: target.name, reason: signal ?? `exit ${code}`, seconds: Math.round(livedMs / 1000) }));
   if (workerAttempts > 3) {
-    console.log('worker gagal start 3×; web tetap jalan. Cek data/worker.lock (pid pemegangnya) lalu jalankan "bun run worker" manual.');
+    console.log(t('cli.dev.workerGaveUp'));
     return;
   }
   const delay = 2000 * workerAttempts;
-  console.log(`mencoba menyalakan worker lagi dalam ${Math.round(delay / 1000)} s (percobaan ${workerAttempts}/3).`);
+  console.log(t('cli.dev.workerRetry', { seconds: Math.round(delay / 1000), attempt: workerAttempts }));
   restarting = setTimeout(() => {
     restarting = null;
     if (!stopping) launch(worker, ['worker/worker.mjs']);
@@ -93,6 +94,6 @@ function onExit(target, code, signal) {
 
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stopAll(0));
 
-console.log('Afuy Webkit: web + worker. Ctrl-C menghentikan keduanya.\n');
+console.log(`${t('cli.dev.banner')}\n`);
 launch(worker, ['worker/worker.mjs']);
 launch(web, ['run', 'web']);

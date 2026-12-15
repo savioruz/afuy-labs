@@ -1,6 +1,7 @@
 import type { Actions, ServerLoad } from '@sveltejs/kit';
 import { countAll, countByStatus, listJobs } from '../modules/jobs/repository.ts';
 import { cancel, retry } from '../modules/jobs/service.ts';
+import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
 
 export const load = (({ url }) => {
@@ -15,13 +16,13 @@ export const actions = {
     respond(async () => {
       const id = await jobId(request);
       cancel(id);
-      return { ok: `Job #${id} dibatalkan.` };
+      return { ok: t('jobs.ok.cancel', { id }) };
     }),
 
   retry: ({ request }) =>
     respond(async () => {
       const id = await jobId(request);
       retry(id);
-      return { ok: `Job #${id} kembali ke antrean; tahap yang selesai dipakai ulang.` };
+      return { ok: t('jobs.ok.retry', { id }) };
     })
 } satisfies Actions;

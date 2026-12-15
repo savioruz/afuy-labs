@@ -1,4 +1,5 @@
 // Image generator adapters. Each returns the bytes of one finished picture.
+import { AppError } from '../../shared/errors.ts';
 import type { LlmEndpoint } from '../llm/model.ts';
 import { requestJson } from '../research/http.ts';
 
@@ -27,7 +28,7 @@ export async function generateImage(endpoint: LlmEndpoint, prompt: string): Prom
   });
   if (data?.[0]?.b64_json) return Buffer.from(data[0].b64_json, 'base64');
   if (data?.[0]?.url) return download(data[0].url);
-  throw new Error('respons tidak berisi gambar');
+  throw new AppError('errors.images.emptyResponse');
 }
 
 /** Replicate runs a model as a prediction: create it, then poll until it settles. */
@@ -42,12 +43,12 @@ async function replicate(base: string, headers: Record<string, string>, model: s
     prediction = await requestJson<Prediction>(prediction.urls.get, { headers });
   }
   const url = Array.isArray(prediction.output) ? prediction.output[0] : prediction.output;
-  if (prediction.status !== 'succeeded' || !url) throw new Error(prediction.error || `prediksi ${prediction.status}`);
+  if (prediction.status !== 'succeeded' || !url) throw new AppError('errors.images.predictionFailed', { status: prediction.status, reason: prediction.error ?? '' });
   return url;
 }
 
 async function download(url: string): Promise<Buffer> {
   const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`gagal mengunduh hasil (${res.status})`);
+  if (!res.ok) throw new AppError('errors.images.download', { status: res.status });
   return Buffer.from(await res.arrayBuffer());
 }

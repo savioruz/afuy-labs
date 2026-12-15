@@ -8,8 +8,12 @@ import { setVideoStatus } from '../src/internal/modules/videos/repository.ts';
 import { config } from '../src/internal/shared/config.ts';
 import { reopenDb } from '../src/internal/shared/db.ts';
 import { safeErrorText } from '../src/internal/shared/errors.ts';
+import { getSettings } from '../src/internal/modules/settings/repository.ts';
+import { setServerLocale, t } from '../src/internal/shared/i18n.ts';
 import fs from 'node:fs';
 import path from 'node:path';
+
+setServerLocale(getSettings().ui_language);
 
 // One worker per database. A second worker would compete for the same jobs and WAL.
 const lockPath = path.join(config.dataDir, 'worker.lock');
@@ -18,7 +22,7 @@ try {
   if (holder?.pid && holder.pid !== process.pid) {
     try {
       process.kill(holder.pid, 0);
-      console.error(`worker sudah berjalan (pid ${holder.pid}). Hentikan dulu atau hapus ${lockPath}.`);
+      console.error(t('logs.worker.lock', { pid: holder.pid, path: lockPath }));
       process.exit(1);
     } catch {}
   }
@@ -41,9 +45,9 @@ process.on('exit', releaseLock);
 restoreProvidersIfEmpty();
 const n = requeueStale();
 const check = preflight();
-console.log(`worker up · db ${config.dbPath} · bundle ${config.lemoDir}${n ? ` · requeued ${n}` : ''}`);
+console.log(t('logs.worker.up', { db: config.dbPath, lemo: config.lemoDir, requeued: n ? t('logs.worker.requeued', { n }) : '' }));
 for (const c of check.checks) console.log(`${c.ok ? '✓' : '✗'} ${c.label}: ${c.detail}`);
-if (!check.ok) console.log('! toolchain belum lengkap; job akan gagal di tahap preflight sampai diperbaiki');
+if (!check.ok) console.log(t('logs.worker.incomplete'));
 
 let blind = 0;
 while (!stop) {
@@ -53,11 +57,11 @@ while (!stop) {
     if (countQueued() > 0) {
       blind += 1;
       if (blind === 2) {
-        console.log('queue tidak terklaim dua kali; menyambung ulang database');
+        console.log(t('logs.worker.reconnect'));
         try {
           reopenDb();
         } catch (e) {
-          console.error(`gagal menyambung ulang database: ${e instanceof Error ? e.message : e}`);
+          console.error(t('logs.worker.reconnectFailed', { reason: e instanceof Error ? e.message : String(e) }));
         }
       }
     } else {
@@ -67,21 +71,23 @@ while (!stop) {
     continue;
   }
   blind = 0;
-  console.log(`job ${job.id} ${job.kind} ${job.payload}`);
+  // The studio locale can change between jobs; refresh it from the settings.
+  setServerLocale(getSettings().ui_language);
+  console.log(t('logs.worker.jobStart', { id: job.id, kind: job.kind, payload: job.payload }));
   try {
-    if (job.kind !== 'produce') throw new Error(`jenis job tidak dikenal: ${job.kind}`);
+    if (job.kind !== 'produce') throw new Error(t('logs.worker.unknownKind', { kind: job.kind }));
     const outcome = await runPipeline(job);
     if (outcome === 'done') finishJob(job.id);
     if (outcome === 'cancelled') setVideoStatus(job.video_id, 'cancelled');
-    console.log(`job ${job.id} ${{ done: 'selesai', paused: 'menunggu review', cancelled: 'dibatalkan' }[outcome]}`);
+    console.log(t({ done: 'logs.worker.done', paused: 'logs.worker.paused', cancelled: 'logs.worker.cancelled' }[outcome], { id: job.id }));
   } catch (e) {
     const safe = safeErrorText(e);
-    appendLog(job.id, `ERROR: ${safe}`);
+    appendLog(job.id, t('logs.worker.error', { reason: safe }));
     const cancelled = isCancelled(job.id);
     if (!cancelled) finishJob(job.id, safe);
     if (job.video_id) setVideoStatus(job.video_id, cancelled ? 'cancelled' : 'failed', cancelled ? null : safe);
-    console.error(`job ${job.id} gagal: ${safe}`);
+    console.error(t('logs.worker.failed', { id: job.id, reason: safe }));
   }
 }
 releaseLock();
-console.log('worker stopped');
+console.log(t('logs.worker.stopped'));

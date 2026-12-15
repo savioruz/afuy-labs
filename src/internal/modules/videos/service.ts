@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, jobDir, toDataRef, videoDir } from '../../shared/config.ts';
+import { AppError } from '../../shared/errors.ts';
 import { parseJson } from '../../shared/json.ts';
 import { cancelVideoJobs, enqueue, findActiveJob, findStats, listStages, listVideoJobs, requeueJob, resumeAwaitingReview } from '../jobs/repository.ts';
 import { saveTopicStatus } from '../niches/repository.ts';
@@ -16,9 +17,9 @@ import { deleteVideo, findVideo, insertAsset, insertVideo, listAssets, saveRevie
 /** Store a new video, queue its first job and return its id. */
 export async function createVideo(input: CreateVideoInput): Promise<number> {
   const preset = findPreset(input.presetId);
-  if (!preset?.enabled) throw new Error('Preset platform tidak valid.');
+  if (!preset?.enabled) throw new AppError('errors.video.presetInvalid');
   const version = findActiveVersion(input.styleId);
-  if (!version) throw new Error('Style tidak valid atau belum punya versi. Sinkronkan library lebih dulu.');
+  if (!version) throw new AppError('errors.video.styleInvalid');
   const music = input.music ? await storeMusic(input.music) : null;
   const videoId = insertVideo({
     styleVersionId: version.id,
@@ -51,21 +52,21 @@ async function storeMusic(file: File): Promise<string> {
 
 export function requireVideo(id: number): Video {
   const video = findVideo(id);
-  if (!video) throw new Error('Video tidak ditemukan.');
+  if (!video) throw new AppError('errors.video.notFound');
   return video;
 }
 
 /** Approve the storyboard: the paused job continues with narration and render. */
 export function approveStoryboard(id: number) {
   const job = findActiveJob(requireVideo(id).id);
-  if (job?.status !== 'awaiting_review') throw new Error('Tidak ada job yang menunggu review.');
+  if (job?.status !== 'awaiting_review') throw new AppError('errors.video.noAwaiting');
   resumeAwaitingReview(job.id);
   setVideoStatus(id, 'queued');
 }
 
 export function approveVideo(id: number): Video {
   const video = requireVideo(id);
-  if (video.status !== 'ready_for_review') throw new Error('Video belum siap ditinjau.');
+  if (video.status !== 'ready_for_review') throw new AppError('errors.video.notReady');
   saveReview(id, 'approved');
   return video;
 }
@@ -78,7 +79,7 @@ export function archiveVideo(id: number) {
 /** Record the note and start a new authoring pass that reads it. */
 export function requestChanges(id: number, note: string) {
   const text = note.trim();
-  if (!text) throw new Error('Tulis catatan perubahan.');
+  if (!text) throw new AppError('errors.video.noteEmpty');
   const video = requireVideo(id);
   cancelVideoJobs(id);
   saveVideoSettings(id, { ...video.settings, feedback: text });
@@ -88,7 +89,7 @@ export function requestChanges(id: number, note: string) {
 
 /** Retry with a fresh job; the pinned style version stays the same. */
 export function retryVideo(id: number) {
-  if (!['failed', 'cancelled', 'changes_requested'].includes(requireVideo(id).status)) throw new Error('Video ini tidak bisa di-retry.');
+  if (!['failed', 'cancelled', 'changes_requested'].includes(requireVideo(id).status)) throw new AppError('errors.video.cannotRetry');
   cancelVideoJobs(id);
   setVideoStatus(id, 'queued');
   enqueue('produce', { videoId: id }, id);
@@ -96,7 +97,7 @@ export function retryVideo(id: number) {
 
 /** Requeue one failed job of this video; its finished stages are reused. */
 export function retryVideoJob(id: number, jobId: number) {
-  if (!requeueJob(jobId)) throw new Error('Job tidak dalam status gagal/dibatalkan.');
+  if (!requeueJob(jobId)) throw new AppError('errors.video.jobNotFailed');
   setVideoStatus(id, 'queued');
 }
 
@@ -108,7 +109,7 @@ export function cancelVideo(id: number) {
 
 export function destroyVideo(id: number) {
   requireVideo(id);
-  if (findActiveJob(id)) throw new Error('Batalkan job aktif dulu sebelum menghapus.');
+  if (findActiveJob(id)) throw new AppError('errors.video.activeJob');
   for (const job of listVideoJobs(id)) fs.rmSync(jobDir(job.id), { recursive: true, force: true });
   fs.rmSync(videoDir(id), { recursive: true, force: true });
   deleteVideo(id);

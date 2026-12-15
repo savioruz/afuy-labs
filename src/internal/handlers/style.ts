@@ -2,11 +2,12 @@ import { error, type Actions, type ServerLoad } from '@sveltejs/kit';
 import { parseVersionForm } from '../modules/styles/dto.ts';
 import { activateVersion, createVersion, diffLines, posterFile, rollbackVersion, styleWithVersions, versionContent } from '../modules/styles/service.ts';
 import { parseJson } from '../shared/json.ts';
+import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
 
 export const load = (({ params, url }) => {
   const bundle = styleWithVersions(Number(params.id));
-  if (!bundle) error(404, 'Style tidak ditemukan');
+  if (!bundle) error(404, t('errors.style.notFound'));
   const { style, versions, active } = bundle;
 
   const aId = Number(url.searchParams.get('a')) || versions[1]?.id || null;
@@ -36,15 +37,15 @@ export const actions = {
   save: ({ params, request }) =>
     respond(async () => {
       const { content, note } = parseVersionForm(await request.formData());
-      return { ok: `Versi baru disimpan dan diaktifkan (#${createVersion(Number(params.id), content, note)}).` };
+      return { ok: t('styles.ok.save', { id: createVersion(Number(params.id), content, note) }) };
     }),
 
   activate: ({ params, request }) =>
     respond(async () => {
       activateVersion(Number(params.id), await versionId(request));
-      return { ok: 'Versi dipilih sebagai aktif. Riwayat tidak berubah.' };
+      return { ok: t('styles.ok.activate') };
     }),
 
   rollback: ({ params, request }) =>
-    respond(async () => ({ ok: `Rollback membuat versi baru (#${rollbackVersion(Number(params.id), await versionId(request))}). Versi lama tetap utuh.` }))
+    respond(async () => ({ ok: t('styles.ok.rollback', { id: rollbackVersion(Number(params.id), await versionId(request)) }) }))
 } satisfies Actions;

@@ -1,6 +1,8 @@
 // Outbound HTTP for research: public http(s) hosts only, with size and time limits.
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { AppError } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 
 export const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AfuyWebkit/0.2';
 const TIMEOUT = 15_000;
@@ -14,9 +16,9 @@ for (const [address, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0',
 for (const [address, prefix] of [['::', 127], ['fc00::', 7], ['fe80::', 10]] as const) privateHosts.addSubnet(address, prefix, 'ipv6');
 
 async function assertPublic(url: URL) {
-  if (!/^https?:$/.test(url.protocol)) throw new Error('hanya http/https');
+  if (!/^https?:$/.test(url.protocol)) throw new AppError('errors.research.schemeOnly');
   const addresses = await dns.lookup(url.hostname.replace(/^\[|\]$/g, ''), { all: true });
-  if (addresses.some(({ address, family }) => privateHosts.check(address, family === 6 ? 'ipv6' : 'ipv4'))) throw new Error('URL lokal/privat ditolak');
+  if (addresses.some(({ address, family }) => privateHosts.check(address, family === 6 ? 'ipv6' : 'ipv4'))) throw new AppError('errors.research.localBlocked');
 }
 
 /** GET a public URL. Every redirect hop is checked, so a public page cannot point inside the network. */
@@ -33,7 +35,7 @@ async function getPublic(raw: string, accept: string): Promise<Response> {
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`.trim());
     return res;
   }
-  throw new Error('terlalu banyak redirect');
+  throw new AppError('errors.research.tooManyRedirects');
 }
 
 /** Read at most `limit` bytes of a body. `complete` is false when there was more. */
@@ -61,9 +63,9 @@ export async function getImage(url: string): Promise<{ bytes: Buffer; ext: strin
   const res = await getPublic(url, 'image/webp,image/png,image/jpeg');
   const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
   const ext = IMAGE_EXT[type];
-  if (!ext) throw new Error(`bukan gambar yang didukung (${type || 'tanpa tipe'})`);
+  if (!ext) throw new AppError('errors.research.badImage', { type: type || t('errors.research.noType') });
   const { bytes, complete } = await readUpTo(res, IMAGE_BYTES);
-  if (!complete) throw new Error('gambar terlalu besar');
+  if (!complete) throw new AppError('errors.research.imageTooBig');
   return { bytes, ext };
 }
 

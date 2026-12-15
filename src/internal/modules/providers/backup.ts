@@ -6,6 +6,7 @@ import path from 'node:path';
 import { config } from '../../shared/config.ts';
 import { tx } from '../../shared/db.ts';
 import { messageOf } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 import { parseJson } from '../../shared/json.ts';
 import { keyId } from '../../shared/secretbox.ts';
 import { parseBackup } from './dto.ts';
@@ -49,8 +50,8 @@ export function restoreProvidersIfEmpty() {
   if (countProviders() > 0 || !backupInfo()?.providers) return;
   try {
     const result = importProviders(fs.readFileSync(file, 'utf8'));
-    console.warn(`provider dipulihkan dari ${file}: ${result.providers} provider, ${result.keys} key, ${result.skippedKeys} key dilewati (kunci enkripsi berbeda)`);
+    console.warn(t('logs.providers.restored', { file, providers: result.providers, keys: result.keys, skipped: result.skippedKeys }));
   } catch (error) {
-    console.warn(`provider backup tidak bisa dipulihkan: ${messageOf(error)}`);
+    console.warn(t('logs.providers.restoreFailed', { reason: messageOf(error) }));
   }
 }

@@ -1,3 +1,5 @@
+import { AppError } from '../../shared/errors.ts';
+
 /** The create form, trimmed but not yet validated; echoed back when a field is wrong. */
 export interface VideoFormValues {
   title: string;
@@ -49,13 +51,13 @@ export function readVideoForm(form: FormData): VideoFormValues {
 }
 
 export function parseCreateVideo(values: VideoFormValues, music: FormDataEntryValue | null): CreateVideoInput {
-  if (values.title.length < 3 || values.title.length > 120) throw new Error('Judul 3–120 karakter.');
-  if (values.brief.length < 10) throw new Error('Brief minimal 10 karakter.');
+  if (values.title.length < 3 || values.title.length > 120) throw new AppError('errors.video.titleLength');
+  if (values.brief.length < 10) throw new AppError('errors.video.briefMin');
   const duration = Number(values.duration);
-  if (!Number.isFinite(duration) || duration < 5 || duration > 600) throw new Error('Durasi harus 5–600 detik.');
+  if (!Number.isFinite(duration) || duration < 5 || duration > 600) throw new AppError('errors.video.duration');
   const file = music instanceof File && music.size > 0 ? music : null;
-  if (file && !MUSIC_TYPES.test(file.name)) throw new Error('Musik harus mp3, wav, m4a, flac, atau ogg.');
-  if (file && file.size > MUSIC_MAX) throw new Error('Berkas musik maksimal 25 MB.');
+  if (file && !MUSIC_TYPES.test(file.name)) throw new AppError('errors.video.musicType');
+  if (file && file.size > MUSIC_MAX) throw new AppError('errors.video.musicMax');
   return {
     title: values.title,
     brief: values.brief,

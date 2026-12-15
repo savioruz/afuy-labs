@@ -2,34 +2,37 @@
   import Icon from '#lib/components/Icon.svelte';
   import Tag from '#lib/components/Tag.svelte';
   import { fmtDate, money, truncate } from '#lib/format.js';
+  import { useT } from '#lib/i18n/context.ts';
+  import type { MessageKey } from '#lib/i18n/index.ts';
 
   let { data } = $props();
+  const t = useT();
 
-  const tabs = [
-    ['all', 'Semua'],
-    ['queued', 'Antre'],
-    ['running', 'Berjalan'],
-    ['awaiting_review', 'Tunggu storyboard'],
-    ['ready_for_review', 'Siap ditinjau'],
-    ['approved', 'Disetujui'],
-    ['failed', 'Gagal']
-  ] as const;
+  const tabs: [string, MessageKey][] = [
+    ['all', 'videos.tab.all'],
+    ['queued', 'status.queued'],
+    ['running', 'status.running'],
+    ['awaiting_review', 'videos.tab.awaiting'],
+    ['ready_for_review', 'status.ready_for_review'],
+    ['approved', 'status.approved'],
+    ['failed', 'status.failed']
+  ];
 </script>
 
-<svelte:head><title>Video · Afuy Webkit</title></svelte:head>
+<svelte:head><title>{t('videos.pageTitle')}</title></svelte:head>
 
 <div class="page-head">
   <div class="titles">
-    <h1>Pustaka video</h1>
-    <p class="sub">Semua shorts beserta versi style, pengaturan, dan biaya produksinya.</p>
+    <h1>{t('videos.title')}</h1>
+    <p class="sub">{t('videos.sub')}</p>
   </div>
-  <div class="page-actions"><a class="btn" href="/videos/new"><Icon name="add" /> Buat shorts</a></div>
+  <div class="page-actions"><a class="btn" href="/videos/new"><Icon name="add" /> {t('dashboard.newShort')}</a></div>
 </div>
 
 <div class="tabs">
-  {#each tabs as [key, label]}
+  {#each tabs as [key, labelKey]}
     <a class="tab" class:active={data.status === key} href="/videos{key === 'all' ? '' : `?status=${key}`}">
-      {label}{#if data.counts[key] ?? (key === 'all' ? data.total : 0)}<span class="mute"> ({key === 'all' ? data.total : data.counts[key]})</span>{/if}
+      {t(labelKey)}{#if data.counts[key] ?? (key === 'all' ? data.total : 0)}<span class="mute"> ({key === 'all' ? data.total : data.counts[key]})</span>{/if}
     </a>
   {/each}
 </div>
@@ -38,24 +41,24 @@
   <div class="field-row">
     <input type="hidden" name="status" value={data.status} />
     <div class="field" style="flex:1 1 260px">
-      <label for="q">Cari judul atau brief</label>
-      <input id="q" name="q" type="search" value={data.q} placeholder="mis. erupsi Merapi" />
+      <label for="q">{t('videos.searchLabel')}</label>
+      <input id="q" name="q" type="search" value={data.q} placeholder={t('videos.searchPlaceholder')} />
     </div>
-    <button class="btn ghost">Cari</button>
-    {#if data.q}<a class="mute small" href="/videos?status={data.status}">reset</a>{/if}
+    <button class="btn ghost">{t('common.search')}</button>
+    {#if data.q}<a class="mute small" href="/videos?status={data.status}">{t('common.reset')}</a>{/if}
   </div>
 </form>
 
 {#if data.videos.length === 0}
   <div class="empty">
-    <h3>{data.total === 0 ? 'Belum ada video' : 'Tidak ada video di filter ini'}</h3>
-    <p>{data.total === 0 ? 'Mulai dari brief: pilih style, tentukan durasi, lalu biarkan agent menulis halaman filmnya.' : 'Coba filter atau kata kunci lain.'}</p>
-    {#if data.total === 0}<a class="btn" href="/videos/new">Buat shorts pertama</a>{/if}
+    <h3>{data.total === 0 ? t('videos.emptyTitle') : t('videos.emptyFilteredTitle')}</h3>
+    <p>{data.total === 0 ? t('videos.emptyBody') : t('videos.emptyFilteredBody')}</p>
+    {#if data.total === 0}<a class="btn" href="/videos/new">{t('videos.first')}</a>{/if}
   </div>
 {:else}
   <div class="table-wrap">
     <table class="data">
-      <thead><tr><th>Video</th><th>Status</th><th>Style</th><th>Format</th><th>Biaya</th><th>Dibuat</th></tr></thead>
+      <thead><tr><th>{t('table.video')}</th><th>{t('table.status')}</th><th>{t('table.style')}</th><th>{t('table.format')}</th><th>{t('table.cost')}</th><th>{t('table.created')}</th></tr></thead>
       <tbody>
         {#each data.videos as video}
           <tr>
@@ -76,7 +79,7 @@
             <td class="mute">{video.style_name}<div class="mono small">v{video.style_version_no}</div></td>
             <td class="mute nowrap">{video.width}×{video.height}<div class="small">{video.fps} fps · {video.settings.duration_s ?? '—'} s</div></td>
             <td class="nowrap">{money(video.cost_estimate)}</td>
-            <td class="mute nowrap">{fmtDate(video.created_at)}</td>
+            <td class="mute nowrap">{fmtDate(video.created_at, data.locale)}</td>
           </tr>
         {/each}
       </tbody>

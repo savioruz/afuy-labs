@@ -2,6 +2,7 @@ import type { Actions, ServerLoad } from '@sveltejs/kit';
 import { countStyles, listCategories, listStyles } from '../modules/styles/repository.ts';
 import { libraryInfo, syncStyles } from '../modules/styles/service.ts';
 import { parseJson } from '../shared/json.ts';
+import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
 
 export const load = (({ url }) => {
@@ -17,6 +18,6 @@ export const actions = {
   sync: () =>
     respond(() => {
       const { created, updated, commit } = syncStyles();
-      return { ok: `${created} style baru, ${updated} versi baru dari library @ ${commit ?? '?'}.` };
+      return { ok: t('styles.ok.sync', { created, updated, commit: commit ?? '?' }) };
     })
 } satisfies Actions;

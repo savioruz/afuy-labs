@@ -3,6 +3,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, envWithFfmpeg } from '../../shared/config.ts';
+import { AppError } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 import type { FrameSize, ToolHooks, ToolRun } from './model.ts';
 
 const TIMEOUT_MS = 45 * 60_000;
@@ -45,12 +47,12 @@ export function runTool({ cmd, args, cwd = config.lemoDir, timeoutMs = TIMEOUT_M
     const guard = setInterval(() => {
       if (aborted || !shouldAbort()) return;
       aborted = true;
-      onLine('dibatalkan; menghentikan proses');
+      onLine(t('logs.render.cancel'));
       child.kill('SIGTERM');
       setTimeout(() => child.kill('SIGKILL'), 5000).unref();
     }, 700);
     const timeout = setTimeout(() => {
-      onLine(`timeout ${Math.round(timeoutMs / 1000)} s; proses dihentikan`);
+      onLine(t('logs.render.timeout', { seconds: Math.round(timeoutMs / 1000) }));
       child.kill('SIGKILL');
     }, timeoutMs);
     const stop = () => {
@@ -82,8 +84,9 @@ export async function renderVideo({ projectDir, out, width, height, fps, workers
     args: ['core/render/video.mjs', path.resolve(projectDir), '--fps', String(fps), '--workers', String(workers), '--size', `${width}x${height}`, '--out', path.resolve(out)],
     ...hooks
   });
-  assertPageRun(run, 'render video');
-  assertOutput(out, 'render video');
+  const label = t('errors.render.video');
+  assertPageRun(run, label);
+  assertOutput(out, label);
   return run;
 }
 
@@ -95,15 +98,16 @@ export async function renderStills({ projectDir, times, outDir, width, height, .
     args: ['core/render/still.mjs', path.resolve(projectDir), ...times.map((t) => t.toFixed(2)), '--size', `${width}x${height}`, '--out', path.resolve(outDir), '--prefix', 't_'],
     ...hooks
   });
-  assertPageRun(run, 'render still');
+  assertPageRun(run, t('errors.render.stills'));
 }
 
 /** Join picture and sound into the final MP4. `grain` is the film grain strength, 0 for flat styles. */
 export async function mux({ video, mix, out, fps, grain, ...hooks }: ToolHooks & { video: string; mix: string; out: string; fps: number; grain: number }) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const run = await runTool({ cmd: 'sh', args: ['core/render/mux.sh', path.resolve(video), path.resolve(mix), path.resolve(out), String(fps), String(grain)], ...hooks });
-  assertExit(run, 'mux');
-  assertOutput(out, 'mux');
+  const label = t('errors.render.mux');
+  assertExit(run, label);
+  assertOutput(out, label);
 }
 
 export function mediaDuration(file: string): number | null {
@@ -130,16 +134,18 @@ function probe(file: string, entries: string[]): string {
 
 function assertExit({ code, out }: ToolRun, label: string) {
   if (code === 0) return;
-  throw new Error(`${label} gagal (exit ${code})\n${out.trim().split('\n').slice(-12).join('\n')}`.trim());
+  throw new Error(
+    t('errors.render.failed', { label, code, tail: out.trim().split('\n').slice(-12).join('\n') }).trim()
+  );
 }
 
 /** A page that logged a runtime error renders blank frames with exit code 0. */
 function assertPageRun(run: ToolRun, label: string) {
   assertExit(run, label);
   const broken = run.out.split('\n').find((line) => /^\s*\[page\].*(SyntaxError|TypeError|ReferenceError|Error:)/.test(line));
-  if (broken) throw new Error(`halaman gagal dimuat: ${broken.trim().replace(/^\[page\]\s*/, '').slice(0, 300)}`);
+  if (broken) throw new AppError('errors.render.pageFailed', { error: broken.trim().replace(/^\[page\]\s*/, '').slice(0, 300) });
 }
 
 function assertOutput(file: string, label: string) {
-  if (!fs.existsSync(file) || fs.statSync(file).size === 0) throw new Error(`${label} selesai tanpa berkas hasil`);
+  if (!fs.existsSync(file) || fs.statSync(file).size === 0) throw new AppError('errors.render.noOutput', { label });
 }

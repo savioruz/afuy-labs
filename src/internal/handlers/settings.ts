@@ -10,6 +10,8 @@ import { updateStudioSettings } from '../modules/settings/service.ts';
 import { backupDatabase, listBackups, storageReport } from '../modules/storage/service.ts';
 import { libraryInfo } from '../modules/styles/service.ts';
 import { preflight } from '../modules/toolchain/service.ts';
+import { AppError } from '../shared/errors.ts';
+import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
 
 const SECTIONS = ['providers', 'routes', 'presets', 'studio', 'runtime', 'storage'];
@@ -33,13 +35,13 @@ export const load = (({ params }) => {
 
 export const actions = {
   addProvider: ({ request }) =>
-    respond(async () => ({ ok: `Provider ditambahkan (#${addProvider(await request.formData())}). Simpan API key-nya di bawah.` })),
+    respond(async () => ({ ok: t('settings.ok.addProvider', { id: addProvider(await request.formData()) }) })),
 
   updateProvider: ({ request }) =>
     respond(async () => {
       const form = await request.formData();
       updateProvider(Number(form.get('id')), form);
-      return { ok: 'Provider diperbarui.' };
+      return { ok: t('settings.ok.updateProvider') };
     }),
 
   saveKey: ({ request }) =>
@@ -47,7 +49,7 @@ export const actions = {
       const form = await request.formData();
       const id = Number(form.get('id'));
       saveSecret(id, String(form.get('secret') ?? ''));
-      return { ok: `API key disimpan terenkripsi untuk provider #${id}. Hanya 4 karakter terakhir yang ditampilkan.` };
+      return { ok: t('settings.ok.saveKey', { id }) };
     }),
 
   testProvider: ({ request }) =>
@@ -59,43 +61,43 @@ export const actions = {
   deleteProvider: ({ request }) =>
     respond(async () => {
       const form = await request.formData();
-      return { ok: `Provider “${removeProvider(Number(form.get('id'))).label}” dihapus.` };
+      return { ok: t('settings.ok.deleteProvider', { label: removeProvider(Number(form.get('id'))).label }) };
     }),
 
   saveRoutes: ({ request }) =>
     respond(async () => {
       saveRoutes(await request.formData());
-      return { ok: 'Route tugas disimpan.' };
+      return { ok: t('settings.ok.saveRoutes') };
     }),
 
   importProviders: ({ request }) =>
     respond(async () => {
       const form = await request.formData();
       const file = form.get('file');
-      if (!(file instanceof File) || !file.size) throw new Error('Pilih berkas JSON providers.');
+      if (!(file instanceof File) || !file.size) throw new AppError('errors.provider.importFile');
       const { providers, keys, skippedKeys, routes } = importProviders(await file.text(), { replace: form.get('replace') === 'on' });
       saveProviderBackup();
-      const skipped = skippedKeys ? ` · ${skippedKeys} key dilewati karena kunci enkripsi berbeda` : '';
-      return { ok: `${providers} provider, ${keys} key, ${routes} route dimuat${skipped}` };
+      const skipped = skippedKeys ? t('settings.ok.importSkipped', { n: skippedKeys }) : '';
+      return { ok: t('settings.ok.importProviders', { providers, keys, routes, skipped }) };
     }),
 
   savePreset: ({ request }) =>
     respond(async () => {
       savePresetFormat(parsePresetForm(await request.formData()));
-      return { ok: 'Preset diperbarui.' };
+      return { ok: t('settings.ok.savePreset') };
     }),
 
   saveStudio: ({ request }) =>
     respond(async () => {
       updateStudioSettings(await request.formData());
-      return { ok: 'Pengaturan studio disimpan.' };
+      return { ok: t('settings.ok.saveStudio') };
     }),
 
   backupDb: () =>
     respond(() => {
       const { name, bytes } = backupDatabase();
-      return { ok: `Backup dibuat: backups/${name} (${Math.round(bytes / 1024)} KB).` };
+      return { ok: t('settings.ok.backupDb', { name, kb: Math.round(bytes / 1024) }) };
     }),
 
-  cleanupJobs: () => respond(() => ({ ok: `${cleanupWorkspaces()} folder kerja job lama dibersihkan. Database dan video final tidak dihapus.` }))
+  cleanupJobs: () => respond(() => ({ ok: t('settings.ok.cleanupJobs', { n: cleanupWorkspaces() }) }))
 } satisfies Actions;

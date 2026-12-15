@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import path from 'node:path';
 import { config } from './config.ts';
+import { t } from './i18n.ts';
 
 // Schema lives in src/migrations/NNNN_name.sql. The file order is the version: the
 // database's PRAGMA user_version counts how many files have been applied, so a file is
@@ -15,15 +16,15 @@ const MIGRATIONS_DIR_CANDIDATES = [
 
 function loadMigrations() {
   const dir = MIGRATIONS_DIR_CANDIDATES.find((candidate) => fs.existsSync(candidate));
-  if (!dir) throw new Error(`folder migrasi tidak ditemukan (dicari di ${MIGRATIONS_DIR_CANDIDATES.join(', ')})`);
+  if (!dir) throw new Error(t('db.migrationsNotFound', { candidates: MIGRATIONS_DIR_CANDIDATES.join(', ') }));
   const files = fs
     .readdirSync(dir)
     .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/.test(name))
     .sort();
-  if (!files.length) throw new Error(`tidak ada file migrasi di ${dir}`);
+  if (!files.length) throw new Error(t('db.migrationsEmpty', { dir }));
   files.forEach((name, index) => {
     const number = Number(name.slice(0, 4));
-    if (number !== index + 1) throw new Error(`migrasi tidak berurutan: ${name} (harus ${String(index + 1).padStart(4, '0')})`);
+    if (number !== index + 1) throw new Error(t('db.migrationsOrder', { name, expected: String(index + 1).padStart(4, '0') }));
   });
   return files.map((name) => ({ name, sql: fs.readFileSync(path.join(dir, name), 'utf8') }));
 }
@@ -58,7 +59,7 @@ function migrate(db: DatabaseSync) {
     const before = counts();
     let v = version();
     while (v < migrations.length) {
-      console.log(`migrasi ${migrations[v].name}`);
+      console.log(t('db.migrationRunning', { name: migrations[v].name }));
       db.exec(migrations[v].sql);
       v += 1;
       db.exec(`PRAGMA user_version = ${v}`);
@@ -66,7 +67,7 @@ function migrate(db: DatabaseSync) {
     // A migration must never empty a table that had rows: that is data loss, not a change.
     const after = counts();
     const lost = Object.keys(before).filter((table) => (before[table] ?? 0) > 0 && (after[table] ?? 0) === 0);
-    if (lost.length) throw new Error(`migrasi akan menghapus seluruh isi tabel: ${lost.join(', ')}; dibatalkan`);
+    if (lost.length) throw new Error(t('db.lostTables', { tables: lost.join(', ') }));
     db.exec('COMMIT');
   } catch (e) {
     db.exec('ROLLBACK');
@@ -75,7 +76,7 @@ function migrate(db: DatabaseSync) {
   }
   db.exec('PRAGMA foreign_keys = ON');
   const broken = db.prepare('PRAGMA foreign_key_check').all();
-  if (broken.length) console.warn(`foreign key check: ${broken.length} baris yatim setelah migrasi`);
+  if (broken.length) console.warn(t('db.orphanRows', { n: broken.length }));
 }
 
 function backup(db: DatabaseSync, fromVersion: number) {
@@ -87,7 +88,7 @@ function backup(db: DatabaseSync, fromVersion: number) {
     db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
     return;
   } catch (e) {
-    console.warn(`backup VACUUM gagal, mencoba salin berkas: ${e instanceof Error ? e.message : e}`);
+    console.warn(t('db.backupVacuumFailed', { reason: e instanceof Error ? e.message : String(e) }));
   }
   try {
     db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
@@ -95,7 +96,7 @@ function backup(db: DatabaseSync, fromVersion: number) {
   try {
     if (fs.existsSync(config.dbPath) && fs.statSync(config.dbPath).size > 0) fs.copyFileSync(config.dbPath, target);
   } catch (e) {
-    console.warn(`backup database gagal (${target}): ${e instanceof Error ? e.message : e}`);
+    console.warn(t('db.backupFailed', { target, reason: e instanceof Error ? e.message : String(e) }));
   }
 }
 
@@ -134,11 +135,7 @@ function assertNotEmpty(db: DatabaseSync, existedBefore: boolean) {
     (dir) => fs.existsSync(dir) && fs.readdirSync(dir).length > 0
   );
   if (!artefacts) return;
-  throw new Error(
-    `Database ${config.dbPath} kosong, tetapi folder data berisi artefak. ` +
-      'Jangan lanjutkan: pulihkan data/backups/*.db atau jalankan bun scripts/restore-from-artifacts.mjs. ' +
-      'Untuk memulai studio baru, pindahkan dulu data/jobs dan data/videos.'
-  );
+  throw new Error(t('db.emptyWithArtifacts', { dbPath: config.dbPath }));
 }
 
 // one connection per process (survives Vite HMR in dev)

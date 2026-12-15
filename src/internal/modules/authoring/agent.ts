@@ -1,6 +1,7 @@
 // The tool loop every agent runs in. Agents are short-lived and own one small result, so
 // their whole conversation fits the context and nothing has to be compacted away.
-import { messageOf } from '../../shared/errors.ts';
+import { AppError, messageOf } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 import type { LlmClient, Message, ToolCall } from '../llm/model.ts';
 import type { AgentTool, ToolOutcome } from './model.ts';
 
@@ -35,7 +36,7 @@ export async function runAgent({ name, client, system, task, tools, maxTurns, lo
 
   let idle = 0;
   for (let turn = 1; turn <= maxTurns; turn += 1) {
-    if (shouldAbort()) throw new Error('job dibatalkan');
+    if (shouldAbort()) throw new AppError('errors.llm.cancelled');
     const reply = await client.send(system, messages, specs);
     messages.push({ role: 'assistant', text: reply.text, calls: reply.calls });
 
@@ -56,7 +57,7 @@ export async function runAgent({ name, client, system, task, tools, maxTurns, lo
     else for (const call of reply.calls) outcomes.push(await run(call));
 
     reply.calls.forEach((call, index) => messages.push({ role: 'tool', callId: call.id, content: outcomes[index].content }));
-    log(`${name} · giliran ${turn} · ${reply.calls.map((call) => call.name).join(', ')}`);
+    log(t('logs.agent.turn', { name, turn, tools: reply.calls.map((call) => call.name).join(', ') }));
     if (outcomes.some((outcome) => outcome.finished)) return true;
   }
   return false;

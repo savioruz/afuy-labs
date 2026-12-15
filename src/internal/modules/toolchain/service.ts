@@ -3,11 +3,13 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../../shared/config.ts';
+import { AppError } from '../../shared/errors.ts';
+import { serverLocale, t } from '../../shared/i18n.ts';
 import { libraryInfo } from '../styles/service.ts';
 import type { PreflightReport, ToolchainRecord } from './model.ts';
 
 const CACHE_MS = 30_000;
-let cached: { at: number; result: PreflightReport } | null = null;
+let cached: { at: number; locale: string; result: PreflightReport } | null = null;
 
 function cmd(bin: string, args: string[], cwd = config.root, timeout = 15_000) {
   const r = spawnSync(bin, args, { cwd, encoding: 'utf8', timeout, env: process.env });
@@ -46,11 +48,11 @@ function chromeCheck() {
     .find((value) => value.startsWith('ready '));
   return r.ok && line
     ? { ok: true, detail: line.slice(6) }
-    : { ok: false, detail: 'Chrome headless tidak bisa diluncurkan (jalankan sh scripts/setup.sh deps)' };
+    : { ok: false, detail: t('toolchain.chromeFailed') };
 }
 
 export function preflight(): PreflightReport {
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.result;
+  if (cached && cached.locale === serverLocale() && Date.now() - cached.at < CACHE_MS) return cached.result;
   const lib = libraryInfo();
   const checks: PreflightReport['checks'] = [];
 
@@ -58,45 +60,45 @@ export function preflight(): PreflightReport {
   const ffver = versionTuple(ffmpeg.out);
   checks.push({
     id: 'ffmpeg',
-    label: 'ffmpeg 7+',
+    label: t('toolchain.ffmpeg'),
     ok: ffmpeg.ok && atLeast(ffver, [7, 0, 0]),
-    detail: ffmpeg.ok ? (ffver ? ffver.join('.') : ffmpeg.out.split('\n')[0]) : 'tidak ditemukan di PATH'
+    detail: ffmpeg.ok ? (ffver ? ffver.join('.') : ffmpeg.out.split('\n')[0]) : t('toolchain.notInPath')
   });
   const ffprobe = cmd('ffprobe', ['-version']).ok;
-  checks.push({ id: 'ffprobe', label: 'ffprobe', ok: ffprobe, detail: ffprobe ? 'siap' : 'tidak ditemukan' });
+  checks.push({ id: 'ffprobe', label: t('toolchain.ffprobe'), ok: ffprobe, detail: ffprobe ? t('toolchain.ready') : t('toolchain.notFound') });
 
   const node = cmd(config.nodeBin, ['--version']);
   checks.push({
     id: 'node',
-    label: 'Node 20+',
+    label: t('toolchain.node'),
     ok: node.ok && atLeast(versionTuple(node.out), [20, 0, 0]),
-    detail: node.ok ? node.out : 'tidak ditemukan'
+    detail: node.ok ? node.out : t('toolchain.notFound')
   });
 
   const python = cmd(pythonBin(), ['--version']);
   checks.push({
     id: 'python',
-    label: 'Python 3.11+',
+    label: t('toolchain.python'),
     ok: python.ok && atLeast(versionTuple(python.out), [3, 11, 0]),
-    detail: python.ok ? python.out : 'tidak ditemukan'
+    detail: python.ok ? python.out : t('toolchain.notFound')
   });
 
   const audio = cmd(pythonBin(), ['-c', 'import numpy, scipy, soundfile, soxr, PIL'], config.root, 60_000);
   checks.push({
     id: 'python-audio',
-    label: 'Paket audio Python',
+    label: t('toolchain.audioPackages'),
     ok: audio.ok,
-    detail: audio.ok ? 'numpy, scipy, soundfile, soxr, pillow' : 'belum lengkap: jalankan sh scripts/setup.sh deps'
+    detail: audio.ok ? 'numpy, scipy, soundfile, soxr, pillow' : t('toolchain.audioMissing')
   });
 
   const chrome = chromeCheck();
-  checks.push({ id: 'chrome', label: 'Chrome headless', ok: chrome.ok, detail: chrome.detail });
+  checks.push({ id: 'chrome', label: t('toolchain.chrome'), ok: chrome.ok, detail: chrome.detail });
 
   const libOk = lib.exists && fs.existsSync(path.join(config.lemoDir, 'core', 'render', 'video.mjs'));
-  checks.push({ id: 'library', label: 'Bundle Lemo-Opuscar', ok: libOk, detail: libOk ? `${lib.path} @ ${lib.commit ?? '?'}` : `tidak ditemukan di ${lib.path}` });
+  checks.push({ id: 'library', label: t('toolchain.library'), ok: libOk, detail: libOk ? `${lib.path} @ ${lib.commit ?? '?'}` : t('toolchain.libraryMissing', { dir: lib.path }) });
 
   const result = { ok: checks.every((c) => c.ok), checks, library: lib, checkedAt: new Date().toISOString() };
-  cached = { at: Date.now(), result };
+  cached = { at: Date.now(), locale: serverLocale(), result };
   return result;
 }
 
@@ -115,5 +117,5 @@ export function assertPreflight() {
   const { ok, checks } = preflight();
   if (ok) return;
   const missing = checks.filter((c) => !c.ok).map((c) => `${c.label} (${c.detail})`).join('; ');
-  throw new Error(`Toolchain belum siap: ${missing}`);
+  throw new AppError('errors.toolchain.notReady', { missing });
 }

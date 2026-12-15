@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { jobDir } from '../../shared/config.ts';
+import { AppError } from '../../shared/errors.ts';
 import { setVideoStatus } from '../videos/repository.ts';
 import { cancelJob, findJob, listFinishedIds, requeueJob } from './repository.ts';
 
@@ -15,8 +16,8 @@ export function cancel(id: number): boolean {
 /** Requeue a failed/cancelled job; finished stages are reused. */
 export function retry(id: number): void {
   const job = findJob(id);
-  if (!job) throw new Error('Job tidak ditemukan.');
-  if (!requeueJob(id)) throw new Error('Job ini tidak bisa diulang.');
+  if (!job) throw new AppError('errors.job.notFound');
+  if (!requeueJob(id)) throw new AppError('errors.job.cannotRetry');
   if (job.video_id) setVideoStatus(job.video_id, 'queued');
 }
 

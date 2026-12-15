@@ -1,6 +1,7 @@
 // Web research for the planner: search, page fetch and photo search. A provider that fails
 // is reported and falls through to the next source, so research never stops a film.
 import { messageOf } from '../../shared/errors.ts';
+import { t } from '../../shared/i18n.ts';
 import { extractImages, htmlToText, pageTitle, photoUrl } from './html.ts';
 import { getPage } from './http.ts';
 import type { FetchedPage, ImageCandidate, SearchResult, WebProvider } from './model.ts';
@@ -28,7 +29,7 @@ export async function searchWeb({ query, limit, language, provider, notice = () 
       const rows = await search();
       if (rows.length) return rows;
     } catch (error) {
-      notice(`web search ${name}: ${messageOf(error)}`);
+      notice(t('logs.research.webSearch', { name, reason: messageOf(error) }));
     }
   }
   return [];
@@ -41,7 +42,7 @@ export async function fetchPage(url: string, provider: WebProvider | null, notic
       const page = await providerFetch(provider, url);
       if (page.text.trim()) return page;
     } catch (error) {
-      notice(`web fetch ${provider.label}: ${messageOf(error)}`);
+      notice(t('logs.research.webFetch', { name: provider.label, reason: messageOf(error) }));
     }
   }
   const { body, type, url: finalUrl } = await getPage(url);
@@ -65,7 +66,7 @@ export async function searchImages({ query, limit, language, provider, notice = 
         for (const candidate of await providerImages(provider, query, limit)) add(candidate);
         break;
       } catch (error) {
-        notice(`image search ${provider.label} (${attempt}/2): ${messageOf(error)}`);
+        notice(t('logs.research.imageSearch', { name: provider.label, attempt, reason: messageOf(error) }));
       }
     }
   }

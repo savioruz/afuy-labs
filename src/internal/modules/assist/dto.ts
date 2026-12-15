@@ -1,4 +1,5 @@
 // Model replies are untrusted input: every field is bounded and every id must exist.
+import { AppError } from '../../shared/errors.ts';
 import type { Voice } from '../audio/model.ts';
 import type { NicheChoice, SetupRequest, SetupSuggestion, StyleChoice, TopicClassification, TopicRequest } from './model.ts';
 
@@ -9,30 +10,30 @@ const line = (value: unknown, max: number) => String(value ?? '').trim().slice(0
 function parseObject(text: string): Raw {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
-  if (start < 0 || end <= start) throw new Error('Model tidak mengembalikan JSON. Coba lagi.');
+  if (start < 0 || end <= start) throw new AppError('errors.model.noJson');
   try {
     return JSON.parse(text.slice(start, end + 1)) as Raw;
   } catch {
-    throw new Error('JSON dari model tidak valid. Coba lagi.');
+    throw new AppError('errors.model.badJson');
   }
 }
 
 export function parseTopic(value: unknown): string {
   const topic = line(value, 400);
-  if (topic.length < 3) throw new Error('Tulis topik minimal 3 karakter.');
+  if (topic.length < 3) throw new AppError('errors.model.topicMin');
   return topic;
 }
 
 export function parseBrief(text: string): string {
   const brief = text.trim().replace(/^["“]|["”]$/g, '').trim();
-  if (!brief) throw new Error('Model mengembalikan brief kosong. Coba lagi atau ganti model.');
+  if (!brief) throw new AppError('errors.model.emptyBrief');
   return brief.slice(0, 900);
 }
 
 export function parseSetup(text: string, { styles, niches }: SetupRequest, voices: Voice[]): SetupSuggestion {
   const raw = parseObject(text);
   const style = findStyle(styles, raw.styleId);
-  if (!style) throw new Error(`Model memilih style yang tidak tersedia (${line(raw.styleId, 40)}). Coba lagi.`);
+  if (!style) throw new AppError('errors.model.styleMissing', { value: line(raw.styleId, 40) });
   const asked = line(raw.voice, 80).toLowerCase();
   const voice = voices.find((item) => item.id.toLowerCase() === asked || item.label.toLowerCase() === asked);
   const { niche, newNiche } = parseNiche(raw, niches);
@@ -65,7 +66,7 @@ export function parseClassification(text: string, { niches }: TopicRequest): Top
 function parseStory(raw: Raw) {
   const title = line(raw.title, 120);
   const brief = line(raw.brief, 900);
-  if (title.length < 3 || brief.length < 20) throw new Error('Model tidak memberi judul/brief yang layak. Coba lagi.');
+  if (title.length < 3 || brief.length < 20) throw new AppError('errors.model.badStory');
   return { title, brief, duration: Math.min(180, Math.max(5, Math.round(Number(raw.duration) || 30))) };
 }
 

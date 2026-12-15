@@ -4,6 +4,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { t } from './i18n.mjs';
 
 const ROOTS = ['src/lib', 'src/internal', 'src/routes', 'worker', 'scripts'];
 
@@ -22,7 +23,7 @@ function collect(dir, out = []) {
 
 const files = ROOTS.filter((dir) => fs.existsSync(dir)).flatMap((dir) => collect(dir));
 if (!files.length) {
-  console.error('check-js: tidak ada berkas JS');
+  console.error(t('cli.noJs'));
   process.exit(1);
 }
 
@@ -51,12 +52,12 @@ const lines = `${run.stdout ?? ''}${run.stderr ?? ''}`
   .split('\n')
   .filter((line) => /error TS(2304|2552)/.test(line));
 if (lines.length) {
-  console.error(`check-js: nama yang tidak terdefinisi (${lines.length}):`);
+  console.error(t('cli.undefinedNames', { n: lines.length }));
   for (const line of lines.slice(0, 40)) console.error(`  ${line.trim()}`);
   process.exit(1);
 }
 if (run.error) {
-  console.error(`check-js: gagal menjalankan tsc (${run.error.message})`);
+  console.error(t('cli.tscFailed', { reason: run.error.message }));
   process.exit(1);
 }
-console.log(`check-js: ${files.length} berkas JS, tidak ada nama yang tidak terdefinisi`);
+console.log(t('cli.allGood', { n: files.length }));
