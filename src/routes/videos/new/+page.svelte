@@ -23,7 +23,7 @@
   let titleText = $state(untrack(() => v.title ?? data.prefill?.topic ?? ''));
   let briefText = $state(untrack(() => v.brief ?? data.prefill?.brief ?? ''));
   let styleIdText = $state(untrack(() => String(v.styleId ?? data.styles[0]?.id ?? '')));
-  let durationText = $state(untrack(() => String(v.duration ?? 30)));
+  let durationText = $state(untrack(() => String(v.duration ?? (Number(data.prefill?.duration) || 30))));
   let languageText = $state(untrack(() => v.language ?? data.defaults.default_language ?? 'id'));
   let voiceText = $state(untrack(() => v.voice ?? data.defaults.default_tts_voice ?? ''));
   let nicheIdText = $state(untrack(() => String(v.nicheId ?? (data.prefill?.nicheId || ''))));

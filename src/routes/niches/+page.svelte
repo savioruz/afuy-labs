@@ -97,7 +97,7 @@
     <p class="small" style="margin:6px 0 0"><b>{result.title}</b> · {result.duration} s</p>
     <p class="small mute" style="margin:4px 0 10px">{result.brief}</p>
     <div class="btn-row">
-      <a class="btn sm" href={videoLink({ topic: result.title, brief: result.brief, topicId: result.id, nicheId: result.nicheId })}>{t('niches.fromTopic')}</a>
+      <a class="btn sm" href={videoLink({ topic: result.title, brief: result.brief, duration: result.duration, topicId: result.id, nicheId: result.nicheId })}>{t('niches.fromTopic')}</a>
       {#if standalone && result.nicheId}<a class="btn ghost sm" href={link(result.nicheId)}>{t('niches.openChannelTopics', { name: result.channelName ?? '—' })}</a>{/if}
     </div>
   </div>
