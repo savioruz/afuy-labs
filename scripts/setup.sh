@@ -8,15 +8,27 @@
 set -e
 cd "$(dirname "$0")/.."
 LIB=vendor/lemo-opuscar
-PIN=439b98af08b04400f8fd8a8dd19cd773c0c96532   # verified bundle commit; update only after one test render
+# Repository and verified commit live in scripts/lemo.env, so a bump edits only that file.
+. ./scripts/lemo.env
+REPO=${LEMO_REPO:-$REPO}
 
 if [ ! -d "$LIB/.git" ]; then
   mkdir -p vendor
-  git clone --filter=blob:none --sparse https://github.com/lemomo-ai/lemo-opuscar.git "$LIB"
+  git clone --filter=blob:none --sparse "$REPO" "$LIB"
   git -C "$LIB" sparse-checkout set --no-cone '/*' '!/styles/*/demo/' '!/styleboard/' '!/docs/readme/' '!/docs/cover.jpg'
   git -C "$LIB" checkout --detach "$PIN"
 else
   echo "bundle already at $LIB"
+  if [ "$(git -C "$LIB" remote get-url origin)" != "$REPO" ]; then
+    git -C "$LIB" remote set-url origin "$REPO"
+    echo "bundle origin set to $REPO"
+  fi
+  # A bumped PIN: move the bundle to it. A bundle with local edits stops here instead of losing them.
+  if [ "$(git -C "$LIB" rev-parse HEAD)" != "$PIN" ]; then
+    git -C "$LIB" fetch --quiet origin
+    git -C "$LIB" checkout --detach "$PIN"
+    echo "bundle moved to $PIN"
+  fi
 fi
 echo "bundle commit: $(git -C "$LIB" rev-parse --short HEAD)"
 if [ "$(git -C "$LIB" rev-parse HEAD)" != "$PIN" ]; then

@@ -1,7 +1,8 @@
 import { AppError } from '../../shared/errors.ts';
 import type { Style } from './model.ts';
 
-const LIB_SOURCE = 'https://github.com/lemomo-ai/lemo-opuscar';
+/** Where the studio's copy of the library comes from; style pages link their files there. */
+const LIB_SOURCE = 'https://github.com/savioruz/lemo-opuscar';
 
 /** The library's style.json, as far as the studio reads it. */
 export interface LibraryStyleMeta {

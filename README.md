@@ -1,7 +1,11 @@
 # Afuy Webkit
 
 Local studio for producing vertical shorts (9:16) in the styles of the
-[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) library.
+[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) library. Setup clones our fork,
+[savioruz/lemo-opuscar](https://github.com/savioruz/lemo-opuscar), at a pinned commit
+(`scripts/lemo.env`: `REPO` and `PIN`; `LEMO_REPO` overrides the repository), so upstream changes
+never reach the studio unannounced. To take an upstream update: sync the fork, set `PIN` in
+`scripts/lemo.env`, run `sh scripts/setup.sh` and one test render.
 One user, one machine, SQLite, no SaaS.
 
 SvelteKit 3 + Svelte 5, Bun as the task runner/runtime, Carbon Design System
