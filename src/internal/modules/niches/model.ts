@@ -12,6 +12,8 @@ export interface Niche {
   audience: string | null;
   /** Logo relative to the data folder, or null. */
   logo_path: string | null;
+  /** Keyword for the daily TikTok trend query; empty means skipped. */
+  trend_keyword: string | null;
   created_at: string;
   updated_at: string;
 }

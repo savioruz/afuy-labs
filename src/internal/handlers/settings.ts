@@ -1,12 +1,14 @@
 import { redirect, type Actions, type ServerLoad } from '@sveltejs/kit';
 import { cleanupWorkspaces } from '../modules/jobs/service.ts';
+import { listNiches } from '../modules/niches/repository.ts';
+import { fetchTrending, lastTrendFetch, monthCredits } from '../modules/trending/service.ts';
 import { parsePresetForm } from '../modules/presets/dto.ts';
 import { listPresets, savePresetFormat } from '../modules/presets/repository.ts';
 import { backupInfo, importProviders, saveProviderBackup } from '../modules/providers/backup.ts';
 import { listProviders, listRoutes } from '../modules/providers/repository.ts';
 import { addProvider, removeProvider, saveRoutes, saveSecret, testProvider, updateProvider } from '../modules/providers/service.ts';
 import { getSettings } from '../modules/settings/repository.ts';
-import { updateStudioSettings } from '../modules/settings/service.ts';
+import { updateStudioSettings, updateTrendingSettings } from '../modules/settings/service.ts';
 import { backupDatabase, listBackups, storageReport } from '../modules/storage/service.ts';
 import { libraryInfo } from '../modules/styles/service.ts';
 import { preflight } from '../modules/toolchain/service.ts';
@@ -14,7 +16,7 @@ import { AppError } from '../shared/errors.ts';
 import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
 
-const SECTIONS = ['providers', 'routes', 'presets', 'studio', 'runtime', 'storage'];
+const SECTIONS = ['providers', 'routes', 'presets', 'studio', 'trending', 'runtime', 'storage'];
 
 export const load = (({ params }) => {
   const section = params.section ?? 'providers';
@@ -29,7 +31,10 @@ export const load = (({ params }) => {
     settings: getSettings(),
     check: preflight(),
     library: libraryInfo(),
-    storage: storageReport()
+    storage: storageReport(),
+    channels: listNiches(),
+    trendUsage: monthCredits(),
+    lastTrendFetch: lastTrendFetch() ?? null
   };
 }) satisfies ServerLoad;
 
@@ -85,6 +90,20 @@ export const actions = {
     respond(async () => {
       savePresetFormat(parsePresetForm(await request.formData()));
       return { ok: t('settings.ok.savePreset') };
+    }),
+
+  saveTrending: ({ request }) =>
+    respond(async () => {
+      updateTrendingSettings(await request.formData());
+      return { ok: t('settings.ok.saveTrending') };
+    }),
+
+  fetchTrending: () =>
+    respond(async () => {
+      const summary = await fetchTrending({ force: true });
+      if (summary.skipped === 'running') return { ok: t('settings.trending.alreadyRunning') };
+      const notes = summary.notes.length ? ` ${summary.notes.slice(0, 3).join(' · ')}` : '';
+      return { ok: t('settings.trending.fetched', { queries: summary.queries, items: summary.items, credits: summary.credits, classified: summary.classified }) + notes };
     }),
 
   saveStudio: ({ request }) =>

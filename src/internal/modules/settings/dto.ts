@@ -3,7 +3,7 @@ import { AppError } from '../../shared/errors.ts';
 import type { StudioSettings } from './model.ts';
 
 /** Read the Studio form; throws an AppError when a value is out of range. */
-export function parseStudioForm(form: FormData): StudioSettings {
+export function parseStudioForm(form: FormData): Omit<StudioSettings, 'trending_auto' | 'trending_hour' | 'trending_region' | 'serpapi_budget'> {
   const whole = (name: string, min: number, max: number, key: 'errors.settings.concurrency' | 'errors.settings.renderWorkers' | 'errors.settings.subagents') => {
     const value = Number(form.get(name));
     if (!Number.isInteger(value) || value < min || value > max) throw new AppError(key);
@@ -26,4 +26,31 @@ export function parseStudioForm(form: FormData): StudioSettings {
     music_mode: form.get('music_mode') === 'off' ? 'off' : 'auto',
     captions_mode: form.get('captions_mode') === 'off' ? 'off' : 'burn'
   };
+}
+
+export interface TrendingForm {
+  trending_auto: boolean;
+  trending_hour: number;
+  trending_region: string;
+  serpapi_budget: number;
+  /** Channel id → keyword; empty string clears it. */
+  keywords: { id: number; keyword: string | null }[];
+}
+
+/** Read the Trending settings form, including each channel's trend keyword. */
+export function parseTrendingForm(form: FormData): TrendingForm {
+  const hour = Number(form.get('trending_hour'));
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) throw new AppError('errors.settings.trendHour');
+  const region = String(form.get('trending_region') ?? '').trim().toLowerCase();
+  if (!/^[a-z]{2}$/.test(region)) throw new AppError('errors.settings.trendRegion');
+  const budget = Number(form.get('serpapi_budget'));
+  if (!Number.isInteger(budget) || budget < 0 || budget > 100000) throw new AppError('errors.settings.trendBudget');
+  const keywords: TrendingForm['keywords'] = [];
+  for (const key of form.keys()) {
+    const match = /^keyword_(\d+)$/.exec(key);
+    if (!match) continue;
+    const keyword = String(form.get(key) ?? '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    keywords.push({ id: Number(match[1]), keyword: keyword || null });
+  }
+  return { trending_auto: form.get('trending_auto') === 'on', trending_hour: hour, trending_region: region, serpapi_budget: budget, keywords };
 }

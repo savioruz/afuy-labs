@@ -31,12 +31,14 @@
     { href: '/settings/routes', labelKey: 'nav.settings.routes' },
     { href: '/settings/presets', labelKey: 'nav.settings.presets' },
     { href: '/settings/studio', labelKey: 'nav.settings.studio' },
+    { href: '/settings/trending', labelKey: 'nav.settings.trending' },
     { href: '/settings/runtime', labelKey: 'nav.settings.runtime' },
     { href: '/settings/storage', labelKey: 'nav.settings.storage' }
   ];
   const CREATE_ITEMS: NavItem[] = [
     { href: '/create/topic', labelKey: 'nav.create.topic' },
-    { href: '/create/link', labelKey: 'nav.create.link' }
+    { href: '/create/link', labelKey: 'nav.create.link' },
+    { href: '/create/trending', labelKey: 'nav.create.trending' }
   ];
   const links: NavLink[] = [
     { href: '/', labelKey: 'nav.dashboard', icon: 'dashboard', exact: true },

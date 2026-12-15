@@ -44,6 +44,10 @@ export function saveNiche(id: number, { name, handle, description, audience }: N
   run(`UPDATE niches SET name = ?, handle = ?, description = ?, audience = ?, updated_at = datetime('now') WHERE id = ?`, name, handle, description, audience, id);
 }
 
+export function saveTrendKeyword(id: number, keyword: string | null) {
+  run('UPDATE niches SET trend_keyword = ? WHERE id = ?', keyword, id);
+}
+
 export function saveNicheLogo(id: number, logoPath: string | null) {
   run(`UPDATE niches SET logo_path = ?, updated_at = datetime('now') WHERE id = ?`, logoPath, id);
 }

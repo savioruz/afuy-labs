@@ -12,6 +12,7 @@
     { id: 'routes', labelKey: 'settings.section.routes' },
     { id: 'presets', labelKey: 'settings.section.presets' },
     { id: 'studio', labelKey: 'settings.section.studio' },
+    { id: 'trending', labelKey: 'settings.section.trending' },
     { id: 'runtime', labelKey: 'settings.section.runtime' },
     { id: 'storage', labelKey: 'settings.section.storage' }
   ];
@@ -330,6 +331,49 @@
   </form>
 </div>
 
+
+    {:else if section === 'trending'}
+<div>
+  <div class="section-head"><h2>{t('settings.trending.title')}</h2><span class="mute small">{t('settings.trending.sub')}</span></div>
+  <div class="card" style="margin-bottom:16px">
+    <p class="small" style="margin:0 0 8px">{t('settings.trending.usage', { used: data.trendUsage, budget: data.settings.serpapi_budget })}</p>
+    <p class="mute small" style="margin:0 0 8px">
+      {#if data.lastTrendFetch}
+        {t('settings.trending.last', { at: data.lastTrendFetch.started_at.slice(0, 16), purpose: data.lastTrendFetch.purpose, items: data.lastTrendFetch.items })}
+      {:else}
+        {t('settings.trending.never')}
+      {/if}
+    </p>
+    <p class="mute small" style="margin:0 0 8px">{t('settings.trending.needProvider')}</p>
+    <p class="mute small" style="margin:0 0 10px">{t('settings.trending.workerHint')}</p>
+    <form method="POST" action="?/fetchTrending"><button class="btn secondary sm"><Icon name="renew" /> {t('settings.trending.fetchNow')}</button></form>
+  </div>
+  <form method="POST" action="?/saveTrending" class="card">
+    <div class="form-grid">
+      <div class="field full">
+        <label class="check"><input type="checkbox" name="trending_auto" checked={data.settings.trending_auto} /> <span>{t('settings.trending.auto')}</span></label>
+      </div>
+      <div class="field"><label for="trending_hour">{t('settings.trending.hour')}</label><input id="trending_hour" name="trending_hour" type="number" min="0" max="23" value={data.settings.trending_hour} required /></div>
+      <div class="field"><label for="trending_region">{t('settings.trending.region')}</label><input id="trending_region" name="trending_region" type="text" maxlength="2" value={data.settings.trending_region} required /></div>
+      <div class="field"><label for="serpapi_budget">{t('settings.trending.budget')}</label><input id="serpapi_budget" name="serpapi_budget" type="number" min="0" max="100000" value={data.settings.serpapi_budget} required /></div>
+    </div>
+    <hr class="divider" />
+    <h3 style="margin-bottom:4px">{t('settings.trending.keywordsTitle')}</h3>
+    <p class="mute small" style="margin:0 0 10px">{t('settings.trending.keywordsHint')}</p>
+    <div class="stack">
+      {#each data.channels as channel}
+        <div class="field-row">
+          <div class="field" style="flex:0 1 220px"><span class="label">{channel.name}</span></div>
+          <div class="field" style="flex:1 1 260px">
+            <label for="keyword-{channel.id}" class="sr-only">{t('settings.trending.keywordLabel', { name: channel.name })}</label>
+            <input id="keyword-{channel.id}" name="keyword_{channel.id}" type="text" maxlength="100" value={channel.trend_keyword ?? ''} placeholder={t('settings.trending.keywordPlaceholder')} />
+          </div>
+        </div>
+      {/each}
+    </div>
+    <p style="margin-top:12px"><button class="btn">{t('settings.trending.save')}</button></p>
+  </form>
+</div>
 
     {:else if section === 'runtime'}
 <!-- ───────────── runtime ───────────── -->

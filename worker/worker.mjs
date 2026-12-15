@@ -9,6 +9,7 @@ import { config } from '../src/internal/shared/config.ts';
 import { reopenDb } from '../src/internal/shared/db.ts';
 import { safeErrorText } from '../src/internal/shared/errors.ts';
 import { getSettings } from '../src/internal/modules/settings/repository.ts';
+import { runDueTrending } from '../src/internal/modules/trending/service.ts';
 import { setServerLocale, t } from '../src/internal/shared/i18n.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,9 +51,20 @@ for (const c of check.checks) console.log(`${c.ok ? '✓' : '✗'} ${c.label}: $
 if (!check.ok) console.log(t('logs.worker.incomplete'));
 
 let blind = 0;
+let trendCheckedAt = 0;
 while (!stop) {
   const job = claimNext();
   if (!job) {
+    // Daily trending: once at or after the configured hour, checked at most once a minute.
+    if (Date.now() - trendCheckedAt > 60_000) {
+      trendCheckedAt = Date.now();
+      try {
+        const summary = await runDueTrending();
+        if (summary) console.log(t('logs.trending.fetched', { queries: summary.queries, items: summary.items, credits: summary.credits, notes: summary.notes.join(' · ') }));
+      } catch (e) {
+        console.error(t('logs.trending.failed', { reason: safeErrorText(e) }));
+      }
+    }
     // A queued job that never gets claimed means this connection is not seeing the queue.
     if (countQueued() > 0) {
       blind += 1;

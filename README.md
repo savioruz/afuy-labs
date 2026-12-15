@@ -191,6 +191,20 @@ bun run worker
   their text below it, and the end card covers it at the close.
 - Deleting a channel keeps its topics and videos; they lose the link to it and its logo is deleted.
 
+### Trending
+
+- The worker fetches once a day at the configured hour (after the machine is on), or on demand from
+  **Pengaturan → Trending**: TikTok Discover (`tiktok trends` general, plus one query per channel
+  keyword), and YouTube Charts `shorts_songs` daily. One general LLM call sorts the TikTok videos
+  into channels; per-channel results already carry their channel. Quota errors keep the data and
+  just skip classification.
+- Tables: `trends` (forever, one row per item per day per query/channel; re-fetching the same
+  query/day replaces it), `trend_fetches` (ledger), `serpapi_calls` (credits; checked against the
+  monthly `serpapi_budget`). Needs an enabled SerpAPI provider (web search route preferred).
+- `/create/trending` lists songs (TikTok music + YouTube Shorts songs; button to make a music
+  video) and topics/hashtags/videos (save to inbox or create a narrated video), filterable by date,
+  platform and channel.
+
 ## Film harness
 
 ```
