@@ -1,0 +1,88 @@
+import type { ImageRequest, ImageRoutes } from '../images/model.ts';
+import type { LlmEndpoint, TokenUsage, ToolSpec } from '../llm/model.ts';
+import type { FrameSize } from '../render/model.ts';
+import type { WebProvider } from '../research/model.ts';
+import type { NarrationLine } from '../timeline/model.ts';
+import type { Source } from '../videos/model.ts';
+
+export const TRANSITIONS = ['cut', 'dissolve', 'push', 'wipe'] as const;
+export type Transition = (typeof TRANSITIONS)[number];
+
+/** One scene of the plan; it is also the whole assignment of one subagent. */
+export interface PlannedScene {
+  id: string;
+  /** Narration line ids spoken during this scene, in order. */
+  lines: string[];
+  /** What the viewer understands after this scene. */
+  beat: string;
+  /** The single dominant picture. */
+  picture: string;
+  /** What moves, and which words trigger it. */
+  motion: string;
+  /** Short texts drawn by the scene. */
+  onScreen: string[];
+  /** Keys of the photos it must show. */
+  images: string[];
+}
+
+export interface FilmPlan {
+  /** Art direction shared by all scenes. */
+  look: string;
+  transition: Transition;
+  narration: NarrationLine[];
+  images: ImageRequest[];
+  scenes: PlannedScene[];
+  sources: Source[];
+}
+
+/** Parts the planner wants redrawn although their plan entry may be unchanged. */
+export interface Redraw {
+  art: boolean;
+  scenes: string[];
+}
+
+/** Progress of the subagents, stored after every finished file so a retry resumes there. */
+export interface AuthorState {
+  /** Reviewer's note the plan does not reflect yet. */
+  pending: string | null;
+  art: boolean;
+  scenes: string[];
+}
+
+export interface Problem {
+  /** The film cannot be rendered like this; other problems only make it worse. */
+  fatal: boolean;
+  text: string;
+}
+
+export interface ToolOutcome {
+  content: string;
+  /** The agent's job is done; the loop stops after this call. */
+  finished?: boolean;
+}
+
+export interface AgentTool extends ToolSpec {
+  /** Calls without side effects run in parallel when the model sends several at once. */
+  readOnly: boolean;
+  run(input: Record<string, unknown>): Promise<ToolOutcome>;
+}
+
+export interface AuthorInput {
+  projectDir: string;
+  title: string;
+  brief: string;
+  language: string;
+  durationS: number;
+  size: FrameSize;
+  style: { name: string; content: string };
+  captions: boolean;
+  /** How many scene subagents write at the same time. */
+  subagents: number;
+  agent: LlmEndpoint;
+  web: { search: WebProvider | null; fetch: WebProvider | null };
+  images: ImageRoutes;
+  log: (line: string) => void;
+  shouldAbort: () => boolean;
+  /** Called after every model reply, so a failed run is still accounted for. */
+  onUsage: (usage: TokenUsage) => void;
+}

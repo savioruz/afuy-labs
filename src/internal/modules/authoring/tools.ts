@@ -1,0 +1,181 @@
+import { clean } from '../research/html.ts';
+import type { WebProvider } from '../research/model.ts';
+import { fetchPage, searchWeb } from '../research/service.ts';
+import { parsePlan } from './dto.ts';
+import { TRANSITIONS, type AgentTool, type FilmPlan, type Problem, type Redraw } from './model.ts';
+import { readProjectFile, writeProjectFile } from './repository.ts';
+import { sourceProblems } from './validator.ts';
+
+/** What the planner may spend before it has to commit to a plan. */
+const MAX_SEARCHES = 8;
+const MAX_PAGES = 5;
+/** After this many checked versions a file with only minor problems is accepted. */
+const POLISH_ROUNDS = 3;
+
+const string = (description: string) => ({ type: 'string', description });
+const object = (properties: object, required = Object.keys(properties)) => ({ type: 'object', properties, required });
+const list = (items: object, description: string) => ({ type: 'array', items, description });
+
+/** What the planner looked up, so a plan can be held against it. */
+export interface Research {
+  found: number;
+  opened: number;
+}
+
+interface ResearchSetup {
+  search: WebProvider | null;
+  fetch: WebProvider | null;
+  language: string;
+  research: Research;
+  log: (line: string) => void;
+}
+
+export function researchTools({ search, fetch, language, research, log }: ResearchSetup): AgentTool[] {
+  let searches = 0;
+  let pages = 0;
+  // A provider that is down fails the same way on every call; saying it once is enough.
+  const noticed = new Set<string>();
+  const notice = (line: string) => {
+    if (!noticed.has(line)) log(line);
+    noticed.add(line);
+  };
+  return [
+    {
+      name: 'web_search',
+      description: 'Search the web. Returns titles, URLs and snippets. Send several calls at once; they run in parallel.',
+      parameters: object({ query: string('specific search words') }),
+      readOnly: true,
+      async run({ query }) {
+        searches += 1;
+        if (searches > MAX_SEARCHES) return { content: 'No searches left. Open the best pages you found with web_fetch, then submit the plan.' };
+        const rows = await searchWeb({ query: String(query ?? ''), limit: 6, language, provider: search, notice });
+        research.found += rows.length;
+        return { content: rows.map((row) => `${row.title}\n${row.url}\n${row.snippet}`).join('\n\n') || 'No results. Try other words.' };
+      }
+    },
+    {
+      name: 'web_fetch',
+      description: 'Read one public page as text. Use it to confirm a fact before the narrator says it.',
+      parameters: object({ url: string('absolute http(s) URL') }),
+      readOnly: true,
+      async run({ url }) {
+        pages += 1;
+        if (pages > MAX_PAGES) return { content: 'No page reads left. Submit the plan; leave out anything you could not confirm.' };
+        const page = await fetchPage(String(url ?? ''), fetch, notice);
+        research.opened += 1;
+        return { content: `${clean(page.title, 200)}\n${page.url}\n\n${page.text}` };
+      }
+    }
+  ];
+}
+
+const PLAN_SCHEMA = {
+  type: 'object',
+  properties: {
+    look: string('art direction for every scene: ground, light, colour roles, type, texture, how photographs are treated'),
+    transition: { type: 'string', enum: TRANSITIONS, description: 'how scenes hand over' },
+    narration: list(object({ id: string('short id, e.g. l1'), text: string('the words the narrator speaks') }), 'spoken lines in order'),
+    images: list(
+      object({
+        key: string('short id, e.g. hero'),
+        source: { type: 'string', enum: ['search', 'generate'], description: 'search for real subjects, generate for things no photo can show' },
+        query: string('image search words naming the exact subject, place or product'),
+        prompt: string('prompt for the image generator: subject, setting, light, framing; vertical; no text in the picture'),
+        shows: string('what the viewer should recognise')
+      }),
+      'pictures; images[0] opens the film'
+    ),
+    scenes: list(
+      object({
+        id: string('short id, e.g. eruption'),
+        lines: list({ type: 'string' }, 'ids of the narration lines spoken in this scene'),
+        beat: string('what the viewer understands after it'),
+        picture: string('the one dominant picture, where it sits and how large it is'),
+        motion: string('what moves and which words trigger it'),
+        onScreen: list({ type: 'string' }, 'short texts drawn in the picture; may be empty'),
+        images: list({ type: 'string' }, 'keys of the photos shown; may be empty')
+      }),
+      'scenes in order'
+    ),
+    sources: list(object({ url: string('page that confirms the fact'), title: string('its title'), claim: string('the fact') }), 'one entry per fact taken from the web'),
+    changed: {
+      type: 'object',
+      properties: { art: { type: 'boolean' }, scenes: { type: 'array', items: { type: 'string' } } },
+      description: 'revisions only: parts to draw again although their plan entry stays the same'
+    }
+  },
+  required: ['look', 'transition', 'narration', 'images', 'scenes', 'sources']
+};
+
+/** `research` is null for a revision, whose facts were checked when the film was first planned. */
+export function submitPlanTool(durationS: number, research: Research | null, accept: (plan: FilmPlan, redraw: Redraw) => void): AgentTool {
+  return {
+    name: 'submit_plan',
+    description: 'Hand over the complete plan. Subagents start drawing at once. Problems come back as a list; fix all of them and submit again.',
+    parameters: PLAN_SCHEMA,
+    readOnly: false,
+    async run(input) {
+      const { plan, redraw, problems } = parsePlan(input, durationS);
+      // Only when the web answered: a film must still be possible while search is down.
+      if (research?.found && !research.opened) problems.push('research: no page was opened yet. Read the two or three best results with web_fetch and use their concrete facts and figures.');
+      if (research?.opened && !plan.sources.length) problems.push('sources: list the pages that confirm what the narrator says.');
+      if (problems.length) return { content: `Not accepted:\n- ${problems.join('\n- ')}` };
+      accept(plan, redraw);
+      return { content: 'Accepted.', finished: true };
+    }
+  };
+}
+
+interface FileJob {
+  projectDir: string;
+  file: string;
+  /** Draws the file in the renderer. */
+  check: () => Promise<Problem[]>;
+  onProblems: (problems: Problem[]) => void;
+}
+
+/** write_file and edit_file bound to one file. Every save is checked and the verdict is the reply. */
+export function fileTools({ projectDir, file, check, onProblems }: FileJob): AgentTool[] {
+  let rounds = 0;
+  const save = async (code: string) => {
+    let problems = sourceProblems(code);
+    // Keep broken source too: the agent edits it by its own line numbers.
+    writeProjectFile(projectDir, file, code);
+    if (!problems.length) {
+      problems = await check();
+      rounds += 1;
+    }
+    onProblems(problems);
+    const fatal = problems.some((problem) => problem.fatal);
+    if (!problems.length || (!fatal && rounds >= POLISH_ROUNDS)) return { content: 'Saved and checked. Done.', finished: true };
+    return {
+      content: `Saved ${file}, then drawn in the renderer. Fix these, preferably with one edit_file call per place:\n${problems.map(({ fatal: hard, text }) => `- ${hard ? 'MUST' : 'SHOULD'}: ${text}`).join('\n')}`
+    };
+  };
+  return [
+    {
+      name: 'edit_file',
+      description: `Replace one exact passage of ${file}. Saves, draws and checks the result.`,
+      parameters: object({ old_string: string('text that occurs exactly once'), new_string: string('its replacement') }),
+      readOnly: false,
+      async run({ old_string, new_string }) {
+        const code = readProjectFile(projectDir, file);
+        if (code === null) return { content: `${file} does not exist yet; use write_file.` };
+        const before = String(old_string ?? '');
+        const found = before ? code.split(before).length - 1 : 0;
+        if (found !== 1) return { content: `old_string occurs ${found} times in ${file}; nothing was changed.` };
+        return save(code.replace(before, () => String(new_string ?? '')));
+      }
+    },
+    {
+      name: 'write_file',
+      description: `Write the whole of ${file}. Saves, draws and checks the result.`,
+      parameters: object({ content: string('complete JavaScript source') }),
+      readOnly: false,
+      async run({ content }) {
+        const code = String(content ?? '');
+        return code.trim() ? save(code) : { content: 'content is empty; nothing was saved.' };
+      }
+    }
+  ];
+}

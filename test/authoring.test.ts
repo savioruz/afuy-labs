@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { parsePlan } from '../src/internal/modules/authoring/dto.ts';
+import { inspectScene } from '../src/internal/modules/authoring/runtime/inspect.js';
+import { scheduleScenes } from '../src/internal/modules/authoring/runtime/schedule.js';
+import { sourceProblems } from '../src/internal/modules/authoring/validator.ts';
+
+const image = (key: string) => ({ key, source: 'search', query: 'Gunung Merapi', prompt: 'a volcano at dusk', shows: 'Merapi' });
+const scene = (id: string, lines: string[], images: string[] = []) => ({ id, lines, beat: 'b', picture: 'p', motion: 'm', onScreen: [], images });
+const line = (id: string) => ({ id, text: 'Perekaman ini terjadi di wilayah gunung Merapi pada malam hari.' });
+const plan = (over: object = {}) => ({
+  look: 'Dark volcanic paper with a single warm light from the crater side.',
+  transition: 'dissolve',
+  narration: [line('l1'), line('l2'), line('l3')],
+  images: [image('hero')],
+  scenes: [scene('open', ['l1'], ['hero']), scene('rest', ['l2', 'l3'])],
+  sources: [],
+  ...over
+});
+
+test('a complete plan is accepted', () => {
+  assert.deepEqual(parsePlan(plan(), 15).problems, []);
+});
+
+test('a plan without an opening picture is refused', () => {
+  const missing = parsePlan(plan({ images: [], scenes: [scene('open', ['l1']), scene('rest', ['l2', 'l3'])] }), 15).problems;
+  assert.ok(missing.some((problem) => problem.includes('images[0] is required')));
+  const unused = parsePlan(plan({ scenes: [scene('open', ['l1']), scene('rest', ['l2', 'l3'], ['hero'])] }), 15).problems;
+  assert.ok(unused.some((problem) => problem.includes('first scene opens on images[0]')));
+});
+
+test('narration lines that are skipped, repeated or reordered are refused', () => {
+  for (const scenes of [
+    [scene('open', ['l1'], ['hero']), scene('rest', ['l3'])],
+    [scene('open', ['l1', 'l2'], ['hero']), scene('rest', ['l2', 'l3'])],
+    [scene('open', ['l2'], ['hero']), scene('rest', ['l1', 'l3'])]
+  ]) {
+    assert.ok(parsePlan(plan({ scenes }), 15).problems.some((problem) => problem.includes('exactly the narration ids')));
+  }
+});
+
+test('scene windows cover the whole film without gaps', () => {
+  const lines = [{ id: 'l1', start: 0.5, end: 4 }, { id: 'l2', start: 4.35, end: 8 }, { id: 'l3', start: 8, end: 11 }];
+  const windows = scheduleScenes([scene('a', ['l1']), scene('b', ['l2']), scene('c', ['l3'])], lines, 13.4);
+  assert.equal(windows[0].start, 0);
+  assert.equal(windows[2].end, 13.4);
+  assert.equal(windows[0].end, windows[1].start);
+  assert.equal(windows[1].end, windows[2].start);
+  assert.ok(windows[1].start >= 4 && windows[1].start < 4.35);
+});
+
+test('source checks report syntax errors with their line and refuse nondeterminism', () => {
+  assert.deepEqual(sourceProblems('export function draw(s) { s.g.fillRect(0, 0, s.W, s.H); }'), []);
+  assert.match(sourceProblems('const a = 1;\nexport function draw(s) {\n  s.g.foo(;\n}')[0].text, /line 3/);
+  assert.equal(sourceProblems('export function draw(s) { const x = Math.random(); }').length, 1);
+  assert.equal(sourceProblems("import x from './x.js';\nexport function draw(s) {}").length, 1);
+});
+
+const H = 1920;
+const cells = (value: number) => new Array(100).fill(value);
+const sample = (t: number, over: object = {}) => ({ t, texts: [], photos: [], bare: cells(0), thumb: cells(50 + t * 20), ...over });
+const frames = (over: (t: number) => object) => Array.from({ length: 16 }, (_, i) => i * 0.2).map((t) => sample(t, over(t)));
+const info = (over: object = {}) => ({ loaded: true, hasDraw: true, dur: 3, images: [] as string[], facts: [], ...over });
+const texts = (problems: { text: string }[]) => problems.map((problem) => problem.text).join('\n');
+
+test('the opening scene must show its photo large within the first second', () => {
+  const photo = (w: number) => ({ key: 'hero', alpha: 1, x0: 0, y0: 0, x1: w, y1: H });
+  const opening = { H, opening: true };
+  assert.deepEqual(inspectScene(info({ images: ['hero'] }), frames(() => ({ photos: [photo(1080)] })), opening), []);
+  const late = inspectScene(info({ images: ['hero'] }), frames((t) => ({ photos: t > 1.5 ? [photo(1080)] : [] })), opening);
+  assert.ok(late[0].fatal && late[0].text.includes('must open on photo'));
+  const small = inspectScene(info({ images: ['hero'] }), frames(() => ({ photos: [photo(400)] })), opening);
+  assert.ok(small[0].fatal);
+});
+
+test('blank scenes and crashes are fatal, missing figures and cut text are not', () => {
+  const film = { H, opening: false };
+  assert.ok(inspectScene(info(), frames(() => ({ thumb: cells(0) })), film)[0].fatal);
+  assert.ok(inspectScene(info(), [{ ...sample(0), error: 'x is not defined' }], film)[0].fatal);
+  const facts = [{ value: '2.930', unit: 'm', at: 1, end: 3 }];
+  const box = { alpha: 1, size: 60, x0: 100, y0: 400, x1: 400, y1: 460 };
+  assert.deepEqual(inspectScene(info({ facts }), frames(() => ({ texts: [{ ...box, text: '2.930' }] })), film), []);
+  const missing = inspectScene(info({ facts }), frames(() => ({})), film);
+  assert.match(texts(missing), /2\.930 m/);
+  assert.ok(missing.every((problem) => !problem.fatal));
+  assert.match(texts(inspectScene(info(), frames(() => ({ texts: [{ ...box, text: 'Merapi', x0: -90 }] })), film)), /runs out of the frame/);
+});
+
+test('an opening that looks like a black screen is refused', () => {
+  const photo = { key: 'hero', alpha: 1, x0: 0, y0: 0, x1: 1080, y1: H };
+  const dim = (t: number) => ({ photos: [photo], thumb: [...new Array(90).fill(12 + t * 6), ...new Array(10).fill(120)] });
+  const problems = inspectScene(info({ images: ['hero'] }), frames(dim), { H, opening: true });
+  assert.ok(problems.some((problem) => problem.fatal && problem.text.includes('too dark')));
+});

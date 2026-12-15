@@ -1,0 +1,85 @@
+// The plan is model output: normalise it and answer with every problem at once, so the
+// planner can repair it in a single turn.
+import type { ImageRequest } from '../images/model.ts';
+import type { NarrationLine } from '../timeline/model.ts';
+import { CHARS_PER_SECOND } from '../timeline/service.ts';
+import type { Source } from '../videos/model.ts';
+import { TRANSITIONS, type FilmPlan, type PlannedScene, type Redraw, type Transition } from './model.ts';
+
+type Raw = Record<string, unknown>;
+
+const MAX_IMAGES = 8;
+/** One spoken line becomes one TTS clip; longer ones read as a lecture and cannot be paced. */
+const MAX_LINE = 220;
+
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+const records = (value: unknown): Raw[] => (Array.isArray(value) ? value.filter((item): item is Raw => typeof item === 'object' && item !== null) : []);
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
+const slug = (value: unknown) => text(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const duplicates = (values: string[]) => [...new Set(values.filter((value, index) => values.indexOf(value) !== index))];
+
+export function parsePlan(raw: Raw, durationS: number): { plan: FilmPlan; redraw: Redraw; problems: string[] } {
+  const narration = records(raw.narration).map((line): NarrationLine => ({ id: slug(line.id), text: text(line.text).replace(/\s+/g, ' ') }));
+  const images = records(raw.images).map((image): ImageRequest => ({
+    key: slug(image.key),
+    source: image.source === 'generate' ? 'generate' : 'search',
+    query: text(image.query),
+    prompt: text(image.prompt),
+    shows: text(image.shows)
+  }));
+  const scenes = records(raw.scenes).map((scene): PlannedScene => ({
+    id: slug(scene.id),
+    lines: strings(scene.lines).map(slug),
+    beat: text(scene.beat),
+    picture: text(scene.picture),
+    motion: text(scene.motion),
+    onScreen: strings(scene.onScreen),
+    images: strings(scene.images).map(slug)
+  }));
+  const sources = records(raw.sources)
+    .map((source): Source => ({ url: text(source.url), title: text(source.title), claim: text(source.claim) }))
+    .filter((source) => /^https?:\/\//.test(source.url));
+  const plan: FilmPlan = { look: text(raw.look), transition: TRANSITIONS.includes(raw.transition as Transition) ? (raw.transition as Transition) : 'dissolve', narration, images, scenes, sources };
+  const changed = (raw.changed ?? {}) as Raw;
+  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: problemsOf(plan, durationS) };
+}
+
+function problemsOf({ look, narration, images, scenes }: FilmPlan, durationS: number): string[] {
+  const problems: string[] = [];
+  if (look.length < 40) problems.push('look: describe the art direction in two or more sentences.');
+
+  if (!narration.length) problems.push('narration: at least one line is needed.');
+  for (const line of narration) {
+    if (!line.id || !line.text) problems.push('narration: every line needs an id and a text.');
+    if (line.text.length > MAX_LINE) problems.push(`narration "${line.id}": ${line.text.length} characters; split it into lines of at most ${MAX_LINE}.`);
+    if (/[[\]*#]|https?:/.test(line.text)) problems.push(`narration "${line.id}": only words to be spoken, no markup, stage directions or URLs.`);
+  }
+  const seconds = narration.reduce((sum, line) => sum + line.text.length, 0) / CHARS_PER_SECOND;
+  if (seconds < durationS * 0.5 || seconds > durationS * 1.6) {
+    problems.push(`narration: about ${Math.round(seconds)} s of speech for a ${durationS} s film; aim for ${Math.round(durationS * CHARS_PER_SECOND * 0.85)} characters in total.`);
+  }
+
+  if (!images.length) problems.push('images: the film opens on a picture, so images[0] is required.');
+  if (images.length > MAX_IMAGES) problems.push(`images: at most ${MAX_IMAGES}.`);
+  for (const image of images) {
+    if (!image.key || !image.query || !image.prompt || !image.shows) problems.push(`images "${image.key}": key, query, prompt and shows are all required; the other source is the fallback.`);
+  }
+
+  if (!scenes.length) problems.push('scenes: at least one scene is needed.');
+  for (const scene of scenes) {
+    if (!scene.id || !scene.beat || !scene.picture || !scene.motion) problems.push(`scenes "${scene.id}": id, beat, picture and motion are required.`);
+    if (!scene.lines.length) problems.push(`scenes "${scene.id}": assign at least one narration line.`);
+    for (const key of scene.images) if (!images.some((image) => image.key === key)) problems.push(`scenes "${scene.id}": image "${key}" is not in images.`);
+  }
+  for (const [name, ids] of [['narration', narration.map((line) => line.id)], ['images', images.map((image) => image.key)], ['scenes', scenes.map((scene) => scene.id)]] as const) {
+    for (const id of duplicates(ids)) problems.push(`${name}: "${id}" is used twice.`);
+  }
+  if (scenes.flatMap((scene) => scene.lines).join('|') !== narration.map((line) => line.id).join('|')) {
+    problems.push('scenes: read in order, their lines must be exactly the narration ids in order, each used once.');
+  }
+  if (images[0] && scenes[0] && scenes[0].images[0] !== images[0].key) problems.push(`scenes "${scenes[0].id}": the first scene opens on images[0], so its images must start with "${images[0].key}".`);
+  for (const image of images) {
+    if (!scenes.some((scene) => scene.images.includes(image.key))) problems.push(`images "${image.key}": no scene uses it; assign it or remove it.`);
+  }
+  return [...new Set(problems)];
+}

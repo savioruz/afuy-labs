@@ -1,0 +1,42 @@
+{
+  "name": "afuy-webkit",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Afuy Webkit: local studio for Lemo-Opuscar shorts (SvelteKit on Bun, SQLite, single user).",
+  "engines": {
+    "bun": ">=1.2",
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "bun scripts/dev.mjs",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "bun ./build/index.js",
+    "worker": "bun worker/worker.mjs",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && bun scripts/check-js.mjs",
+    "setup": "sh scripts/setup.sh",
+    "web": "vite dev",
+    "check:js": "bun scripts/check-js.mjs",
+    "test": "bun test test"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.2.6",
+    "@fontsource/ibm-plex-sans": "^5.2.6",
+    "carbon-icons-svelte": "^13.18.2"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "^6.0.7",
+    "@sveltejs/kit": "^3.5.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^26.6.12",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.8.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2"
+  },
+  "imports": {
+    "#internal/*": "./src/internal/*",
+    "#lib/*": "./src/lib/*"
+  }
+}

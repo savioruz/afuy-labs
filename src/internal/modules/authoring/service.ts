@@ -1,0 +1,259 @@
+// The film harness. One planner decides everything that has to be consistent; then
+// subagents carry the plan out at the same time, each owning exactly one file:
+//
+//   planner ─▶ plan ─┬─▶ pictures (studio)  ─┐
+//                    └─▶ art agent: art.js  ─┴─▶ scene agents: scenes/<id>.js ─▶ check ─▶ repair
+//
+// Every finished file is recorded, so a retry continues with what is missing.
+import { messageOf } from '../../shared/errors.ts';
+import { mapPool } from '../../shared/pool.ts';
+import { writeCaptions } from '../captions/service.ts';
+import type { ProjectImage } from '../images/model.ts';
+import { acquireImages } from '../images/service.ts';
+import type { LlmClient } from '../llm/model.ts';
+import { clientFor } from '../llm/service.ts';
+import type { Timeline } from '../timeline/model.ts';
+import { estimateTimeline, readNarration, writeTiming } from '../timeline/service.ts';
+import { runAgent } from './agent.ts';
+import type { AuthorInput, AuthorState, FilmPlan, PlannedScene, Problem, Redraw } from './model.ts';
+import { artSystem, artTask, plannerSystem, plannerTask, sceneSystem, sceneTask } from './prompt.ts';
+import { ART_FILE, carryOver, readImages, readPlan, readProjectFile, readState, saveImages, savePlan, saveState, sceneFile, writeStage } from './repository.ts';
+import { scheduleScenes } from './runtime/schedule.js';
+import { fileTools, researchTools, submitPlanTool } from './tools.ts';
+import { probe } from './validator.ts';
+
+const PLANNER_TURNS = 14;
+const ART_TURNS = 8;
+const SCENE_TURNS = 9;
+
+/** Prepare a job's folder: take over the previous project and note what the reviewer wants. */
+export function startProject(projectDir: string, from: string | null, note: string | null) {
+  if (from) carryOver(from, projectDir);
+  const state = readState(projectDir);
+  saveState(projectDir, { ...state, pending: note ?? state.pending });
+}
+
+/** Plan and draw the film in `projectDir`. Returns when every scene renders without a fatal problem. */
+export async function authorFilm(input: AuthorInput): Promise<{ scenes: number; images: number }> {
+  const { projectDir, log } = input;
+  const client = meteredClient(input);
+  const state = readState(projectDir);
+  const note = state.pending;
+
+  let plan = readPlan(projectDir);
+  if (!plan || note) {
+    plan = await makePlan(input, client, plan, state);
+    log(`rencana: ${plan.scenes.length} adegan, ${plan.narration.length} baris narasi, ${plan.images.length} gambar, ${plan.sources.length} sumber`);
+  } else {
+    log(`melanjutkan rencana yang ada: ${state.scenes.length}/${plan.scenes.length} adegan selesai`);
+  }
+
+  const timeline = estimateTimeline(plan.narration, input.durationS);
+  writeTiming(projectDir, timeline);
+  writeCaptions(projectDir, input.captions ? timeline.lines : []);
+
+  const [images] = await Promise.all([fetchImages(input, plan), state.art ? null : drawArt(input, client, plan, state)]);
+  const scenes = castImages(plan, images);
+  writeStage(projectDir, plan, scenes, images);
+
+  const studio: Studio = { input, client, plan: { ...plan, scenes }, timeline, images, state, note };
+  const open = scenes.filter((scene) => !state.scenes.includes(scene.id));
+  if (open.length) {
+    log(`${open.length} subagent adegan, ${Math.min(input.subagents, open.length)} paralel: ${open.map((scene) => scene.id).join(', ')}`);
+    await drawScenes(studio, open, {});
+  }
+  await checkFilm(studio);
+  return { scenes: scenes.length, images: images.length };
+}
+
+interface Studio {
+  input: AuthorInput;
+  client: LlmClient;
+  /** The plan with only the pictures that were really found. */
+  plan: FilmPlan;
+  timeline: Timeline;
+  images: ProjectImage[];
+  state: AuthorState;
+  note: string | null;
+}
+
+function meteredClient({ agent, log, onUsage, shouldAbort }: AuthorInput): LlmClient {
+  const client = clientFor(agent, { notice: (line) => log(`agent ${agent.model} · ${line}`), shouldAbort });
+  return {
+    async send(...request) {
+      const reply = await client.send(...request);
+      onUsage(reply.usage);
+      return reply;
+    }
+  };
+}
+
+async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPlan | null, state: AuthorState): Promise<FilmPlan> {
+  const { projectDir, durationS, language, web, log, shouldAbort } = input;
+  log(previous ? 'planner merevisi rencana' : 'planner meriset dan menyusun rencana');
+  const research = { found: 0, opened: 0 };
+  let accepted: { plan: FilmPlan; redraw: Redraw } | null = null;
+  await runAgent({
+    name: 'planner',
+    client,
+    system: plannerSystem(input),
+    task: plannerTask(input, { plan: previous, narration: readNarration(projectDir), note: state.pending }),
+    tools: [...researchTools({ ...web, language, research, log }), submitPlanTool(durationS, previous ? null : research, (plan, redraw) => (accepted = { plan, redraw }))],
+    maxTurns: PLANNER_TURNS,
+    log,
+    shouldAbort
+  });
+  // TypeScript does not see assignments made in callbacks.
+  const result = accepted as { plan: FilmPlan; redraw: Redraw } | null;
+  if (!result) throw new Error('Planner tidak menghasilkan rencana yang valid. Coba retry atau ganti model agent.');
+
+  const { plan, redraw } = result;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const keptImages = new Set(plan.images.filter((image) => previous?.images.some((old) => same(old, image))).map((image) => image.key));
+  const spoken = (from: FilmPlan | null, scene: PlannedScene) => scene.lines.map((id) => from?.narration.find((line) => line.id === id)?.text);
+  const unchanged = (scene: PlannedScene) =>
+    !redraw.scenes.includes(scene.id) &&
+    scene.images.every((key) => keptImages.has(key)) &&
+    previous !== null &&
+    previous.scenes.some((old) => same(old, scene)) &&
+    same(spoken(previous, scene), spoken(plan, scene));
+
+  state.art = state.art && !redraw.art && previous?.look === plan.look;
+  state.scenes = state.art ? plan.scenes.filter((scene) => state.scenes.includes(scene.id) && unchanged(scene)).map((scene) => scene.id) : [];
+  state.pending = null;
+  savePlan(projectDir, plan);
+  saveImages(projectDir, readImages(projectDir).filter((image) => keptImages.has(image.key)), plan);
+  saveState(projectDir, state);
+  return plan;
+}
+
+async function fetchImages({ projectDir, language, images: routes, log }: AuthorInput, plan: FilmPlan): Promise<ProjectImage[]> {
+  const ready = readImages(projectDir);
+  const missing = plan.images.filter((request) => !ready.some((image) => image.key === request.key));
+  if (!missing.length) return ready;
+  const images = [...ready, ...(await acquireImages(missing, { projectDir, language, routes, log }))];
+  saveImages(projectDir, images, plan);
+  return images;
+}
+
+/** Leave out pictures that were not found; the film still opens on one when there is any. */
+export function castImages(plan: FilmPlan, images: ProjectImage[]): PlannedScene[] {
+  const found = new Set(images.map((image) => image.key));
+  return plan.scenes.map((scene, index) => {
+    const keys = scene.images.filter((key) => found.has(key));
+    const opener = plan.images.find((image) => found.has(image.key));
+    return { ...scene, images: index === 0 && !keys.length && opener ? [opener.key] : keys };
+  });
+}
+
+async function drawArt(input: AuthorInput, client: LlmClient, plan: FilmPlan, state: AuthorState) {
+  const { projectDir, size, log, shouldAbort } = input;
+  writeStage(projectDir, plan, plan.scenes.map((scene) => ({ ...scene, images: [] })), []);
+  let problems: Problem[] | null = null;
+  const finished = await runAgent({
+    name: 'art',
+    client,
+    system: artSystem(input),
+    task: artTask(plan, readProjectFile(projectDir, ART_FILE)),
+    tools: fileTools({
+      projectDir,
+      file: ART_FILE,
+      check: async () => Object.values(await probe(projectDir, size, 'art', shouldAbort)).flat(),
+      onProblems: (found) => (problems = found)
+    }),
+    maxTurns: ART_TURNS,
+    log,
+    shouldAbort
+  });
+  assertUsable('Arah visual (src/art.js)', finished, problems);
+  state.art = true;
+  saveState(projectDir, state);
+}
+
+/** Draw scenes in parallel. One that fails does not stop the others; the failures are reported together. */
+async function drawScenes(studio: Studio, scenes: PlannedScene[], known: Record<string, Problem[]>) {
+  const { input, state } = studio;
+  const art = readProjectFile(input.projectDir, ART_FILE) ?? '';
+  const system = sceneSystem(input, studio.plan, art);
+  const windows = scheduleScenes(studio.plan.scenes, studio.timeline.lines, studio.timeline.duration);
+  const failures = await mapPool(scenes, input.subagents, async (scene): Promise<string | null> => {
+    const started = Date.now();
+    try {
+      const window = windows.find((item) => item.id === scene.id);
+      if (!window) throw new Error('adegan tidak punya waktu di timeline');
+      await drawScene(studio, system, scene, window, known[scene.id] ?? []);
+      state.scenes = [...new Set([...state.scenes, scene.id])];
+      saveState(input.projectDir, state);
+      input.log(`adegan ${scene.id} selesai · ${((Date.now() - started) / 1000).toFixed(0)} s`);
+      return null;
+    } catch (error) {
+      input.log(`adegan ${scene.id} gagal: ${messageOf(error)}`);
+      return messageOf(error);
+    }
+  });
+  const failed = failures.filter((failure) => failure !== null);
+  if (failed.length) throw new Error(`${failed.length} dari ${scenes.length} adegan gagal; retry hanya mengulang yang gagal. ${failed[0]}`);
+}
+
+async function drawScene({ input, client, plan, timeline, images, note }: Studio, system: string, scene: PlannedScene, window: { start: number; end: number }, known: Problem[]) {
+  const { projectDir, size, log, shouldAbort } = input;
+  const file = sceneFile(scene.id);
+  let problems: Problem[] | null = null;
+  // A second, fresh agent often solves what the first one got stuck on.
+  for (const attempt of [1, 2]) {
+    const finished = await runAgent({
+      name: attempt === 1 ? scene.id : `${scene.id} (ulang)`,
+      client,
+      system,
+      task: sceneTask({
+        plan,
+        scene,
+        window,
+        lines: timeline.lines.filter((line) => scene.lines.includes(line.id)),
+        images: scene.images.flatMap((key) => images.find((image) => image.key === key) ?? []),
+        current: readProjectFile(projectDir, file),
+        note,
+        problems: problems ?? known
+      }),
+      tools: fileTools({
+        projectDir,
+        file,
+        check: async () => Object.values(await probe(projectDir, size, { scene: scene.id }, shouldAbort)).flat(),
+        onProblems: (found) => (problems = found)
+      }),
+      maxTurns: SCENE_TURNS,
+      log,
+      shouldAbort
+    });
+    if (finished || usable(problems)) return;
+  }
+  assertUsable(`Adegan "${scene.id}"`, false, problems);
+}
+
+/** Draw the whole film once; scenes that only break together with the others get one repair. */
+async function checkFilm(studio: Studio) {
+  const { input, plan, state } = studio;
+  const inspect = async () => {
+    const report = await probe(input.projectDir, input.size, 'film', input.shouldAbort);
+    return Object.entries(report).filter(([, problems]) => problems.some((problem) => problem.fatal));
+  };
+  let broken = await inspect();
+  if (broken.length) {
+    const ids = broken.map(([id]) => id);
+    const scenes = plan.scenes.filter((scene) => ids.includes(scene.id));
+    state.scenes = state.scenes.filter((id) => !ids.includes(id));
+    saveState(input.projectDir, state);
+    input.log(`perbaikan: ${ids.join(', ')}`);
+    await drawScenes(studio, scenes, Object.fromEntries(broken));
+    broken = await inspect();
+  }
+  if (broken.length) throw new Error(`Film belum bisa dirender: ${broken[0][0]}: ${broken[0][1][0].text}`);
+  input.log(`pemeriksaan film lolos: ${plan.scenes.length} adegan`);
+}
+
+const usable = (problems: Problem[] | null) => problems !== null && !problems.some((problem) => problem.fatal);
+
+function assertUsable(label: string, finished: boolean, problems: Problem[] | null) {
+  if (finished || usable(problems)) return;
+  throw new Error(`${label} belum bisa digambar: ${problems?.find((problem) => problem.fatal)?.text ?? 'agent tidak menulis berkas'}`);
+}
