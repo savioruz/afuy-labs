@@ -25,7 +25,7 @@ export const actions = {
     const values = readVideoForm(form);
     let id: number;
     try {
-      id = await createVideo(parseCreateVideo(values, form.get('music')));
+      id = await createVideo(parseCreateVideo(values, form));
     } catch (error) {
       return fail(400, { error: messageOf(error), values });
     }

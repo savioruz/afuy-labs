@@ -1,7 +1,7 @@
 // Videos: a brief pinned to one immutable style version, its settings, and a review state.
 import { all, count, get, run } from '../../shared/db.ts';
 import { parseJson } from '../../shared/json.ts';
-import type { Video, VideoAsset, VideoRow, VideoSettings, VideoStatus } from './model.ts';
+import type { Video, VideoAsset, VideoPhoto, VideoRow, VideoSettings, VideoStatus } from './model.ts';
 
 const VIDEO_SELECT = `
   SELECT v.*, sv.version_no AS style_version_no, sv.content_ref, s.id AS style_id, s.slug AS style_slug,
@@ -15,7 +15,7 @@ const VIDEO_SELECT = `
   LEFT JOIN niche_topics t ON t.id = v.topic_id
   LEFT JOIN platform_presets p ON p.id = v.preset_id`;
 
-const SETTING_DEFAULTS: VideoSettings = { language: 'id', duration_s: 30, review_mode: true, watermark: true, voice: null, music: null, feedback: null };
+const SETTING_DEFAULTS: VideoSettings = { language: 'id', duration_s: 30, review_mode: true, watermark: true, photo_source: 'web', voice: null, music: null, feedback: null };
 
 function toVideo(row: VideoRow): Video {
   return { ...row, settings: { ...SETTING_DEFAULTS, ...parseJson<Partial<VideoSettings>>(row.settings, {}) } };
@@ -101,6 +101,14 @@ export function insertAsset(videoId: number, { kind, path }: Pick<VideoAsset, 'k
 
 export function listAssets(videoId: number) {
   return all<VideoAsset>('SELECT * FROM assets WHERE video_id = ? ORDER BY id', videoId);
+}
+
+export function insertPhoto(photo: Omit<VideoPhoto, 'id' | 'created_at'>) {
+  run('INSERT INTO video_photos (video_id, position, path, caption, source) VALUES (?, ?, ?, ?, ?)', photo.video_id, photo.position, photo.path, photo.caption, photo.source);
+}
+
+export function listVideoPhotos(videoId: number) {
+  return all<Omit<VideoPhoto, 'created_at'>>('SELECT id, video_id, position, path, caption, source FROM video_photos WHERE video_id = ? ORDER BY position, id', videoId);
 }
 
 export function deleteVideo(id: number) {

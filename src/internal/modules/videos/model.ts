@@ -17,6 +17,8 @@ export interface VideoSettings {
   review_mode: boolean;
   /** Channel logo and @handle in a top corner for the whole film; only used when the video has a channel. */
   watermark: boolean;
+  /** 'user': only the photos supplied on the form; 'web': they come first, the agent may add more. */
+  photo_source: 'user' | 'web';
   voice: string | null;
   /** Uploaded score, relative to the data folder. */
   music: string | null;
@@ -66,6 +68,17 @@ export interface VideoAsset {
   video_id: number;
   kind: 'final' | 'poster' | 'narration' | 'timeline' | 'sources' | 'music';
   path: string;
+}
+
+/** A photo given by the user with the video. */
+export interface VideoPhoto {
+  id: number;
+  video_id: number;
+  position: number;
+  /** Relative to the data folder, e.g. uploads/photos/<uuid>.jpg */
+  path: string;
+  caption: string | null;
+  source: 'upload' | 'link';
 }
 
 /** One entry of a film's sources.json. */

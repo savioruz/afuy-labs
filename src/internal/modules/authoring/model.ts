@@ -78,6 +78,10 @@ export interface AuthorInput {
   style: { name: string; content: string };
   /** The channel the film is published on, when the video belongs to one. */
   channel: ChannelBrief | null;
+  /** Photos the user gave with the video, in order (keys user1, user2, …). Files live outside the project. */
+  photos: { file: string; caption: string }[];
+  /** 'user': only the user's photos; 'web': they come first and the planner may add more. */
+  photoSource: 'user' | 'web';
   /** Show the channel logo and @handle in a top corner for the whole film. */
   watermark: boolean;
   captions: boolean;

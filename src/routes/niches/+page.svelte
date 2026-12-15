@@ -34,7 +34,7 @@
   const action = (name: string) => `${page.url.search || '?'}${page.url.search ? '&' : ''}/${name}`;
 
   const videoLink = (params: Record<string, string | number | null>) =>
-    `/videos/new?${new URLSearchParams(Object.entries(params).flatMap(([key, value]) => (value === null || value === '' ? [] : [[key, String(value)]])))}`;
+    `/create/topic?${new URLSearchParams(Object.entries(params).flatMap(([key, value]) => (value === null || value === '' ? [] : [[key, String(value)]])))}`;
 
   // ---- channel dialog
   let dialog: HTMLDialogElement | undefined = $state();

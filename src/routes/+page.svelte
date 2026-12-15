@@ -19,7 +19,7 @@
     <p class="sub">{t('dashboard.sub')}</p>
   </div>
   <div class="page-actions">
-    <a class="btn" href="/videos/new"><Icon name="add" /> {t('dashboard.newShort')}</a>
+    <a class="btn" href="/create/topic"><Icon name="add" /> {t('dashboard.newShort')}</a>
     <a class="btn secondary" href="/review">{t('dashboard.reviewButton', { count: data.counts.review })}</a>
   </div>
 </div>
@@ -81,7 +81,7 @@
     <div class="empty">
       <h3>{t('dashboard.active.emptyTitle')}</h3>
       <p>{t('dashboard.active.emptyBody')}</p>
-      <a class="btn" href="/videos/new">{t('dashboard.newShort')}</a>
+      <a class="btn" href="/create/topic">{t('dashboard.newShort')}</a>
     </div>
   {:else}
     <div class="table-wrap">
@@ -133,7 +133,7 @@
     <div class="empty">
       <h3>{t('dashboard.videos.emptyTitle')}</h3>
       <p>{t('dashboard.videos.emptyBody')}</p>
-      <a class="btn" href="/videos/new">{t('dashboard.videos.first')}</a>
+      <a class="btn" href="/create/topic">{t('dashboard.videos.first')}</a>
     </div>
   {:else}
     <div class="table-wrap">

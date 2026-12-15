@@ -34,8 +34,10 @@
     { href: '/settings/runtime', labelKey: 'nav.settings.runtime' },
     { href: '/settings/storage', labelKey: 'nav.settings.storage' }
   ];
+  const CREATE_ITEMS: NavItem[] = [{ href: '/create/topic', labelKey: 'nav.create.topic' }];
   const links: NavLink[] = [
     { href: '/', labelKey: 'nav.dashboard', icon: 'dashboard', exact: true },
+    { href: '/create/topic', labelKey: 'nav.create', icon: 'add', prefix: '/create', items: CREATE_ITEMS },
     { href: '/videos', labelKey: 'nav.videos', icon: 'video' },
     { href: '/review', labelKey: 'nav.review', icon: 'checkmark--filled', badge: 'reviewCount' },
     { href: '/styles', labelKey: 'nav.styles', icon: 'catalog' },

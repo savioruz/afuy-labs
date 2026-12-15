@@ -212,6 +212,7 @@
         <tr><th>{t('video.meta.music')}</th><td>{video.settings.music ? t('video.meta.musicUploaded') : t('video.meta.musicStudio')}</td></tr>
         <tr><th>{t('video.meta.language')}</th><td>{video.settings.language ?? '—'}</td></tr>
         <tr><th>{t('video.meta.voice')}</th><td>{video.settings.voice ?? t('video.meta.voiceDefault')}</td></tr>
+        <tr><th>{t('video.meta.photoSource')}</th><td>{video.settings.photo_source === 'user' ? t('video.meta.photoUser') : t('video.meta.photoWeb')}</td></tr>
         {#if video.niche_id}<tr><th>{t('video.meta.watermark')}</th><td>{video.settings.watermark === false ? t('video.meta.watermarkOff') : t('video.meta.watermarkOn')}</td></tr>{/if}
         <tr><th>{t('video.meta.reviewMode')}</th><td>{video.settings.review_mode === false ? t('video.meta.reviewAuto') : t('video.meta.reviewStoryboard')}</td></tr>
         <tr><th>{t('video.meta.created')}</th><td>{fmtDate(video.created_at, data.locale)}</td></tr>
@@ -234,6 +235,23 @@
           <tr><th>{t('video.usage.peakMemory')}</th><td>{data.stats.mem_mb ?? '—'} MB</td></tr>
         </tbody>
         </table>
+      </div>
+    {/if}
+
+    {#if data.photos.length}
+      <div class="card">
+        <h3 style="margin-bottom:8px">{t('video.photosTitle')}</h3>
+        <ul class="list-clean">
+          {#each data.photos as photo}
+            <li style="align-items:flex-start;gap:8px">
+              <a href="/files/{photo.path}" target="_blank" rel="noreferrer"><img class="thumb portrait" src="/files/{photo.path}" alt={photo.caption ?? ''} loading="lazy" /></a>
+              <span style="min-width:0">
+                <span class="small">{photo.caption || t('video.photoNoCaption')}</span>
+                <span class="mute small" style="display:block">{photo.source === 'upload' ? t('video.photoUpload') : t('video.photoLink')}</span>
+              </span>
+            </li>
+          {/each}
+        </ul>
       </div>
     {/if}
 

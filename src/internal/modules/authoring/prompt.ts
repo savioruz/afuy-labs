@@ -24,7 +24,7 @@ const styleBlock = (style: AuthorInput['style'], limit: number) => `<style name=
 
 // ---- planner
 
-export function plannerSystem({ style, language, durationS }: AuthorInput): string {
+export function plannerSystem({ style, language, durationS, photos, photoSource }: AuthorInput): string {
   const characters = Math.round(durationS * CHARS_PER_SECOND * 0.85);
   return `You are the director and writer of a narrated vertical short (9:16, watched on a phone, often with the sound low). You plan the whole film. Other agents draw it at the same time, one scene each, and see nothing but your plan. So the plan has to be complete, concrete and consistent.
 
@@ -54,6 +54,7 @@ PICTURES
 - Always fill in both query and prompt; the second source is used when the first one fails.
 - The film is watched on a phone in daylight. Ask for pictures with clear light on the subject. A night scene needs a large bright subject (glowing lava filling the slope, not a spark in the dark), and generator prompts say so.
 - Two to five pictures carry a film of this length. Ask only for pictures a scene really shows.
+${photoGuidance({ photos, photoSource })}
 
 SCENES
 - A scene lasts one to three lines, about 4 to 9 seconds, and makes one point with one dominant picture. Change the kind of picture between neighbours: photo, close detail, diagram, figure, map, comparison.
@@ -70,10 +71,29 @@ LOOK
 ${styleBlock(style, PLANNER_STYLE_CHARS)}`;
 }
 
+const MAX_PICTURES = 8;
+
+/** What the planner may do with the user's own photos; empty when there are none. */
+function photoGuidance({ photos, photoSource }: Pick<AuthorInput, 'photos' | 'photoSource'>): string {
+  if (!photos.length) return '';
+  const keys = photos.map((_, index) => `user${index + 1}`).join(', ');
+  const spare = Math.max(0, MAX_PICTURES - photos.length);
+  return `PHOTOS FROM THE USER
+- The user supplied ${photos.length} photo(s) with keys ${keys}, listed in the task with their captions. They are already in the film: never search for them.
+- Put them first in images, in this order, each as {"key":"userN","source":"user","query":"","prompt":"","shows":"what the photo shows"}. images[0] is user1 and opens the film.
+- Show every user photo large in at least one scene. Use the captions to place each one where its subject fits best.
+${photoSource === 'user'
+    ? '- The user wants only their own photos in the film: list no search or generate pictures. Every other picture is drawn in code.'
+    : `- You may add at most ${spare} more picture(s) (source "search" or "generate"), only for subjects the user's photos do not cover, and at most ${MAX_PICTURES} pictures in total.`}`;
+}
+
 export function plannerTask(input: AuthorInput, previous: { plan: FilmPlan | null; narration: FilmPlan['narration']; note: string | null }): string {
   const { title, brief, durationS } = input;
   const parts = [`Title: ${title}\nBrief: ${brief}\nLength: about ${durationS} seconds.`];
   if (input.channel) parts.push(channelContext(input.channel));
+  if (input.photos.length) {
+    parts.push(`Photos from the user (key: caption):\n${input.photos.map((photo, index) => `user${index + 1}: ${photo.caption || '(no caption)'}`).join('\n')}`);
+  }
   if (previous.plan) {
     parts.push(
       `This film already exists. Its plan:\n${JSON.stringify(previous.plan)}`,
@@ -226,7 +246,7 @@ export function sceneTask({ plan, scene, window, lines, images, current, note, p
       `Texts on screen: ${scene.onScreen.join(' | ') || 'none'}`,
       `Narration (scene seconds, estimated):\n${lines.map((line) => `  ${at(line.start)}–${at(line.end)}  ${line.text}`).join('\n')}`,
       `Figures to show: ${facts.map((fact) => `${fact.value} ${fact.unit} at ${at(fact.at)}`).join(', ') || 'none'}`,
-      `Photos: ${images.map((image) => `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.title ? ` (found as "${image.title}")` : ''}`).join('; ') || 'none; draw everything'}`
+      `Photos: ${images.map((image) => `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`).join('; ') || 'none; draw everything'}`
     ].join('\n')
   ];
   if (index === 0 && images[0]) parts.push(`This scene opens the film. Photo "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`);

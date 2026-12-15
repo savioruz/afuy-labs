@@ -52,7 +52,7 @@
   <div class="empty">
     <h3>{t('jobs.emptyTitle')}</h3>
     <p>{t('jobs.emptyBody')}</p>
-    <a class="btn ghost" href="/videos/new">{t('dashboard.newShort')}</a>
+    <a class="btn ghost" href="/create/topic">{t('dashboard.newShort')}</a>
   </div>
 {:else}
   <div class="table-wrap">

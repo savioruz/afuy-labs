@@ -26,7 +26,7 @@
     <h1>{t('videos.title')}</h1>
     <p class="sub">{t('videos.sub')}</p>
   </div>
-  <div class="page-actions"><a class="btn" href="/videos/new"><Icon name="add" /> {t('dashboard.newShort')}</a></div>
+  <div class="page-actions"><a class="btn" href="/create/topic"><Icon name="add" /> {t('dashboard.newShort')}</a></div>
 </div>
 
 <div class="tabs">
@@ -53,7 +53,7 @@
   <div class="empty">
     <h3>{data.total === 0 ? t('videos.emptyTitle') : t('videos.emptyFilteredTitle')}</h3>
     <p>{data.total === 0 ? t('videos.emptyBody') : t('videos.emptyFilteredBody')}</p>
-    {#if data.total === 0}<a class="btn" href="/videos/new">{t('videos.first')}</a>{/if}
+    {#if data.total === 0}<a class="btn" href="/create/topic">{t('videos.first')}</a>{/if}
   </div>
 {:else}
   <div class="table-wrap">

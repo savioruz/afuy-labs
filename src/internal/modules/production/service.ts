@@ -28,7 +28,7 @@ import type { Timeline } from '../timeline/model.ts';
 import { estimateTimeline, readNarration, tailSeconds } from '../timeline/service.ts';
 import { assertPreflight, toolchainRecord } from '../toolchain/service.ts';
 import type { Video, VideoAsset } from '../videos/model.ts';
-import { findVideo, saveOutput, saveVideoSettings, setVideoStatus } from '../videos/repository.ts';
+import { findVideo, listVideoPhotos, saveOutput, saveVideoSettings, setVideoStatus } from '../videos/repository.ts';
 import { listPreviews } from '../videos/service.ts';
 import { STAGES, type PipelineOutcome, type Stage, type StageResult } from './model.ts';
 
@@ -136,6 +136,8 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
         subagents: settings.subagents,
         channel,
         watermark: video.settings.watermark,
+        photos: listVideoPhotos(video.id).map((photo) => ({ file: path.join(config.dataDir, photo.path), caption: photo.caption ?? '' })),
+        photoSource: video.settings.photo_source ?? 'web',
         agent,
         web,
         images,

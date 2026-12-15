@@ -5,14 +5,17 @@
 //                    └─▶ art agent: art.js  ─┴─▶ scene agents: scenes/<id>.js ─▶ check ─▶ repair
 //
 // Every finished file is recorded, so a retry continues with what is missing.
+import fs from 'node:fs';
+import path from 'node:path';
 import { AppError, messageOf } from '../../shared/errors.ts';
 import { t } from '../../shared/i18n.ts';
 import { mapPool } from '../../shared/pool.ts';
 import { writeCaptions } from '../captions/service.ts';
-import type { ProjectImage } from '../images/model.ts';
+import type { ImageRequest, ProjectImage } from '../images/model.ts';
 import { acquireImages } from '../images/service.ts';
 import type { LlmClient } from '../llm/model.ts';
 import { clientFor } from '../llm/service.ts';
+import { imageSize } from '../render/service.ts';
 import type { Timeline } from '../timeline/model.ts';
 import { estimateTimeline, readNarration, tailSeconds, writeTiming } from '../timeline/service.ts';
 import { runAgent } from './agent.ts';
@@ -99,7 +102,15 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
     client,
     system: plannerSystem(input),
     task: plannerTask(input, { plan: previous, narration: readNarration(projectDir), note: state.pending }),
-    tools: [...researchTools({ ...web, language, research, log }), submitPlanTool(durationS, previous ? null : research, (plan, redraw) => (accepted = { plan, redraw }))],
+    tools: [
+      ...researchTools({ ...web, language, research, log }),
+      submitPlanTool(
+        durationS,
+        previous ? null : research,
+        { userKeys: input.photos.map((_, index) => `user${index + 1}`), allowWeb: input.photoSource === 'web' },
+        (plan, redraw) => (accepted = { plan, redraw })
+      )
+    ],
     maxTurns: PLANNER_TURNS,
     log,
     shouldAbort
@@ -128,13 +139,42 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
   return plan;
 }
 
-async function fetchImages({ projectDir, language, images: routes, log }: AuthorInput, plan: FilmPlan): Promise<ProjectImage[]> {
+async function fetchImages({ projectDir, language, images: routes, photos, log }: AuthorInput, plan: FilmPlan): Promise<ProjectImage[]> {
   const ready = readImages(projectDir);
   const missing = plan.images.filter((request) => !ready.some((image) => image.key === request.key));
   if (!missing.length) return ready;
-  const images = [...ready, ...(await acquireImages(missing, { projectDir, language, routes, log }))];
+  const user = missing.filter((request) => request.source === 'user');
+  const web = missing.filter((request) => request.source !== 'user');
+  const copied = user.flatMap((request) => {
+    const index = Number(request.key.slice(4)) - 1;
+    const source = photos[index];
+    const image = source && copyUserPhoto(projectDir, request, source, index, log);
+    return image ? [image] : [];
+  });
+  const acquired = web.length ? await acquireImages(web, { projectDir, language, routes, log }) : [];
+  const images = [...ready, ...copied, ...acquired];
   saveImages(projectDir, images, plan);
   return images;
+}
+
+/** A photo the user gave, copied into the project so the render never reaches outside it. */
+function copyUserPhoto(projectDir: string, request: ImageRequest, source: { file: string; caption: string }, index: number, log: (line: string) => void): ProjectImage | null {
+  const ext = path.extname(source.file).toLowerCase() || '.jpg';
+  const file = path.posix.join('assets', `user${index + 1}${ext}`);
+  const target = path.join(projectDir, file);
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(source.file, target);
+    const size = imageSize(target);
+    if (!size) {
+      fs.rmSync(target, { force: true });
+      return null;
+    }
+    log(t('logs.images.user', { key: request.key, file, width: size.width, height: size.height }));
+    return { key: request.key, file, ...size, shows: request.shows || source.caption || 'User photo', origin: 'user', page: null, title: source.caption || '' };
+  } catch {
+    return null;
+  }
 }
 
 /** Leave out pictures that were not found; the film still opens on one when there is any. */

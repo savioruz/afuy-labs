@@ -12,7 +12,7 @@
     "dev": "bun scripts/dev.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "bun ./build/index.js",
+    "start": "BODY_SIZE_LIMIT=80M bun ./build/index.js",
     "worker": "bun worker/worker.mjs",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && bun scripts/check-js.mjs",
     "setup": "sh scripts/setup.sh",

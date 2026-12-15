@@ -1,7 +1,7 @@
 import { clean } from '../research/html.ts';
 import type { WebProvider } from '../research/model.ts';
 import { fetchPage, searchWeb } from '../research/service.ts';
-import { parsePlan } from './dto.ts';
+import { parsePlan, type PlanRules } from './dto.ts';
 import { TRANSITIONS, type AgentTool, type FilmPlan, type Problem, type Redraw } from './model.ts';
 import { readProjectFile, writeProjectFile } from './repository.ts';
 import { sourceProblems } from './validator.ts';
@@ -78,7 +78,7 @@ const PLAN_SCHEMA = {
     images: list(
       object({
         key: string('short id, e.g. hero'),
-        source: { type: 'string', enum: ['search', 'generate'], description: 'search for real subjects, generate for things no photo can show' },
+        source: { type: 'string', enum: ['search', 'generate', 'user'], description: 'user for a photo the user supplied (given key, empty query and prompt); search for real subjects; generate for things no photo can show' },
         query: string('image search words naming the exact subject, place or product'),
         prompt: string('prompt for the image generator: subject, setting, light, framing; vertical; no text in the picture'),
         shows: string('what the viewer should recognise')
@@ -108,14 +108,14 @@ const PLAN_SCHEMA = {
 };
 
 /** `research` is null for a revision, whose facts were checked when the film was first planned. */
-export function submitPlanTool(durationS: number, research: Research | null, accept: (plan: FilmPlan, redraw: Redraw) => void): AgentTool {
+export function submitPlanTool(durationS: number, research: Research | null, rules: PlanRules, accept: (plan: FilmPlan, redraw: Redraw) => void): AgentTool {
   return {
     name: 'submit_plan',
     description: 'Hand over the complete plan. Subagents start drawing at once. Problems come back as a list; fix all of them and submit again.',
     parameters: PLAN_SCHEMA,
     readOnly: false,
     async run(input) {
-      const { plan, redraw, problems } = parsePlan(input, durationS);
+      const { plan, redraw, problems } = parsePlan(input, durationS, rules);
       // Only when the web answered: a film must still be possible while search is down.
       if (research?.found && !research.opened) problems.push('research: no page was opened yet. Read the two or three best results with web_fetch and use their concrete facts and figures.');
       if (research?.opened && !plan.sources.length) problems.push('sources: list the pages that confirm what the narrator says.');

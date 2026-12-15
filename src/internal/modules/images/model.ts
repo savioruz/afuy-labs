@@ -4,8 +4,8 @@ import type { WebProvider } from '../research/model.ts';
 /** One picture the planner asked for. */
 export interface ImageRequest {
   key: string;
-  /** Where to look first. The other source is the fallback when it is routed. */
-  source: 'search' | 'generate';
+  /** 'user' is a photo the user gave (key userN); the others are looked up in that order with the other as fallback. */
+  source: 'search' | 'generate' | 'user';
   /** Search words that name the real subject. */
   query: string;
   /** Prompt for the image generator. */
@@ -22,7 +22,7 @@ export interface ProjectImage {
   width: number;
   height: number;
   shows: string;
-  origin: 'search' | 'generate';
+  origin: 'search' | 'generate' | 'user';
   /** Page to credit, for photos found on the web. */
   page: string | null;
   title: string;

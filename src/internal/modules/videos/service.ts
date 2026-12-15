@@ -2,16 +2,18 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, jobDir, toDataRef, videoDir } from '../../shared/config.ts';
-import { AppError } from '../../shared/errors.ts';
+import { AppError, messageOf } from '../../shared/errors.ts';
 import { parseJson } from '../../shared/json.ts';
 import { cancelVideoJobs, enqueue, findActiveJob, findStats, listStages, listVideoJobs, requeueJob, resumeAwaitingReview } from '../jobs/repository.ts';
 import { findNiche, saveTopicStatus } from '../niches/repository.ts';
 import { findPreset } from '../presets/repository.ts';
 import { findActiveVersion } from '../styles/repository.ts';
 import type { Timeline } from '../timeline/model.ts';
-import type { CreateVideoInput } from './dto.ts';
+import { photoExtension, type CreateVideoInput, type PhotoInput } from './dto.ts';
+import { getImage } from '../research/http.ts';
+import { imageSize } from '../render/service.ts';
 import type { Source, Video } from './model.ts';
-import { deleteVideo, findVideo, insertAsset, insertVideo, listAssets, saveReview, saveVideoSettings, setVideoStatus } from './repository.ts';
+import { deleteVideo, findVideo, insertAsset, insertPhoto, insertVideo, listAssets, listVideoPhotos, saveReview, saveVideoSettings, setVideoStatus } from './repository.ts';
 
 /** Store a new video, queue its first job and return its id. */
 export async function createVideo(input: CreateVideoInput): Promise<number> {
@@ -21,6 +23,13 @@ export async function createVideo(input: CreateVideoInput): Promise<number> {
   if (!version) throw new AppError('errors.video.styleInvalid');
   if (input.nicheId && !findNiche(input.nicheId)) throw new AppError('errors.niche.notFound');
   const music = input.music ? await storeMusic(input.music) : null;
+  let photos: StoredPhoto[];
+  try {
+    photos = await storePhotos(input.photos);
+  } catch (error) {
+    if (music) fs.rmSync(path.join(config.dataDir, music), { force: true });
+    throw error;
+  }
   const videoId = insertVideo({
     styleVersionId: version.id,
     presetId: preset.id,
@@ -33,15 +42,62 @@ export async function createVideo(input: CreateVideoInput): Promise<number> {
       duration_s: input.duration,
       review_mode: input.reviewMode,
       watermark: input.watermark,
+      photo_source: input.photoSource,
       voice: input.voice,
       music,
       feedback: null
     }
   });
   if (music) insertAsset(videoId, { kind: 'music', path: music });
+  photos.forEach((photo, position) => insertPhoto({ video_id: videoId, position, ...photo }));
   if (input.topicId) saveTopicStatus(input.topicId, 'used');
   enqueue('produce', { videoId }, videoId);
   return videoId;
+}
+
+/** Smaller photos turn to mush when cropped to a 1080 px wide frame. */
+const PHOTO_MIN_SIDE = 200;
+
+interface StoredPhoto {
+  path: string;
+  caption: string | null;
+  source: 'upload' | 'link';
+}
+
+/** Save photos locally at creation: links expire, and the film needs them after a retry. */
+async function storePhotos(photos: PhotoInput[]): Promise<StoredPhoto[]> {
+  const dir = path.join(config.dataDir, 'uploads', 'photos');
+  if (photos.length) fs.mkdirSync(dir, { recursive: true });
+  const stored: StoredPhoto[] = [];
+  try {
+    for (const [index, photo] of photos.entries()) {
+      const n = index + 1;
+      let bytes: Buffer;
+      let ext: string;
+      if (photo.file) {
+        bytes = Buffer.from(await photo.file.arrayBuffer());
+        ext = photoExtension(photo.file) ?? 'png';
+      } else {
+        try {
+          ({ bytes, ext } = await getImage(photo.url));
+        } catch (error) {
+          throw new AppError('errors.video.photoDownload', { n, reason: messageOf(error) });
+        }
+      }
+      const file = path.join(dir, `${crypto.randomUUID()}.${ext}`);
+      fs.writeFileSync(file, bytes);
+      const size = imageSize(file);
+      if (!size || Math.min(size.width, size.height) < PHOTO_MIN_SIDE) {
+        fs.rmSync(file, { force: true });
+        throw new AppError('errors.video.photoInvalid', { n });
+      }
+      stored.push({ path: toDataRef(file), caption: photo.caption || null, source: photo.file ? 'upload' : 'link' });
+    }
+    return stored;
+  } catch (error) {
+    for (const photo of stored) fs.rmSync(path.join(config.dataDir, photo.path), { force: true });
+    throw error;
+  }
 }
 
 async function storeMusic(file: File): Promise<string> {
@@ -111,6 +167,7 @@ export function cancelVideo(id: number) {
 export function destroyVideo(id: number) {
   requireVideo(id);
   if (findActiveJob(id)) throw new AppError('errors.video.activeJob');
+  for (const photo of listVideoPhotos(id)) fs.rmSync(path.join(config.dataDir, photo.path), { force: true });
   for (const job of listVideoJobs(id)) fs.rmSync(jobDir(job.id), { recursive: true, force: true });
   fs.rmSync(videoDir(id), { recursive: true, force: true });
   deleteVideo(id);
@@ -132,6 +189,7 @@ export function videoDetail(id: number) {
     stats: latest ? (findStats(latest.id) ?? null) : null,
     stages: latest ? listStages(latest.id) : [],
     assets,
+    photos: listVideoPhotos(id),
     sources: sources ? readJsonFile<Source[]>(path.join(config.dataDir, sources.path), []).slice(0, 30) : [],
     previews: workspace ? listPreviews(path.join(workspace, 'preview')).map((file) => ({ file, url: `/files/jobs/${latest.id}/preview/${file}` })) : [],
     timeline: workspace ? readJsonFile<Timeline | null>(path.join(workspace, 'out', 'timeline.json'), null) : null,

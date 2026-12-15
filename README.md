@@ -179,7 +179,7 @@ bun run worker
 - **Classification** (`Klasifikasi`) runs through the routed agent. It reads each channel’s
   description and audience, picks the channel the topic serves or none, and drafts title, brief,
   duration and a reason. It never creates a channel; a suggested name is only shown.
-- **Creating a video** from a channel or topic opens `/videos/new` with that channel; the preset
+- **Creating a video** from a channel or topic opens `/create/topic` with that channel; the preset
   follows the channel’s first platform. The film planner is told the channel’s subject and
   audience, so the narration speaks to it.
 - **End card**: a video made for a channel ends on a card with the channel name, its @handle and,
@@ -214,6 +214,23 @@ planner ─▶ plan.json ─┬─▶ pictures (studio)  ─┐
   silent for about two minutes (HTTP 524). A reply may take 7 minutes (`STUDIO_LLM_TIMEOUT_MS`),
   is then retried once, and is dropped at once when the job is cancelled.
 - **Retries resume**: finished scenes are kept. A revision replans and redraws only what changed.
+
+## Creating a video
+
+- The sidebar groups the create flows under **Buat video** (Create video). Stage 1 ships
+  **Topik** (`/create/topic`); Link, Trending and Musik follow as separate pages.
+- **Rekomendasi input foto (opsional)** on the topic form accepts up to 6 photos, each uploaded
+  or pasted as a link (PNG/JPG/WebP, 10 MB, shortest side 200 px; links are downloaded when the
+  video is saved because image links expire and are kept under `data/uploads/photos/`).
+  Captions are optional.
+- **Photo source**: "Foto saya + tambahan dari web" (default) uses the user's photos first and
+  lets the planner add web pictures only for uncovered subjects; "Foto saya saja" allows no
+  web pictures at all (other pictures are drawn in code) and requires at least one photo.
+- In the film plan the user photos are fixed entries `user1`, `user2`, …: they come first in
+  `images`, `images[0]` (the opening picture) is `user1`, and every one must be shown large in a
+  scene. The studio copies them into the job workspace; the planner never searches for them.
+- Uploads on the production build need `BODY_SIZE_LIMIT` raised (the `start` script sets 80M);
+  adapter-node otherwise rejects bodies over 512 KB with 413.
 
 ## Pictures in films
 

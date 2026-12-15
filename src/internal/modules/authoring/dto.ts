@@ -18,11 +18,18 @@ const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(
 const slug = (value: unknown) => text(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const duplicates = (values: string[]) => [...new Set(values.filter((value, index) => values.indexOf(value) !== index))];
 
-export function parsePlan(raw: Raw, durationS: number): { plan: FilmPlan; redraw: Redraw; problems: string[] } {
+export interface PlanRules {
+  /** Keys of the photos the user gave (user1, user2, …); empty when there are none. */
+  userKeys?: string[];
+  /** False when the user wants only their own photos. */
+  allowWeb?: boolean;
+}
+
+export function parsePlan(raw: Raw, durationS: number, { userKeys = [], allowWeb = true }: PlanRules = {}): { plan: FilmPlan; redraw: Redraw; problems: string[] } {
   const narration = records(raw.narration).map((line): NarrationLine => ({ id: slug(line.id), text: text(line.text).replace(/\s+/g, ' ') }));
   const images = records(raw.images).map((image): ImageRequest => ({
     key: slug(image.key),
-    source: image.source === 'generate' ? 'generate' : 'search',
+    source: image.source === 'generate' ? 'generate' : image.source === 'user' ? 'user' : 'search',
     query: text(image.query),
     prompt: text(image.prompt),
     shows: text(image.shows)
@@ -41,10 +48,10 @@ export function parsePlan(raw: Raw, durationS: number): { plan: FilmPlan; redraw
     .filter((source) => /^https?:\/\//.test(source.url));
   const plan: FilmPlan = { look: text(raw.look), transition: TRANSITIONS.includes(raw.transition as Transition) ? (raw.transition as Transition) : 'dissolve', narration, images, scenes, sources };
   const changed = (raw.changed ?? {}) as Raw;
-  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: problemsOf(plan, durationS) };
+  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: problemsOf(plan, durationS, userKeys, allowWeb) };
 }
 
-function problemsOf({ look, narration, images, scenes }: FilmPlan, durationS: number): string[] {
+function problemsOf({ look, narration, images, scenes }: FilmPlan, durationS: number, userKeys: string[], allowWeb: boolean): string[] {
   const problems: string[] = [];
   if (look.length < 40) problems.push('look: describe the art direction in two or more sentences.');
 
@@ -62,7 +69,19 @@ function problemsOf({ look, narration, images, scenes }: FilmPlan, durationS: nu
   if (!images.length) problems.push('images: the film opens on a picture, so images[0] is required.');
   if (images.length > MAX_IMAGES) problems.push(`images: at most ${MAX_IMAGES}.`);
   for (const image of images) {
-    if (!image.key || !image.query || !image.prompt || !image.shows) problems.push(`images "${image.key}": key, query, prompt and shows are all required; the other source is the fallback.`);
+    if (image.source === 'user') {
+      if (!image.key || !image.shows) problems.push(`images "${image.key}": a photo from the user needs its key and shows.`);
+      else if (!userKeys.includes(image.key)) problems.push(`images "${image.key}": source "user" is only for the user's own photos (${userKeys.join(', ') || 'there are none'}).`);
+    } else if (!image.key || !image.query || !image.prompt || !image.shows) problems.push(`images "${image.key}": key, query, prompt and shows are all required; the other source is the fallback.`);
+  }
+  if (userKeys.length) {
+    const opening = images.slice(0, userKeys.length);
+    if (opening.length < userKeys.length || opening.some((image, index) => image.key !== userKeys[index] || image.source !== 'user')) {
+      problems.push(`images: the user's photos must come first, in this order, with source "user": ${userKeys.join(', ')}.`);
+    }
+    if (!allowWeb && images.some((image) => image.source !== 'user')) {
+      problems.push('images: the user chose their own photos only, so list no search or generate pictures; the other pictures are drawn in code.');
+    }
   }
 
   if (!scenes.length) problems.push('scenes: at least one scene is needed.');

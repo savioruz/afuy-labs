@@ -99,3 +99,27 @@ test('the end card follows the last word and is left out when the film has no ro
   assert.equal(creditsStart(lines, 10.8), null);
   assert.equal(creditsStart([], 3), 0.25);
 });
+
+const userPhoto = (key: string) => ({ key, source: 'user', query: '', prompt: '', shows: `foto ${key}` });
+
+test('a plan for user photos must open on user1 and use every one, with no web pictures when asked', () => {
+  const images = [userPhoto('user1'), userPhoto('user2')];
+  const scenes = [scene('open', ['l1'], ['user1']), scene('rest', ['l2', 'l3'], ['user2'])];
+  assert.deepEqual(parsePlan(plan({ images, scenes }), 15, { userKeys: ['user1', 'user2'], allowWeb: false }).problems, []);
+
+  const reversed = [userPhoto('user2'), userPhoto('user1')];
+  assert.ok(parsePlan(plan({ images: reversed, scenes }), 15, { userKeys: ['user1', 'user2'] }).problems.some((p) => p.includes('must come first')));
+
+  const missing = [userPhoto('user1')];
+  assert.ok(parsePlan(plan({ images: missing, scenes }), 15, { userKeys: ['user1', 'user2'] }).problems.some((p) => p.includes('must come first')));
+
+  const web = [userPhoto('user1'), userPhoto('user2'), image('extra')];
+  const webScenes = [scene('open', ['l1'], ['user1']), scene('rest', ['l2', 'l3'], ['user2', 'extra'])];
+  assert.ok(parsePlan(plan({ images: web, scenes: webScenes }), 15, { userKeys: ['user1', 'user2'], allowWeb: true }).problems.length === 0);
+  assert.ok(parsePlan(plan({ images: web, scenes: webScenes }), 15, { userKeys: ['user1', 'user2'], allowWeb: false }).problems.some((p) => p.includes('own photos only')));
+
+  const forged = [userPhoto('user1'), userPhoto('stranger')];
+  assert.ok(parsePlan(plan({ images: forged, scenes }), 15, { userKeys: ['user1', 'user2'] }).problems.some((p) => p.includes('source "user"')));
+  const swapped = [image('user1'), userPhoto('user2')];
+  assert.ok(parsePlan(plan({ images: swapped, scenes }), 15, { userKeys: ['user1', 'user2'] }).problems.some((p) => p.includes('must come first')));
+});
