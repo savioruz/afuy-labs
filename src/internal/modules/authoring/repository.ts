@@ -9,6 +9,7 @@ import path from 'node:path';
 import { config } from '../../shared/config.ts';
 import { parseJson } from '../../shared/json.ts';
 import type { ProjectImage } from '../images/model.ts';
+import type { ChannelBrief } from '../niches/model.ts';
 import type { AuthorState, FilmPlan, PlannedScene } from './model.ts';
 
 const MODULES = path.join(config.root, 'src', 'internal', 'modules');
@@ -59,15 +60,23 @@ export function saveImages(projectDir: string, images: ProjectImage[], plan: Fil
 }
 
 /** Write the files the studio owns. Refreshed on every run so old projects get runtime fixes. */
-export function writeStage(projectDir: string, plan: FilmPlan, scenes: PlannedScene[], images: ProjectImage[]) {
+export function writeStage(projectDir: string, plan: FilmPlan, scenes: PlannedScene[], images: ProjectImage[], channel: ChannelBrief | null) {
   fs.mkdirSync(path.join(projectDir, 'runtime'), { recursive: true });
+  // The channel end card; its logo travels with the project so a render never reaches outside it.
+  let logo: string | null = null;
+  if (channel?.logo) {
+    logo = `assets/channel-logo${path.extname(channel.logo)}`;
+    fs.mkdirSync(path.join(projectDir, 'assets'), { recursive: true });
+    fs.copyFileSync(channel.logo, path.join(projectDir, logo));
+  }
   fs.copyFileSync(path.join(RUNTIME, 'index.html'), path.join(projectDir, 'index.html'));
   for (const file of ['stage.js', 'schedule.js', 'kit.js']) fs.copyFileSync(path.join(RUNTIME, file), path.join(projectDir, 'runtime', file));
   fs.copyFileSync(path.join(MODULES, 'captions', 'runtime', 'captions.js'), path.join(projectDir, 'runtime', 'captions.js'));
   writeJson(projectDir, 'film.json', {
     transition: plan.transition,
     scenes: scenes.map(({ id, lines, images: keys }) => ({ id, lines, images: keys })),
-    images: Object.fromEntries(images.map((image) => [image.key, `./${image.file}`]))
+    images: Object.fromEntries(images.map((image) => [image.key, `./${image.file}`])),
+    credits: channel && { name: channel.name, handle: channel.handle, logo: logo && `./${logo}` }
   });
 }
 

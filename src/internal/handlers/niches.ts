@@ -32,12 +32,12 @@ const channelId = (value: FormDataEntryValue | null) => Number(value) || null;
 
 export const actions = {
   createChannel: ({ request }) =>
-    respond(async () => ({ ok: t('niches.ok.create', { name: createChannel(await request.formData()) }) })),
+    respond(async () => ({ ok: t('niches.ok.create', { name: await createChannel(await request.formData()) }) })),
 
   updateChannel: ({ request }) =>
     respond(async () => {
       const form = await request.formData();
-      updateChannel(Number(form.get('id')), form);
+      await updateChannel(Number(form.get('id')), form);
       return { ok: t('niches.ok.update') };
     }),
 

@@ -5,7 +5,7 @@
 import { DUR, FACTS, LINES } from '../timing.js';
 import { mountCaptions } from './captions.js';
 import { clamp, ease, lerp, noise, rnd, seg, wrapText } from './kit.js';
-import { scheduleScenes } from './schedule.js';
+import { creditsStart, scheduleScenes } from './schedule.js';
 
 const W = 1080;
 const MARGIN = 72;
@@ -42,6 +42,7 @@ async function load(name, file) {
 }
 
 const photos = new Map();
+let creditsLogo = null;
 const art = (await load('art', '../src/art.js')) ?? {};
 const [scenes, drawCaptions] = await Promise.all([
   Promise.all(film.scenes.map(({ id }) => (only === null || only === id ? load(id, `../src/scenes/${id}.js`) : null))),
@@ -51,7 +52,14 @@ const [scenes, drawCaptions] = await Promise.all([
     image.src = file;
     await image.decode();
     photos.set(key, image);
-  })
+  }),
+  film.credits?.logo &&
+    (async () => {
+      const image = new Image();
+      image.src = film.credits.logo;
+      await image.decode();
+      creditsLogo = image;
+    })()
 ]);
 // Canvas text does not trigger font loading, so every bundled face is loaded up front.
 await Promise.all([...document.fonts].map((face) => face.load()));
@@ -332,13 +340,62 @@ if (probing) {
   };
 }
 
+// ---- the channel end card, drawn by the studio over the last scene
+
+const creditsFrom = film.credits ? creditsStart(LINES, DUR) : null;
+const LOGO_SIZE = 200;
+const LOGO_GAP = 36;
+const NAME_SIZE = 76;
+const HANDLE_SIZE = 44;
+
+function drawCredits(t) {
+  if (creditsFrom === null || t < creditsFrom) return;
+  const p = ease.out(seg(t, creditsFrom, creditsFrom + 0.5));
+  const { name, handle } = film.credits;
+  const display = art.fonts?.display ?? 'sans-serif';
+  const body = art.fonts?.body ?? 'sans-serif';
+  paint(() => {
+    g.globalAlpha = p;
+    g.fillStyle = art.palette?.bg ?? '#000';
+    g.fillRect(0, 0, W, H);
+    // Logo beside the name and handle, the pair centred as one block.
+    const logo = creditsLogo ? LOGO_SIZE + LOGO_GAP : 0;
+    const room = safe.w - logo;
+    const measure = (size, weight, font) => {
+      g.font = `${weight} ${size}px ${font}`;
+      return (value) => g.measureText(value).width;
+    };
+    // Measure the name as text() will wrap it, so the block is centred on what is really drawn.
+    const nameWidth = measure(NAME_SIZE, 700, display);
+    const rows = wrapText(name, room, nameWidth);
+    const widest = Math.max(...rows.map(nameWidth));
+    const handleWidth = handle ? measure(HANDLE_SIZE, 500, body)(handle) : 0;
+    const textWidth = Math.min(room, Math.max(handleWidth, widest));
+    const left = (W - logo - textWidth) / 2;
+    const middle = H * 0.44 + (1 - p) * 40;
+    if (creditsLogo) {
+      const ratio = Math.min(LOGO_SIZE / creditsLogo.naturalWidth, LOGO_SIZE / creditsLogo.naturalHeight);
+      const w = creditsLogo.naturalWidth * ratio;
+      const h = creditsLogo.naturalHeight * ratio;
+      g.drawImage(creditsLogo, left + (LOGO_SIZE - w) / 2, middle - h / 2, w, h);
+    }
+    const align = creditsLogo ? 'left' : 'center';
+    const x = creditsLogo ? left + logo : W / 2;
+    const block = Math.min(2, rows.length) * NAME_SIZE * 1.14 + (handle ? 14 + HANDLE_SIZE * 1.14 : 0);
+    const title = text(name, x, middle - block / 2, { size: NAME_SIZE, weight: 700, font: display, align, maxLines: 2, maxWidth: room });
+    if (handle) text(handle, x, title.y1 + 14, { size: HANDLE_SIZE, weight: 500, font: body, color: art.palette?.accent ?? art.palette?.text ?? '#fff', align, maxLines: 1, maxWidth: room });
+  });
+}
+
 window.DUR = DUR;
 window.TEXTS = (t) => {
   drawFilm(t);
+  drawCredits(t);
   return texts.map((item, id) => ({ id: String(id), text: item.text, x0: item.x0 * scale, y0: item.y0 * scale, x1: item.x1 * scale, y1: item.y1 * scale }));
 };
 window.render = (t) => {
   drawFilm(t);
+  drawCredits(t);
   drawCaptions(t);
 };
 window.READY = true;

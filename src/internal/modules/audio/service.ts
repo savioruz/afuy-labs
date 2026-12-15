@@ -15,7 +15,7 @@ import { composeMusic, synthesize } from './repository.ts';
 const SAMPLE_RATE = 24000;
 
 /** Voice every line, lay the lines out on the film's clock and mix them with the score. */
-export async function prepareVoice({ projectDir, provider, voice, hintSeconds, music, musicVolumeDb, log, shouldAbort = () => false }: VoiceInput): Promise<VoiceResult> {
+export async function prepareVoice({ projectDir, provider, voice, hintSeconds, tailSeconds, music, musicVolumeDb, log, shouldAbort = () => false }: VoiceInput): Promise<VoiceResult> {
   const lines = readNarration(projectDir);
   if (!lines.length) throw new AppError('errors.audio.noNarration');
   const voiceDir = path.join(projectDir, 'voice');
@@ -44,7 +44,7 @@ export async function prepareVoice({ projectDir, provider, voice, hintSeconds, m
     clips.push({ ...line, file, seconds, pauses: cached.pauses });
   }
 
-  const timeline = layOut(clips, hintSeconds);
+  const timeline = layOut(clips, hintSeconds, tailSeconds);
   log(t('logs.audio.finalDuration', { seconds: timeline.duration.toFixed(1), lines: clips.length, hint: hintSeconds }));
 
   const outDir = path.join(projectDir, 'out');

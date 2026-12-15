@@ -28,6 +28,8 @@ export interface VoiceInput extends Pick<ToolHooks, 'shouldAbort'> {
   voice: string | null;
   /** Requested length; it only widens the pauses, the audio decides the real one. */
   hintSeconds: number;
+  /** Seconds after the last word: room for the score, or for the channel end card. */
+  tailSeconds: number;
   /** Absolute path of the score, or null for narration only. */
   music: string | null;
   musicVolumeDb: number;

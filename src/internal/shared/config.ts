@@ -18,6 +18,7 @@ export const paths = {
   styles: path.join(config.dataDir, 'styles'),
   jobs: path.join(config.dataDir, 'jobs'),
   videos: path.join(config.dataDir, 'videos'),
+  channels: path.join(config.dataDir, 'channels'),
 };
 
 /** Store paths relative to the data folder so the database moves with its assets. */

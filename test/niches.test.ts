@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseNiche, parseTopics } from '../src/internal/modules/niches/dto.ts';
+import { parseLogo, parseNiche, parseTopics } from '../src/internal/modules/niches/dto.ts';
 
 const channelForm = (fields: Record<string, string | string[]>) => {
   const form = new FormData();
@@ -24,4 +24,17 @@ test('pasted topic lists lose blank lines, list markers and repeats, but keep le
   assert.deepEqual(topics, ['Kenapa langit senja oranye', 'Turbin angin terbesar', '2010 erupsi Merapi']);
   assert.throws(() => parseTopics('\n \n'));
   assert.throws(() => parseTopics(Array.from({ length: 51 }, (_, i) => `Topik nomor ${i}`).join('\n')));
+});
+
+test('a channel logo must be a small PNG, JPG or WebP; SVG is refused', () => {
+  const logo = (type: string, bytes: number, extra: Record<string, string> = {}) => {
+    const form = new FormData();
+    form.append('logo', new File([new Uint8Array(bytes)], 'logo', { type }));
+    for (const [key, value] of Object.entries(extra)) form.append(key, value);
+    return form;
+  };
+  assert.equal(parseLogo(logo('image/png', 1000)).upload?.ext, 'png');
+  assert.throws(() => parseLogo(logo('image/svg+xml', 1000)));
+  assert.throws(() => parseLogo(logo('image/webp', 2 * 1024 * 1024 + 1)));
+  assert.deepEqual(parseLogo(logo('image/png', 0, { removeLogo: 'on' })), { upload: null, remove: true });
 });

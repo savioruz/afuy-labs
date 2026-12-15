@@ -10,6 +10,8 @@ export interface Niche {
   /** What the channel is about; agents read it when they classify topics and plan films. */
   description: string | null;
   audience: string | null;
+  /** Logo relative to the data folder, or null. */
+  logo_path: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -25,6 +27,9 @@ export interface NicheWithCounts extends Niche {
 /** What the film planner is told about the channel a video is made for. */
 export interface ChannelBrief {
   name: string;
+  handle: string | null;
+  /** Absolute path of the logo file, or null. */
+  logo: string | null;
   about: string | null;
   audience: string | null;
   platforms: string[];

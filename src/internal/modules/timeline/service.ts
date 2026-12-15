@@ -9,6 +9,9 @@ export const START_S = 0.5;
 export const GAP_S = 0.35;
 /** Room after the last spoken word for the score to resolve, never a hard cut. */
 export const TAIL_S = 2.4;
+/** With the channel end card the tail holds the card long enough to read. */
+export const CREDITS_TAIL_S = 3.6;
+export const tailSeconds = (credits: boolean) => (credits ? CREDITS_TAIL_S : TAIL_S);
 /** Indonesian and English TTS at a natural pace. */
 export const CHARS_PER_SECOND = 14;
 
@@ -35,9 +38,9 @@ export function readNarration(projectDir: string): NarrationLine[] {
 }
 
 /** Place spoken lines one after another; a longer hint widens the pauses between them. */
-export function layOut(lines: (NarrationLine & { seconds: number; pauses: [number, number][] })[], hintSeconds: number): Timeline {
+export function layOut(lines: (NarrationLine & { seconds: number; pauses: [number, number][] })[], hintSeconds: number, tail = TAIL_S): Timeline {
   const speech = lines.reduce((sum, line) => sum + line.seconds, 0);
-  const spare = hintSeconds - START_S - TAIL_S - speech;
+  const spare = hintSeconds - START_S - tail - speech;
   const gap = Math.min(2, Math.max(GAP_S, spare / Math.max(1, lines.length - 1)));
   let cursor = START_S;
   const timed = lines.map(({ id, text, seconds, pauses }): TimedLine => {
@@ -45,12 +48,12 @@ export function layOut(lines: (NarrationLine & { seconds: number; pauses: [numbe
     cursor += seconds + gap;
     return { id, text, start: round(start), end: round(start + seconds), pauses: pauses.map(([from, to]) => [round(start + from), round(start + to)]) };
   });
-  return { duration: Math.max(5, round((timed.at(-1)?.end ?? START_S) + TAIL_S)), lines: timed };
+  return { duration: Math.max(5, round((timed.at(-1)?.end ?? START_S) + tail)), lines: timed };
 }
 
 /** Timings before the voice exists, so scenes and captions are authored against real beats. */
-export function estimateTimeline(lines: NarrationLine[], hintSeconds: number): Timeline {
-  return layOut(lines.map((line) => ({ ...line, seconds: Math.max(1.2, line.text.length / CHARS_PER_SECOND), pauses: [] })), hintSeconds);
+export function estimateTimeline(lines: NarrationLine[], hintSeconds: number, tail = TAIL_S): Timeline {
+  return layOut(lines.map((line) => ({ ...line, seconds: Math.max(1.2, line.text.length / CHARS_PER_SECOND), pauses: [] })), hintSeconds, tail);
 }
 
 /** Each spoken figure with its line's window and the moment the narrator reaches it. */

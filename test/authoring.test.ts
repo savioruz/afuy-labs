@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parsePlan } from '../src/internal/modules/authoring/dto.ts';
 import { inspectScene } from '../src/internal/modules/authoring/runtime/inspect.js';
-import { scheduleScenes } from '../src/internal/modules/authoring/runtime/schedule.js';
+import { creditsStart, scheduleScenes } from '../src/internal/modules/authoring/runtime/schedule.js';
 import { sourceProblems } from '../src/internal/modules/authoring/validator.ts';
 
 const image = (key: string) => ({ key, source: 'search', query: 'Gunung Merapi', prompt: 'a volcano at dusk', shows: 'Merapi' });
@@ -91,4 +91,11 @@ test('an opening that looks like a black screen is refused', () => {
   const dim = (t: number) => ({ photos: [photo], thumb: [...new Array(90).fill(12 + t * 6), ...new Array(10).fill(120)] });
   const problems = inspectScene(info({ images: ['hero'] }), frames(dim), { H, opening: true });
   assert.ok(problems.some((problem) => problem.fatal && problem.text.includes('too dark')));
+});
+
+test('the end card follows the last word and is left out when the film has no room for it', () => {
+  const lines = [{ end: 4 }, { end: 10 }];
+  assert.equal(creditsStart(lines, 13.6), 10.25);
+  assert.equal(creditsStart(lines, 10.8), null);
+  assert.equal(creditsStart([], 3), 0.25);
 });

@@ -178,7 +178,11 @@ bun run worker
 - **Creating a video** from a channel or topic opens `/videos/new` with that channel; the preset
   follows the channel’s first platform. The film planner is told the channel’s subject and
   audience, so the narration speaks to it.
-- Deleting a channel keeps its topics and videos; they lose the link to it.
+- **End card**: a video made for a channel ends on a card with the channel name, its @handle and,
+  when uploaded, its logo beside them (PNG/JPG/WebP up to 2 MB; SVG is refused). The studio draws it
+  in the style's palette and fonts after the last word; the tail grows from 2.4 s to 3.6 s to hold it,
+  and the storyboard shows it as its last still. The narration is told not to say the channel name.
+- Deleting a channel keeps its topics and videos; they lose the link to it and its logo is deleted.
 
 ## Film harness
 

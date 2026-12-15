@@ -14,7 +14,7 @@ import { acquireImages } from '../images/service.ts';
 import type { LlmClient } from '../llm/model.ts';
 import { clientFor } from '../llm/service.ts';
 import type { Timeline } from '../timeline/model.ts';
-import { estimateTimeline, readNarration, writeTiming } from '../timeline/service.ts';
+import { estimateTimeline, readNarration, tailSeconds, writeTiming } from '../timeline/service.ts';
 import { runAgent } from './agent.ts';
 import type { AuthorInput, AuthorState, FilmPlan, PlannedScene, Problem, Redraw } from './model.ts';
 import { artSystem, artTask, plannerSystem, plannerTask, sceneSystem, sceneTask } from './prompt.ts';
@@ -49,13 +49,13 @@ export async function authorFilm(input: AuthorInput): Promise<{ scenes: number; 
     log(t('logs.authoring.resumePlan', { done: state.scenes.length, total: plan.scenes.length }));
   }
 
-  const timeline = estimateTimeline(plan.narration, input.durationS);
+  const timeline = estimateTimeline(plan.narration, input.durationS, tailSeconds(input.channel !== null));
   writeTiming(projectDir, timeline);
   writeCaptions(projectDir, input.captions ? timeline.lines : []);
 
   const [images] = await Promise.all([fetchImages(input, plan), state.art ? null : drawArt(input, client, plan, state)]);
   const scenes = castImages(plan, images);
-  writeStage(projectDir, plan, scenes, images);
+  writeStage(projectDir, plan, scenes, images, input.channel);
 
   const studio: Studio = { input, client, plan: { ...plan, scenes }, timeline, images, state, note };
   const open = scenes.filter((scene) => !state.scenes.includes(scene.id));
@@ -149,7 +149,7 @@ export function castImages(plan: FilmPlan, images: ProjectImage[]): PlannedScene
 
 async function drawArt(input: AuthorInput, client: LlmClient, plan: FilmPlan, state: AuthorState) {
   const { projectDir, size, log, shouldAbort } = input;
-  writeStage(projectDir, plan, plan.scenes.map((scene) => ({ ...scene, images: [] })), []);
+  writeStage(projectDir, plan, plan.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel);
   let problems: Problem[] | null = null;
   const finished = await runAgent({
     name: 'art',

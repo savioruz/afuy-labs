@@ -1,9 +1,13 @@
 // Channels (stored as niches) group topics. A topic is the unit a video is made from;
 // classifying a topic picks the channel it serves and drafts its title and brief.
+import fs from 'node:fs';
+import path from 'node:path';
+import { config, paths, toDataRef } from '../../shared/config.ts';
 import { tx } from '../../shared/db.ts';
 import { AppError } from '../../shared/errors.ts';
 import { findPreset } from '../presets/repository.ts';
-import { parseNiche, parseTopics, type Classification } from './dto.ts';
+import { imageSize } from '../render/service.ts';
+import { parseLogo, parseNiche, parseTopics, type Classification, type LogoChange } from './dto.ts';
 import { TOPIC_STATUSES, type ChannelBrief } from './model.ts';
 import {
   deleteNiche,
@@ -15,10 +19,32 @@ import {
   listPlatformNames,
   saveClassification,
   saveNiche,
+  saveNicheLogo,
   saveNichePlatforms,
   saveTopicNiche,
   saveTopicStatus
 } from './repository.ts';
+
+/** Smaller logos turn to mush on a 1080 px wide end card. */
+const LOGO_MIN_SIDE = 64;
+
+const channelDir = (id: number) => path.join(paths.channels, String(id));
+
+/** Store an uploaded logo; a file that does not decode as a picture is refused. */
+async function storeLogo(id: number, { file, ext }: NonNullable<LogoChange['upload']>): Promise<string> {
+  fs.mkdirSync(channelDir(id), { recursive: true });
+  // A new name per upload, so a browser never shows the cached old logo.
+  const target = path.join(channelDir(id), `logo-${Date.now()}.${ext}`);
+  fs.writeFileSync(target, Buffer.from(await file.arrayBuffer()));
+  const size = imageSize(target);
+  if (!size || Math.min(size.width, size.height) < LOGO_MIN_SIDE) {
+    fs.rmSync(target, { force: true });
+    throw new AppError('errors.niche.logoInvalid');
+  }
+  return toDataRef(target);
+}
+
+const dropLogo = (logoPath: string | null) => logoPath && fs.rmSync(path.join(config.dataDir, logoPath), { force: true });
 
 function parseChannel(form: FormData, id: number | null) {
   const channel = parseNiche(form);
@@ -28,30 +54,58 @@ function parseChannel(form: FormData, id: number | null) {
   return channel;
 }
 
-export function createChannel(form: FormData): string {
+export async function createChannel(form: FormData): Promise<string> {
   const channel = parseChannel(form, null);
-  tx(() => saveNichePlatforms(insertNiche(channel), channel.presetIds));
+  const { upload } = parseLogo(form);
+  const id = tx(() => {
+    const created = insertNiche(channel);
+    saveNichePlatforms(created, channel.presetIds);
+    return created;
+  });
+  if (upload) {
+    try {
+      saveNicheLogo(id, await storeLogo(id, upload));
+    } catch (error) {
+      removeChannel(id);
+      throw error;
+    }
+  }
   return channel.name;
 }
 
-export function updateChannel(id: number, form: FormData) {
-  if (!findNiche(id)) throw new AppError('errors.niche.notFound');
+export async function updateChannel(id: number, form: FormData) {
+  const current = findNiche(id);
+  if (!current) throw new AppError('errors.niche.notFound');
   const channel = parseChannel(form, id);
+  const { upload, remove } = parseLogo(form);
+  const logo = upload ? await storeLogo(id, upload) : remove ? null : current.logo_path;
   tx(() => {
     saveNiche(id, channel);
     saveNichePlatforms(id, channel.presetIds);
+    saveNicheLogo(id, logo);
   });
+  if (logo !== current.logo_path) dropLogo(current.logo_path);
 }
 
 /** Topics and videos of the channel stay; they just no longer belong to it. */
 export function removeChannel(id: number) {
   if (!findNiche(id)) throw new AppError('errors.niche.notFound');
   deleteNiche(id);
+  fs.rmSync(channelDir(id), { recursive: true, force: true });
 }
 
 export function channelBrief(id: number): ChannelBrief | null {
   const niche = findNiche(id);
-  return niche ? { name: niche.name, about: niche.description, audience: niche.audience, platforms: listPlatformNames(id) } : null;
+  if (!niche) return null;
+  const logo = niche.logo_path ? path.join(config.dataDir, niche.logo_path) : null;
+  return {
+    name: niche.name,
+    handle: niche.handle,
+    logo: logo && fs.existsSync(logo) ? logo : null,
+    about: niche.description,
+    audience: niche.audience,
+    platforms: listPlatformNames(id)
+  };
 }
 
 /** Add one topic per line of `text`; returns how many were added. */

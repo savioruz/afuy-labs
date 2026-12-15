@@ -44,6 +44,10 @@ export function saveNiche(id: number, { name, handle, description, audience }: N
   run(`UPDATE niches SET name = ?, handle = ?, description = ?, audience = ?, updated_at = datetime('now') WHERE id = ?`, name, handle, description, audience, id);
 }
 
+export function saveNicheLogo(id: number, logoPath: string | null) {
+  run(`UPDATE niches SET logo_path = ?, updated_at = datetime('now') WHERE id = ?`, logoPath, id);
+}
+
 export function saveNichePlatforms(id: number, presetIds: number[]) {
   run('DELETE FROM niche_platforms WHERE niche_id = ?', id);
   for (const presetId of presetIds) run('INSERT INTO niche_platforms (niche_id, preset_id) VALUES (?, ?)', id, presetId);

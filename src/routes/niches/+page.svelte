@@ -131,6 +131,7 @@
       {@const current = selected?.id === channel.id}
       <li class="channel" class:current>
         <div class="channel-head">
+          {#if channel.logo_path}<img class="channel-logo" src="/files/{channel.logo_path}" alt="" />{/if}
           <div class="channel-title">
             <h2><a href={link(current ? null : channel.id)} aria-current={current ? 'true' : undefined}>{channel.name}</a></h2>
             {#if channel.handle}<span class="mono faint">{channel.handle}</span>{/if}
@@ -277,7 +278,7 @@
 <!-- ───────────── channel dialog ───────────── -->
 <dialog class="modal" bind:this={dialog} aria-labelledby="channel-dialog-title">
   {#key dialogKey}
-    <form method="POST" action={action(editing ? 'updateChannel' : 'createChannel')} use:enhance={saveChannel}>
+    <form method="POST" enctype="multipart/form-data" action={action(editing ? 'updateChannel' : 'createChannel')} use:enhance={saveChannel}>
       <div class="modal-head">
         <h2 id="channel-dialog-title">{editing ? t('niches.dialog.editTitle') : t('niches.dialog.createTitle')}</h2>
         <span class="spacer"></span>
@@ -314,6 +315,17 @@
             <label for="channel-audience">{t('niches.field.audience')}</label>
             <input id="channel-audience" name="audience" type="text" maxlength="200" value={editing?.audience ?? ''} placeholder={t('niches.field.audiencePlaceholder')} />
           </div>
+          <div class="field full">
+            <label for="channel-logo">{t('niches.field.logo')}</label>
+            <div class="logo-row">
+              {#if editing?.logo_path}<img class="logo-preview" src="/files/{editing.logo_path}" alt={t('niches.field.currentLogo')} />{/if}
+              <input id="channel-logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="channel-logo-hint" />
+            </div>
+            <span class="hint" id="channel-logo-hint">{t('niches.field.logoHint')}</span>
+            {#if editing?.logo_path}
+              <label class="check"><input type="checkbox" name="removeLogo" /> <span>{t('niches.field.removeLogo')}</span></label>
+            {/if}
+          </div>
         </div>
       </div>
       <div class="modal-foot">
@@ -329,6 +341,9 @@
   .channel { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--border); display: flex; flex-direction: column; min-width: 0; }
   .channel.current { border-top-color: var(--accent); background: linear-gradient(var(--selected), var(--selected)) top / 100% 0 no-repeat, var(--surface); box-shadow: inset 0 0 0 1px var(--accent); }
   .channel-head { display: flex; align-items: flex-start; gap: 4px; padding: 12px 8px 0 16px; }
+  .channel-logo { width: 40px; height: 40px; flex: 0 0 40px; object-fit: contain; margin: 2px 8px 0 0; background: var(--bg); border: 1px solid var(--border); }
+  .logo-row { display: flex; gap: 12px; align-items: center; }
+  .logo-preview { width: 56px; height: 56px; flex: 0 0 56px; object-fit: contain; background: var(--bg); border: 1px solid var(--border); }
   .channel-title { flex: 1; min-width: 0; padding-top: 4px; }
   .channel-title h2 { font-size: 15px; line-height: 20px; overflow-wrap: anywhere; }
   .channel-title h2 a { color: var(--text); }

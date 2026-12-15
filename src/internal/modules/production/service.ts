@@ -15,6 +15,7 @@ import { scheduleScenes } from '../authoring/runtime/schedule.js';
 import { writeCaptions } from '../captions/service.ts';
 import type { Job } from '../jobs/model.ts';
 import { addCost, appendLog, doneStages, findStats, finishStage, isCancelled, listEarlierJobIds, markAwaitingReview, mergeStats, setJobPayload, setJobStage, startStage } from '../jobs/repository.ts';
+import type { ChannelBrief } from '../niches/model.ts';
 import { channelBrief } from '../niches/service.ts';
 import { estimateCost, providerFor, requireProviderFor, webProviderFor } from '../providers/service.ts';
 import type { ToolHooks } from '../render/model.ts';
@@ -24,7 +25,7 @@ import type { StudioSettings } from '../settings/model.ts';
 import { getSettings } from '../settings/repository.ts';
 import { versionContent } from '../styles/service.ts';
 import type { Timeline } from '../timeline/model.ts';
-import { estimateTimeline, readNarration } from '../timeline/service.ts';
+import { estimateTimeline, readNarration, tailSeconds } from '../timeline/service.ts';
 import { assertPreflight, toolchainRecord } from '../toolchain/service.ts';
 import type { Video, VideoAsset } from '../videos/model.ts';
 import { findVideo, saveOutput, saveVideoSettings, setVideoStatus } from '../videos/repository.ts';
@@ -41,6 +42,8 @@ interface Production {
   workspace: string;
   size: { width: number; height: number };
   fps: number;
+  /** The channel the video is made for; it also puts the end card in the film. */
+  channel: ChannelBrief | null;
   log: (line: string) => void;
   hooks: Required<ToolHooks>;
 }
@@ -59,6 +62,7 @@ export async function runPipeline(job: Job): Promise<PipelineOutcome> {
     workspace: jobDir(job.id),
     size: { width: video.width ?? 1080, height: video.height ?? 1920 },
     fps: video.fps ?? 30,
+    channel: video.niche_id ? channelBrief(video.niche_id) : null,
     log,
     hooks: { onLine: log, shouldAbort: () => isCancelled(job.id) }
   };
@@ -111,7 +115,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
     return { artifact: 'STYLE.md' };
   },
 
-  async author({ job, video, settings, workspace, size, log, hooks }) {
+  async author({ job, video, settings, workspace, size, channel, log, hooks }) {
     const agent = requireProviderFor('agent');
     const web = { search: webProviderFor('web_search'), fetch: webProviderFor('web_fetch') };
     const images = { search: webProviderFor('image_search'), generator: providerFor('image_gen') };
@@ -130,7 +134,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
         style: { name: video.style_name, content: versionContent(video) },
         captions: settings.captions_mode === 'burn',
         subagents: settings.subagents,
-        channel: video.niche_id ? channelBrief(video.niche_id) : null,
+        channel,
         agent,
         web,
         images,
@@ -152,10 +156,10 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
     return { artifact: 'plan.json' };
   },
 
-  async preview({ job, video, settings, workspace, size, log, hooks }) {
+  async preview({ job, video, settings, workspace, size, channel, log, hooks }) {
     const outDir = path.join(workspace, 'preview');
     fs.rmSync(outDir, { recursive: true, force: true });
-    await renderStills({ projectDir: workspace, times: previewTimes(workspace, video.settings.duration_s), outDir, ...size, ...hooks });
+    await renderStills({ projectDir: workspace, times: previewTimes(workspace, video.settings.duration_s, channel !== null), outDir, ...size, ...hooks });
     log(t('logs.preview', { n: listPreviews(outDir).length }));
     if (!settings.review_mode || !video.settings.review_mode) return { artifact: 'preview' };
     markAwaitingReview(job.id, 'preview');
@@ -164,7 +168,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
     return { artifact: 'preview', paused: true };
   },
 
-  async voice({ job, video, settings, workspace, log, hooks }) {
+  async voice({ job, video, settings, workspace, channel, log, hooks }) {
     const provider = requireProviderFor('tts');
     const voice = usableVoice(video.settings.voice, provider.protocol);
     if (voice !== video.settings.voice) log(t('logs.voiceSwitch', { voice: video.settings.voice ?? '', provider: provider.label }));
@@ -173,6 +177,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
       provider,
       voice,
       hintSeconds: video.settings.duration_s,
+      tailSeconds: tailSeconds(channel !== null),
       music: await score({ video, settings, workspace, log }),
       musicVolumeDb: settings.music_volume_db,
       log,
@@ -241,13 +246,13 @@ function previousProject(videoId: number, jobId: number): string | null {
   return dirs.find((dir) => readPlan(dir) !== null) ?? dirs.find((dir) => readNarration(dir).length > 0) ?? null;
 }
 
-/** The opening frame, then every scene once its entrances have settled. */
-function previewTimes(workspace: string, hintSeconds: number): number[] {
+/** The opening frame, every scene once its entrances have settled, and the end card. */
+function previewTimes(workspace: string, hintSeconds: number, credits: boolean): number[] {
   const plan = readPlan(workspace);
   if (!plan) throw new AppError('errors.authoring.noPlan');
-  const { lines, duration }: Timeline = estimateTimeline(plan.narration, hintSeconds);
+  const { lines, duration }: Timeline = estimateTimeline(plan.narration, hintSeconds, tailSeconds(credits));
   const settled = scheduleScenes(plan.scenes, lines, duration).map(({ start, end }) => start + (end - start) * 0.65);
-  return [0.5, ...settled.filter((t) => t > 1)];
+  return [0.5, ...settled.filter((t) => t > 1), ...(credits ? [duration - 0.4] : [])];
 }
 
 /** The uploaded score, a generated one, or none. */

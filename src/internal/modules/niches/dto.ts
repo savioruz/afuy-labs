@@ -16,6 +16,14 @@ export interface Classification {
   classifier: string;
 }
 
+const LOGO_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
+export interface LogoChange {
+  upload: { file: File; ext: string } | null;
+  remove: boolean;
+}
+
 const HANDLE = /^[A-Za-z0-9._]{2,30}$/;
 const ABOUT_MIN = 20;
 const ABOUT_MAX = 600;
@@ -34,6 +42,17 @@ export function parseNiche(form: FormData): NicheInput {
   const presetIds = [...new Set(form.getAll('platforms').map(Number))].filter((id) => Number.isInteger(id) && id > 0);
   if (!presetIds.length) throw new AppError('errors.niche.platforms');
   return { name, handle: handle ? `@${handle}` : null, description, audience: text('audience').slice(0, 200) || null, presetIds };
+}
+
+/** A new logo replaces the old one; SVG is refused because it can carry script. */
+export function parseLogo(form: FormData): LogoChange {
+  const value = form.get('logo');
+  const file = value instanceof File && value.size > 0 ? value : null;
+  if (!file) return { upload: null, remove: form.get('removeLogo') === 'on' };
+  const ext = LOGO_TYPES[file.type];
+  if (!ext) throw new AppError('errors.niche.logoType');
+  if (file.size > LOGO_MAX_BYTES) throw new AppError('errors.niche.logoSize');
+  return { upload: { file, ext }, remove: false };
 }
 
 /** One topic per line; blank lines, list markers and repeats are dropped. */

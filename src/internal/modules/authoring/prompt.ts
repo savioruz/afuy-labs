@@ -95,7 +95,8 @@ function channelContext({ name, about, audience, platforms }: ChannelBrief): str
     `Channel: ${name}${platforms.length ? ` (${platforms.join(', ')})` : ''}`,
     ...(about ? [`About the channel: ${about}`] : []),
     ...(audience ? [`Audience: ${audience}`] : []),
-    'The film is published on this channel. Stay within its subject, speak to its audience and pick examples they know.'
+    'The film is published on this channel. Stay within its subject, speak to its audience and pick examples they know.',
+    'The studio closes the film with an end card showing the channel name and logo, so the narration never says the channel name or asks viewers to follow.'
   ].join('\n');
 }
 

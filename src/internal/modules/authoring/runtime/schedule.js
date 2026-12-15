@@ -1,5 +1,20 @@
 /** A scene appears this long before its first word. */
 const LEAD_S = 0.3;
+/** The end card follows the last word after this pause. */
+const CREDITS_GAP_S = 0.25;
+/** Less room than this and the card would only flash. */
+const CREDITS_MIN_S = 1;
+
+/**
+ * When the channel end card starts, or null when the film leaves no room for it.
+ * @param {{end: number}[]} lines
+ * @param {number} duration
+ * @returns {number | null}
+ */
+export function creditsStart(lines, duration) {
+  const start = (lines.at(-1)?.end ?? 0) + CREDITS_GAP_S;
+  return duration - start >= CREDITS_MIN_S ? start : null;
+}
 
 /**
  * Give every scene its window on the film's clock. Windows touch each other: the first
