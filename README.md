@@ -182,6 +182,9 @@ bun run worker
   when uploaded, its logo beside them (PNG/JPG/WebP up to 2 MB; SVG is refused). The studio draws it
   in the style's palette and fonts after the last word; the tail grows from 2.4 s to 3.6 s to hold it,
   and the storyboard shows it as its last still. The narration is told not to say the channel name.
+- **Watermark** (checkbox on the create form, on by default): the channel logo and @handle (or name)
+  sit in the top-left corner for the whole film, on a backing in the style's colours. Scenes keep
+  their text below it, and the end card covers it at the close.
 - Deleting a channel keeps its topics and videos; they lose the link to it and its logo is deleted.
 
 ## Film harness

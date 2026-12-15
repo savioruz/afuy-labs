@@ -212,6 +212,7 @@
         <tr><th>{t('video.meta.music')}</th><td>{video.settings.music ? t('video.meta.musicUploaded') : t('video.meta.musicStudio')}</td></tr>
         <tr><th>{t('video.meta.language')}</th><td>{video.settings.language ?? '—'}</td></tr>
         <tr><th>{t('video.meta.voice')}</th><td>{video.settings.voice ?? t('video.meta.voiceDefault')}</td></tr>
+        {#if video.niche_id}<tr><th>{t('video.meta.watermark')}</th><td>{video.settings.watermark === false ? t('video.meta.watermarkOff') : t('video.meta.watermarkOn')}</td></tr>{/if}
         <tr><th>{t('video.meta.reviewMode')}</th><td>{video.settings.review_mode === false ? t('video.meta.reviewAuto') : t('video.meta.reviewStoryboard')}</td></tr>
         <tr><th>{t('video.meta.created')}</th><td>{fmtDate(video.created_at, data.locale)}</td></tr>
         <tr><th>{t('video.meta.updated')}</th><td>{fmtDate(video.updated_at, data.locale)}</td></tr>

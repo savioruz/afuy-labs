@@ -11,6 +11,7 @@
     language?: string;
     voice?: string;
     reviewMode?: boolean;
+    watermark?: boolean;
     nicheId?: string;
   };
 
@@ -251,6 +252,14 @@
       <span class="hint">{t('videoNew.musicHint')}</span>
     </div>
 
+    <div class="field full">
+      <label class="check">
+        <input type="checkbox" name="watermark" checked={v.watermark ?? true} disabled={!nicheIdText} />
+        <span>{t('videoNew.watermark')}
+          <span class="hint">{nicheIdText ? t('videoNew.watermarkHint') : t('videoNew.watermarkNoChannel')}</span>
+        </span>
+      </label>
+    </div>
     <div class="field full">
       <label class="check">
         <input type="checkbox" name="reviewMode" checked={v.reviewMode ?? data.defaults.review_mode} />

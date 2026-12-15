@@ -135,6 +135,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
         captions: settings.captions_mode === 'burn',
         subagents: settings.subagents,
         channel,
+        watermark: video.settings.watermark,
         agent,
         web,
         images,

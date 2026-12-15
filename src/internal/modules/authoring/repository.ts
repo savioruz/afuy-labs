@@ -60,7 +60,7 @@ export function saveImages(projectDir: string, images: ProjectImage[], plan: Fil
 }
 
 /** Write the files the studio owns. Refreshed on every run so old projects get runtime fixes. */
-export function writeStage(projectDir: string, plan: FilmPlan, scenes: PlannedScene[], images: ProjectImage[], channel: ChannelBrief | null) {
+export function writeStage(projectDir: string, plan: FilmPlan, scenes: PlannedScene[], images: ProjectImage[], channel: ChannelBrief | null, watermark: boolean) {
   fs.mkdirSync(path.join(projectDir, 'runtime'), { recursive: true });
   // The channel end card; its logo travels with the project so a render never reaches outside it.
   let logo: string | null = null;
@@ -76,7 +76,7 @@ export function writeStage(projectDir: string, plan: FilmPlan, scenes: PlannedSc
     transition: plan.transition,
     scenes: scenes.map(({ id, lines, images: keys }) => ({ id, lines, images: keys })),
     images: Object.fromEntries(images.map((image) => [image.key, `./${image.file}`])),
-    credits: channel && { name: channel.name, handle: channel.handle, logo: logo && `./${logo}` }
+    credits: channel && { name: channel.name, handle: channel.handle, logo: logo && `./${logo}`, watermark }
   });
 }
 

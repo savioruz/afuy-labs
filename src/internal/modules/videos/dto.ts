@@ -10,6 +10,7 @@ export interface VideoFormValues {
   language: string;
   voice: string;
   reviewMode: boolean;
+  watermark: boolean;
   nicheId: string;
   topicId: string;
 }
@@ -23,6 +24,7 @@ export interface CreateVideoInput {
   language: string;
   voice: string | null;
   reviewMode: boolean;
+  watermark: boolean;
   nicheId: number | null;
   topicId: number | null;
   music: File | null;
@@ -42,6 +44,7 @@ export function readVideoForm(form: FormData): VideoFormValues {
     language: text('language') || 'id',
     voice: text('voice'),
     reviewMode: form.get('reviewMode') === 'on',
+    watermark: form.get('watermark') === 'on',
     nicheId: text('nicheId'),
     topicId: text('topicId')
   };
@@ -64,6 +67,7 @@ export function parseCreateVideo(values: VideoFormValues, music: FormDataEntryVa
     language: values.language,
     voice: values.voice || null,
     reviewMode: values.reviewMode,
+    watermark: values.watermark,
     nicheId: Number(values.nicheId) || null,
     topicId: Number(values.topicId) || null,
     music: file

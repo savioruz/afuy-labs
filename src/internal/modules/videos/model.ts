@@ -15,6 +15,8 @@ export interface VideoSettings {
   /** Requested length in seconds; the narration decides the real one. */
   duration_s: number;
   review_mode: boolean;
+  /** Channel logo and @handle in a top corner for the whole film; only used when the video has a channel. */
+  watermark: boolean;
   voice: string | null;
   /** Uploaded score, relative to the data folder. */
   music: string | null;

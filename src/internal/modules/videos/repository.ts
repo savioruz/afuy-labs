@@ -15,7 +15,7 @@ const VIDEO_SELECT = `
   LEFT JOIN niche_topics t ON t.id = v.topic_id
   LEFT JOIN platform_presets p ON p.id = v.preset_id`;
 
-const SETTING_DEFAULTS: VideoSettings = { language: 'id', duration_s: 30, review_mode: true, voice: null, music: null, feedback: null };
+const SETTING_DEFAULTS: VideoSettings = { language: 'id', duration_s: 30, review_mode: true, watermark: true, voice: null, music: null, feedback: null };
 
 function toVideo(row: VideoRow): Video {
   return { ...row, settings: { ...SETTING_DEFAULTS, ...parseJson<Partial<VideoSettings>>(row.settings, {}) } };

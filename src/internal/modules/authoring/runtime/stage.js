@@ -24,10 +24,11 @@ canvas.height = innerHeight;
 const g = canvas.getContext('2d');
 const scale = canvas.width / W;
 const H = canvas.height / scale;
-/** Captions live below safe.bottom, platform buttons above safe.y. */
-const safe = { x: MARGIN, y: 120, w: W - MARGIN * 2, h: H * 0.84 - 120, right: W - MARGIN, bottom: H * 0.84 };
-
 const film = await (await fetch('./film.json', { cache: 'no-store' })).json();
+const watermark = Boolean(film.credits?.watermark);
+/** Captions live below safe.bottom, platform buttons above safe.y; the watermark takes the strip above that. */
+const top = watermark ? 240 : 120;
+const safe = { x: MARGIN, y: top, w: W - MARGIN * 2, h: H * 0.84 - top, right: W - MARGIN, bottom: H * 0.84 };
 const windows = scheduleScenes(film.scenes, LINES, DUR);
 const broken = {};
 
@@ -387,14 +388,46 @@ function drawCredits(t) {
   });
 }
 
+// ---- the channel watermark, top left for the whole film; the end card covers it
+
+const MARK_Y = 138;
+const MARK_LOGO = 64;
+const MARK_TEXT = 34;
+
+function drawWatermark() {
+  if (!watermark) return;
+  const label = film.credits.handle ?? film.credits.name;
+  paint(() => {
+    g.font = `600 ${MARK_TEXT}px ${art.fonts?.body ?? 'sans-serif'}`;
+    const logo = creditsLogo ? MARK_LOGO + 14 : 0;
+    const width = Math.min(safe.w * 0.6, logo + g.measureText(label).width + 36);
+    // A backing in the style's own ground keeps the mark legible over any scene.
+    g.globalAlpha = 0.72;
+    g.fillStyle = art.palette?.bg ?? '#000';
+    g.beginPath();
+    g.roundRect(MARGIN - 18, MARK_Y - 10, width, MARK_LOGO + 20, (MARK_LOGO + 20) / 2);
+    g.fill();
+    g.globalAlpha = 0.95;
+    if (creditsLogo) {
+      const ratio = Math.min(MARK_LOGO / creditsLogo.naturalWidth, MARK_LOGO / creditsLogo.naturalHeight);
+      const w = creditsLogo.naturalWidth * ratio;
+      const h = creditsLogo.naturalHeight * ratio;
+      g.drawImage(creditsLogo, MARGIN + (MARK_LOGO - w) / 2 - 6, MARK_Y + (MARK_LOGO - h) / 2, w, h);
+    }
+    text(label, MARGIN + logo, MARK_Y + MARK_LOGO / 2, { size: MARK_TEXT, weight: 600, valign: 'middle', maxLines: 1, maxWidth: width - logo - 30 });
+  });
+}
+
 window.DUR = DUR;
 window.TEXTS = (t) => {
   drawFilm(t);
+  drawWatermark();
   drawCredits(t);
   return texts.map((item, id) => ({ id: String(id), text: item.text, x0: item.x0 * scale, y0: item.y0 * scale, x1: item.x1 * scale, y1: item.y1 * scale }));
 };
 window.render = (t) => {
   drawFilm(t);
+  drawWatermark();
   drawCredits(t);
   drawCaptions(t);
 };

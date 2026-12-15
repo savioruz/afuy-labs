@@ -55,7 +55,7 @@ export async function authorFilm(input: AuthorInput): Promise<{ scenes: number; 
 
   const [images] = await Promise.all([fetchImages(input, plan), state.art ? null : drawArt(input, client, plan, state)]);
   const scenes = castImages(plan, images);
-  writeStage(projectDir, plan, scenes, images, input.channel);
+  writeStage(projectDir, plan, scenes, images, input.channel, input.watermark);
 
   const studio: Studio = { input, client, plan: { ...plan, scenes }, timeline, images, state, note };
   const open = scenes.filter((scene) => !state.scenes.includes(scene.id));
@@ -149,7 +149,7 @@ export function castImages(plan: FilmPlan, images: ProjectImage[]): PlannedScene
 
 async function drawArt(input: AuthorInput, client: LlmClient, plan: FilmPlan, state: AuthorState) {
   const { projectDir, size, log, shouldAbort } = input;
-  writeStage(projectDir, plan, plan.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel);
+  writeStage(projectDir, plan, plan.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel, input.watermark);
   let problems: Problem[] | null = null;
   const finished = await runAgent({
     name: 'art',

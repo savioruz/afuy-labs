@@ -32,6 +32,7 @@ export async function createVideo(input: CreateVideoInput): Promise<number> {
       language: input.language,
       duration_s: input.duration,
       review_mode: input.reviewMode,
+      watermark: input.watermark,
       voice: input.voice,
       music,
       feedback: null

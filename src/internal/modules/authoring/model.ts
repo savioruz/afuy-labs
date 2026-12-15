@@ -78,6 +78,8 @@ export interface AuthorInput {
   style: { name: string; content: string };
   /** The channel the film is published on, when the video belongs to one. */
   channel: ChannelBrief | null;
+  /** Show the channel logo and @handle in a top corner for the whole film. */
+  watermark: boolean;
   captions: boolean;
   /** How many scene subagents write at the same time. */
   subagents: number;
