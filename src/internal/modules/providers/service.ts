@@ -10,7 +10,7 @@ import { saveProviderBackup } from './backup.ts';
 import { parseKind, parseProvider, parseProviderUpdate } from './dto.ts';
 import { checkProvider } from './health.ts';
 import type { Provider, ProviderRow, ProviderWithSecret, Task, TestResult } from './model.ts';
-import { deleteProvider, findCredential, findProvider, findRoute, insertProvider, saveCheck, saveCredential, saveProvider, saveRoute } from './repository.ts';
+import { deleteProvider, findCredential, findProvider, findRoute, insertProvider, listProviders, saveCheck, saveCredential, saveProvider, saveRoute } from './repository.ts';
 
 const TASKS = Object.keys(KIND_LABELS) as Task[];
 
@@ -78,6 +78,14 @@ export function providerFor(task: Task): ProviderWithSecret | null {
     if (provider?.enabled && (provider.last4 || KEYLESS_PROTOCOLS.includes(provider.protocol))) return withSecret(provider);
   }
   return task === 'image_search' ? providerFor('web_search') : null;
+}
+
+/** The routed provider when it speaks this protocol, else any enabled provider that does. */
+export function providerWithProtocol(protocol: string): ProviderWithSecret | null {
+  const routed = providerFor('web_search');
+  if (routed?.protocol === protocol) return routed;
+  const row = listProviders().find((provider) => provider.enabled && provider.protocol === protocol && provider.last4);
+  return row ? withSecret(row) : null;
 }
 
 export function requireProviderFor(task: Task): ProviderWithSecret {

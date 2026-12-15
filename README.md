@@ -232,6 +232,18 @@ planner ─▶ plan.json ─┬─▶ pictures (studio)  ─┐
 - Uploads on the production build need `BODY_SIZE_LIMIT` raised (the `start` script sets 80M);
   adapter-node otherwise rejects bodies over 512 KB with 413.
 
+### From a video link
+
+- `/create/link` reads a TikTok or YouTube (incl. Shorts, youtu.be) link: the video page first
+  (free: oEmbed/HTML, TikTok's embedded page state), SerpAPI as fallback (`youtube_video` or a
+  Google search for the URL; recorded in `serpapi_calls`). It keeps author, title, caption,
+  hashtags, music and length.
+- The classifier places the idea in a channel and drafts title, brief and duration (editable);
+  only the idea/hook is taken, never the reference caption. The draft is stored as an inbox topic
+  with `source_url`, `brief` and `duration_s`.
+- Two actions: **Simpan ke inbox** or **Buat video sekarang** (creates the topic and opens
+  `/create/topic` prefilled).
+
 ## Pictures in films
 
 - Every film opens on a picture that covers at least half of the frame within the first second.

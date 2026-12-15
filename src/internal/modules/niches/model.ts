@@ -47,6 +47,11 @@ export interface Topic {
   classifier: string | null;
   confidence: number | null;
   reason: string | null;
+  /** Where a link-sourced topic came from. */
+  source_url: string | null;
+  /** Draft brief and duration saved with a link/trend topic. */
+  brief: string | null;
+  duration_s: number | null;
   created_at: string;
   updated_at: string;
   niche_name: string | null;

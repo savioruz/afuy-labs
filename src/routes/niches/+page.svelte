@@ -239,6 +239,7 @@
               {#if topic.classifier}<span>{t('niches.confidence', { pct: Math.round(Number(topic.confidence ?? 0) * 100), classifier: topic.classifier })}</span>{/if}
             </p>
             {#if topic.reason}<p class="small mute reason">{topic.reason}</p>{/if}
+            {#if topic.source_url}<p class="small"><a href={topic.source_url} target="_blank" rel="noreferrer">{t('niches.sourceVideo')}</a></p>{/if}
 
             {#if classified?.id === topic.id}{@render verdict(classified)}{/if}
           </div>
@@ -263,7 +264,7 @@
                 <Icon name="magic-wand" /> {classifying === topic.id ? t('niches.classifying') : t('niches.classify')}
               </button>
             </form>
-            <a class="btn secondary xs" href={videoLink({ topic: topic.topic, topicId: topic.id, nicheId: topic.niche_id })}><Icon name="video" /> {t('niches.createVideo')}</a>
+            <a class="btn secondary xs" href={videoLink({ topic: topic.topic, brief: topic.brief ?? '', duration: topic.duration_s ?? '', topicId: topic.id, nicheId: topic.niche_id })}><Icon name="video" /> {t('niches.createVideo')}</a>
             <form method="POST" action={action('deleteTopic')} use:enhance={confirmFirst(t('niches.deleteTopicConfirm', { topic: topic.topic }))}>
               <input type="hidden" name="id" value={topic.id} />
               <button class="icon-btn danger" title={t('niches.deleteTopic', { topic: topic.topic })} aria-label={t('niches.deleteTopic', { topic: topic.topic })}><Icon name="trash-can" /></button>

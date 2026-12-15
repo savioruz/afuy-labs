@@ -61,11 +61,13 @@ export function setupRequest({ topic, styles, niches, presetName }: SetupRequest
   ].join('\n\n');
 }
 
-export function classifySystem({ language }: TopicRequest): string {
+export function classifySystem({ language, reference }: TopicRequest): string {
   return `You are the commissioning desk of a studio that makes narrated 9:16 shorts. Decide which channel one topic is for and write how it should be filmed.
 Each channel is one account on YouTube, TikTok or Instagram with its own subject and audience. Pick the channel whose subject the topic belongs to and whose audience would want it. When none fits well, use null; never force a topic into a channel. Write the title and brief for that channel's audience.
 
 ${BRIEF_RULES}
+${reference ? `
+The topic comes from a reference video on ${reference.platform}. Take only its idea and what makes people watch it; write a fresh title, brief and angle in your own words, never copy the reference caption and never promise its claims as facts.` : ''}
 
 ${JSON_ONLY}
 {
@@ -80,8 +82,11 @@ ${JSON_ONLY}
 Write title, brief, reason and any suggested channel name in the language of the topic (default "${language}").`;
 }
 
-export function classifyRequest({ topic, niches }: TopicRequest): string {
-  return `Topic: ${topic}\n\n${nicheList(niches)}`;
+export function classifyRequest({ topic, niches, reference }: TopicRequest): string {
+  const ref = reference
+    ? `Reference video (${reference.platform}, ${reference.url}):\n- author: ${reference.author ?? 'unknown'}\n- title: ${reference.title ?? '—'}\n- caption: ${reference.caption || '—'}\n- hashtags: ${reference.hashtags.join(' ') || '—'}\n- music: ${reference.music ? `${reference.music.title}${reference.music.author ? ` — ${reference.music.author}` : ''}` : '—'}\n`
+    : '';
+  return `Topic: ${topic}\n\n${ref}${nicheList(niches)}`;
 }
 
 function nicheList(niches: NicheChoice[]): string {

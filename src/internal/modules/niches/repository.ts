@@ -84,6 +84,35 @@ export function insertTopic(topic: string, nicheId: number | null, status: Topic
   return Number(run('INSERT INTO niche_topics (niche_id, topic, status) VALUES (?, ?, ?)', nicheId, topic, status).lastInsertRowid);
 }
 
+export interface DraftTopic {
+  nicheId: number | null;
+  topic: string;
+  brief: string | null;
+  durationS: number | null;
+  sourceUrl: string | null;
+  classifier: string | null;
+  confidence: number | null;
+  reason: string | null;
+}
+
+/** A topic drafted by the classifier from a link or a trend, already placed in its channel. */
+export function insertDraftTopic(draft: DraftTopic): number {
+  return Number(
+    run(
+      `INSERT INTO niche_topics (niche_id, topic, status, source, classifier, confidence, reason, source_url, brief, duration_s)
+       VALUES (?, ?, 'inbox', 'ai', ?, ?, ?, ?, ?, ?)`,
+      draft.nicheId,
+      draft.topic,
+      draft.classifier,
+      draft.confidence,
+      draft.reason,
+      draft.sourceUrl,
+      draft.brief,
+      draft.durationS
+    ).lastInsertRowid
+  );
+}
+
 export function saveTopicNiche(id: number, nicheId: number | null) {
   run(`UPDATE niche_topics SET niche_id = ?, updated_at = datetime('now') WHERE id = ?`, nicheId, id);
 }

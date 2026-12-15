@@ -20,10 +20,22 @@ export interface SetupRequest {
   presetName: string;
 }
 
+/** The video a topic was taken from; only its idea is used, the film is written fresh. */
+export interface TopicReference {
+  platform: 'tiktok' | 'youtube';
+  url: string;
+  author: string | null;
+  title: string | null;
+  caption: string;
+  hashtags: string[];
+  music: { title: string; author: string | null } | null;
+}
+
 export interface TopicRequest {
   topic: string;
   niches: NicheChoice[];
   language: string;
+  reference?: TopicReference;
 }
 
 /** Which model answered and what it used, shown next to a suggestion. */
