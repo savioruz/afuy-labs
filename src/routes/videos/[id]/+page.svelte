@@ -5,6 +5,7 @@
   import Tag from '#lib/components/Tag.svelte';
   import { fmtDate, fmtDuration, money, truncate } from '#lib/format.js';
   import { useT } from '#lib/i18n/context.ts';
+  import type { MessageKey } from '#lib/i18n/index.ts';
 
   let { data, form } = $props();
   const t = useT();
@@ -233,6 +234,29 @@
           <tr><th>{t('video.usage.render')}</th><td>{fmtDuration(data.stats.render_ms, data.locale)}</td></tr>
           <tr><th>{t('video.usage.cpuAvg')}</th><td>{data.stats.cpu ?? '—'}%</td></tr>
           <tr><th>{t('video.usage.peakMemory')}</th><td>{data.stats.mem_mb ?? '—'} MB</td></tr>
+        </tbody>
+        </table>
+      </div>
+    {/if}
+
+    {#if data.song}
+      <div class="card">
+        <h3 style="margin-bottom:8px">{t('video.songTitle')}</h3>
+        <p style="margin:0 0 6px"><b>{data.song.title}</b> — {data.song.artist}</p>
+        {#if data.song.file}
+          <audio controls preload="none" src="/files/{data.song.file}" style="width:100%;margin-bottom:8px"></audio>
+          <p class="mute small" style="margin:0 0 8px">{t('video.songPreviewHint')}</p>
+        {:else}
+          <p class="mute small" style="margin:0 0 8px">{t('video.songNoFile')}</p>
+        {/if}
+        <table class="kv">
+        <tbody>
+          <tr><th>{t('video.songLength')}</th><td>{data.song.duration_s.toFixed(1)} s{data.song.song_duration_s ? ' (' + t('video.songFileLength', { seconds: data.song.song_duration_s.toFixed(1) }) + ')' : ''}</td></tr>
+          <tr><th>{t('video.songBpm')}</th><td>{data.song.bpm ? data.song.bpm + ' BPM' : '—'}</td></tr>
+          <tr><th>{t('video.songSync')}</th><td>{data.song.sync_beats ? t('video.songSyncOn') : t('video.songSyncOff')}</td></tr>
+          {#if data.song.mood}<tr><th>{t('video.songMood')}</th><td>{t(('createMusic.mood.' + data.song.mood) as MessageKey)}</td></tr>{/if}
+          {#if data.song.topic}<tr><th>{t('video.songTopic')}</th><td>{data.song.topic}</td></tr>{/if}
+          {#if data.song.source_link}<tr><th>{t('styles.meta.source')}</th><td><a href={data.song.source_link} target="_blank" rel="noreferrer">{t('trending.open')}</a></td></tr>{/if}
         </tbody>
         </table>
       </div>

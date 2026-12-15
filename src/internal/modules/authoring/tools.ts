@@ -1,8 +1,8 @@
 import { clean } from '../research/html.ts';
 import type { WebProvider } from '../research/model.ts';
 import { fetchPage, searchWeb } from '../research/service.ts';
-import { parsePlan, type PlanRules } from './dto.ts';
-import { TRANSITIONS, type AgentTool, type FilmPlan, type Problem, type Redraw } from './model.ts';
+import { parseMusicPlan, parsePlan, type MusicPlanRules, type PlanRules } from './dto.ts';
+import { TRANSITIONS, type AgentTool, type FilmPlan, type MusicPlan, type Problem, type Redraw } from './model.ts';
 import { readProjectFile, writeProjectFile } from './repository.ts';
 import { sourceProblems } from './validator.ts';
 
@@ -178,4 +178,60 @@ export function fileTools({ projectDir, file, check, onProblems }: FileJob): Age
       }
     }
   ];
+}
+
+const MUSIC_PLAN_SCHEMA = {
+  type: 'object',
+  properties: {
+    look: string('art direction shared by every scene: ground, light, colour roles, type, texture, motion language'),
+    transition: { type: 'string', enum: TRANSITIONS, description: 'how scenes hand over' },
+    mood: string('the emotional direction of the film, one or two sentences'),
+    images: list(
+      object({
+        key: string('short id, e.g. hero'),
+        source: { type: 'string', enum: ['search', 'generate', 'user'], description: 'user for a photo the user supplied (given key, empty query and prompt); search or generate otherwise. May be empty: draw everything in code.' },
+        query: string('image search words naming the exact subject'),
+        prompt: string('prompt for the image generator'),
+        shows: string('what the viewer should recognise')
+      }),
+      'optional pictures; empty when everything is drawn in code'
+    ),
+    scenes: list(
+      object({
+        id: string('short id, e.g. open'),
+        beats: { type: 'integer', minimum: 1, description: 'length of this scene in beats (or even units without tempo sync)' },
+        beat: string('what the viewer sees and feels in this scene'),
+        picture: string('the one dominant picture, where it sits and how large it is'),
+        motion: string('what moves and how it lands on the beat'),
+        onScreen: list({ type: 'string' }, '0 to 3 very short labels; may be empty'),
+        images: list({ type: 'string' }, 'keys of the photos shown; may be empty')
+      }),
+      'scenes in order; beats must sum to the total'
+    ),
+    sources: list(object({ url: string('page that confirms the theme'), title: string('its title'), claim: string('what it says') }), 'only when web research was used'),
+    changed: {
+      type: 'object',
+      properties: { art: { type: 'boolean' }, scenes: { type: 'array', items: { type: 'string' } } },
+      description: 'revisions only: parts to draw again although their plan entry stays the same'
+    }
+  },
+  required: ['look', 'transition', 'mood', 'images', 'scenes']
+};
+
+/** Music shorts have no narration; their plan is checked against the beat total and photo rules. */
+export function submitMusicPlanTool(units: number, research: Research | null, rules: Omit<MusicPlanRules, 'units'>, accept: (plan: MusicPlan, redraw: Redraw) => void): AgentTool {
+  return {
+    name: 'submit_music_plan',
+    description: 'Hand over the complete music-short plan. Subagents start drawing at once. Problems come back as a list; fix all of them and submit again.',
+    parameters: MUSIC_PLAN_SCHEMA,
+    readOnly: false,
+    async run(input) {
+      const { plan, redraw, problems } = parseMusicPlan(input, { units, ...rules });
+      if (research?.found && !research.opened) problems.push('research: no page was opened yet. Read the one or two best results with web_fetch before choosing the mood.');
+      if (research?.opened && !plan.sources.length) problems.push('sources: list the pages that tell you what the song is about.');
+      if (problems.length) return { content: `Not accepted:\n- ${problems.join('\n- ')}` };
+      accept(plan, redraw);
+      return { content: 'Accepted.', finished: true };
+    }
+  };
 }

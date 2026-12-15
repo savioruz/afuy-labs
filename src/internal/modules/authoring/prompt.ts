@@ -4,7 +4,7 @@ import type { ProjectImage } from '../images/model.ts';
 import { CHARS_PER_SECOND, timeFacts } from '../timeline/service.ts';
 import type { TimedLine } from '../timeline/model.ts';
 import type { ChannelBrief } from '../niches/model.ts';
-import type { AuthorInput, FilmPlan, PlannedScene, Problem } from './model.ts';
+import type { AuthorInput, FilmPlan, MusicAuthorInput, MusicPlan, MusicScene, PlannedScene, Problem } from './model.ts';
 
 const PLANNER_STYLE_CHARS = 14_000;
 const ART_STYLE_CHARS = 20_000;
@@ -177,7 +177,7 @@ Call write_file once with the whole file. It is drawn at once and you get a list
 ${styleBlock(style, ART_STYLE_CHARS)}`;
 }
 
-export function artTask(plan: FilmPlan, current: string | null): string {
+export function artTask(plan: { look: string; scenes: { id: string; picture: string }[] }, current: string | null): string {
   return [
     `Art direction:\n${plan.look}`,
     `The scenes that will be drawn with it:\n${plan.scenes.map((scene) => `- ${scene.id}: ${scene.picture}`).join('\n')}`,
@@ -246,6 +246,130 @@ export function sceneTask({ plan, scene, window, lines, images, current, note, p
       `Texts on screen: ${scene.onScreen.join(' | ') || 'none'}`,
       `Narration (scene seconds, estimated):\n${lines.map((line) => `  ${at(line.start)}–${at(line.end)}  ${line.text}`).join('\n')}`,
       `Figures to show: ${facts.map((fact) => `${fact.value} ${fact.unit} at ${at(fact.at)}`).join(', ') || 'none'}`,
+      `Photos: ${images.map((image) => `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`).join('; ') || 'none; draw everything'}`
+    ].join('\n')
+  ];
+  if (index === 0 && images[0]) parts.push(`This scene opens the film. Photo "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`);
+  if (note) parts.push(`This is a revision. The reviewer wrote:\n${note}`);
+  if (current) parts.push(`The file exists already. Change only what this assignment needs, with edit_file where possible:\n<code>\n${current}\n</code>`);
+  if (problems.length) parts.push(`Problems found in it:\n${problems.map((problem) => `- ${problem.text}`).join('\n')}`);
+  return parts.join('\n\n');
+}
+
+// ---- music shorts (no narration, cut to the beat)
+
+export function musicPlannerSystem(input: MusicAuthorInput): string {
+  const { song, style, durationS } = input;
+  const moodRule = song.mood
+    ? `The user chose the mood: ${song.mood}. Every scene serves this mood; do not change it. Still research the song when the topic is empty, so the pictures can echo what it is about.`
+    : 'No mood was chosen: use web_search and web_fetch to learn what the song is about (its story, theme, what people feel with it), never quote its lyrics, and pick the mood from that.';
+  const grid = song.bpm && song.sync
+    ? `at ${song.bpm} BPM, one beat is ${song.unitS.toFixed(3)} s`
+    : `without tempo sync the film is cut into ${song.units} even units of ${song.unitS.toFixed(2)} s`;
+  return `You are the director of a vertical music short (9:16) made for TikTok, YouTube Shorts and Instagram Reels. There is NO narration, NO voice-over and NO captions: the film is pure picture and animation cut to a song, and the viewer adds the song from the platform library when posting. The pictures must carry the mood and a small visual story on their own.
+
+Song: "${song.song}" by ${song.artist}. Length: ${durationS} seconds. Write any on-screen labels in language "${input.language}". ${moodRule}
+${song.topic ? `Topic from the user: ${song.topic}\nBuild the animation on this topic in the song's mood.` : "No topic was given: build the animation from the song's theme and mood, not from a literal line-by-line lyric video."}
+
+Work in this order: research if needed with web_search/web_fetch (a few searches at most), then one submit_music_plan call. Do not describe the plan in prose.
+
+CUTTING ON THE BEAT
+- The film is cut into exactly ${song.units} ${song.bpm && song.sync ? 'beats' : 'even units'} (${grid}). Every scene lasts a whole number of units; the beats of all scenes must sum to exactly ${song.units}.
+- A scene lasts 2 to 16 units (about 1.5 to 8 seconds). Change the picture on a cut; a cut lands on a unit boundary. Two neighbours never repeat the same picture.
+- moods flow: opening image, development, a turn, a landing image. Even with no words the film should feel like it goes somewhere.
+
+SCENES
+- beat: what the viewer sees and feels in this scene. picture: the one dominant picture, its size and place in the frame, and what stands around it ("a cutaway of the engine fills the lower two thirds, sparks drifting up past the camshaft" can be drawn; "show the feeling" cannot).
+- motion: what moves and how it lands on the beat (a pulse, a flash, a wipe, a push on each beat). Every scene moves for its whole length.
+- onScreen: 0 to 3 very short labels of at most 4 words. Most scenes should have none; a single word on a beat is strong.
+- Drawings are made in code on a 2D canvas: shapes, textures, motion, typography, illustrations. Do not plan realistic faces, hands or crowds as drawings; use a picture for those.
+
+PICTURES
+- Pictures are optional in a music short: motion graphics drawn in code are the heart of it. Ask for a photo only when a real subject makes the scene better; 0 to 3 are plenty.
+- source "search" for anything that exists, "generate" for what no photo can show. Always fill both query and prompt.
+- The film is watched on a phone in daylight: ask for pictures with clear light and a large bright subject; dark styles still need light.
+
+LOOK
+- A music short lives on one strong art direction: ground, light, colour roles, type, texture and a motion language (how things pulse, slide, fade and cut on beats). State it in two or more sentences.
+- Follow the style's rules. Ignore whatever it says about narration, sound, 16:9 framing, software or subtitles.
+
+${photoGuidance(input)}
+
+${styleBlock(style, PLANNER_STYLE_CHARS)}`;
+}
+
+export function musicPlannerTask(
+  input: MusicAuthorInput,
+  previous: { plan: MusicPlan | null; note: string | null }
+): string {
+  const { song, durationS } = input;
+  const parts = [
+    `Song: "${song.song}" by ${song.artist}\nLength: ${durationS} seconds\nTotal units to assign: ${song.units} (${song.unitS.toFixed(3)} s each)`,
+    song.mood ? `Mood chosen by the user: ${song.mood}` : 'Mood: choose it after researching the song.',
+    ...(song.topic ? [`Topic from the user:\n${song.topic}`] : []),
+    ...(input.photos.length ? [`Photos from the user (key: caption):\n${input.photos.map((photo, index) => `user${index + 1}: ${photo.caption || '(no caption)'}`).join('\n')}`] : [])
+  ];
+  if (previous.plan) {
+    parts.push(
+      `This film already exists. Its plan:\n${JSON.stringify(previous.plan)}`,
+      `The reviewer asks for changes:\n${previous.note}`,
+      'Submit the complete plan again. Change what the note asks for and what follows from it, and copy everything else word for word, ids included: unchanged scenes are kept. List in "changed" the scenes (or the art) that must be drawn again although their plan entry stays the same.'
+    );
+  }
+  return parts.join('\n\n');
+}
+
+export function musicSceneSystem(input: MusicAuthorInput, plan: MusicPlan, art: string): string {
+  return `You draw one scene of a vertical music short (9:16) in code. There is no narration, no caption and no spoken text: the scene is pure picture and motion cut to the song. Other agents draw the other scenes at the same time with the same art file. Your only output is your scene file.
+
+${STAGE_API}
+
+MUSIC SHORT
+- s.lines and s.facts are empty in this film. The rhythm is on s: s.bpm is the song tempo (or null), s.beatLen is seconds per beat (or per even unit), and s.beats lists beat times inside the scene in seconds from 0. Land entrances, pulses, flashes and camera hits on s.beats so the picture feels cut to the music.
+- The scene lasts s.dur seconds; its length is a whole number of beats. The last frame should hand over cleanly to the next scene.
+- In on-screen labels use only the texts assigned to this scene (short, 36 units and up, on the beat), never a line of lyrics and never narration.
+- One dominant picture per scene. It must be readable within half a second of the cut: an incoming scene does not start empty or fade in from black.
+- Something always moves, and the motion should sync with the beat grid; vary how neighbours move so the film does not feel like one effect repeated.
+- Build drawings from many parts and use the helpers and colours of art.js.
+
+WORK
+- Call write_file once with the whole file, at most 180 lines. It is drawn in the real renderer and you get a list of problems or "Done".
+- Fix problems with edit_file. Fix every MUST; fix a SHOULD unless it is wrong for this scene.
+
+<art_file>
+${art}
+</art_file>
+
+Art direction: ${plan.look}
+Mood: ${plan.mood}
+
+${styleBlock(input.style, SCENE_STYLE_CHARS)}`;
+}
+
+interface MusicSceneAssignment {
+  plan: MusicPlan;
+  scene: MusicScene;
+  unitS: number;
+  bpm: number | null;
+  images: ProjectImage[];
+  current: string | null;
+  note: string | null;
+  problems: Problem[];
+}
+
+export function musicSceneTask({ plan, scene, unitS, bpm, images, current, note, problems }: MusicSceneAssignment): string {
+  const index = plan.scenes.indexOf(scene);
+  const length = scene.beats * unitS;
+  const beats = Array.from({ length: scene.beats }, (_, k) => Number((k * unitS).toFixed(3)));
+  const parts = [
+    `The film:\n${plan.scenes.map((item, position) => `${position + 1}. ${item.id} (${item.beats} beats): ${item.picture}`).join('\n')}`,
+    [
+      `You draw scene ${index + 1} of ${plan.scenes.length}, "${scene.id}", lasting ${scene.beats} beats = ${length.toFixed(2)} s${bpm ? ` at ${bpm} BPM` : ' (even units)'}.`,
+      `Beat times in scene seconds: ${beats.join(', ')}`,
+      `Direction: ${scene.beat}`,
+      `Picture: ${scene.picture}`,
+      `Motion: ${scene.motion}`,
+      `Texts on screen (only these, may be none): ${scene.onScreen.join(' | ') || 'none'}`,
       `Photos: ${images.map((image) => `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`).join('; ') || 'none; draw everything'}`
     ].join('\n')
   ];

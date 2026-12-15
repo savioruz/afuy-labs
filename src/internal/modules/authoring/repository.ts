@@ -10,6 +10,7 @@ import { config } from '../../shared/config.ts';
 import { parseJson } from '../../shared/json.ts';
 import type { ProjectImage } from '../images/model.ts';
 import type { ChannelBrief } from '../niches/model.ts';
+import type { MusicPlan, Transition } from './model.ts';
 import type { AuthorState, FilmPlan, PlannedScene } from './model.ts';
 
 const MODULES = path.join(config.root, 'src', 'internal', 'modules');
@@ -52,31 +53,64 @@ export function savePlan(projectDir: string, plan: FilmPlan) {
   writeJson(projectDir, 'narration.json', plan.narration);
 }
 
+/** Music plans have no narration file. */
+export function saveMusicPlan(projectDir: string, plan: MusicPlan) {
+  writeJson(projectDir, 'plan.json', plan);
+}
+
 /** Photos are credited next to the facts. */
-export function saveImages(projectDir: string, images: ProjectImage[], plan: FilmPlan) {
+export function saveImages(projectDir: string, images: ProjectImage[], plan: { sources: FilmPlan['sources'] }) {
   writeJson(projectDir, 'assets/images.json', images);
   const credits = images.flatMap((image) => (image.page ? [{ url: image.page, title: image.title || image.shows, claim: `Foto: ${image.shows}` }] : []));
   writeJson(projectDir, 'sources.json', [...plan.sources, ...credits]);
 }
 
 /** Write the files the studio owns. Refreshed on every run so old projects get runtime fixes. */
-export function writeStage(projectDir: string, plan: FilmPlan, scenes: PlannedScene[], images: ProjectImage[], channel: ChannelBrief | null, watermark: boolean) {
+function copyRuntime(projectDir: string) {
   fs.mkdirSync(path.join(projectDir, 'runtime'), { recursive: true });
+  fs.copyFileSync(path.join(RUNTIME, 'index.html'), path.join(projectDir, 'index.html'));
+  for (const file of ['stage.js', 'schedule.js', 'kit.js']) fs.copyFileSync(path.join(RUNTIME, file), path.join(projectDir, 'runtime', file));
+  fs.copyFileSync(path.join(MODULES, 'captions', 'runtime', 'captions.js'), path.join(projectDir, 'runtime', 'captions.js'));
+}
+
+/** Copy the channel logo into the project; returns its project-relative path. */
+function copyChannelLogo(projectDir: string, channel: ChannelBrief | null): string | null {
+  if (!channel?.logo) return null;
+  const logo = `assets/channel-logo${path.extname(channel.logo)}`;
+  fs.mkdirSync(path.join(projectDir, 'assets'), { recursive: true });
+  fs.copyFileSync(channel.logo, path.join(projectDir, logo));
+  return logo;
+}
+
+const creditsOf = (channel: ChannelBrief | null, logo: string | null, watermark: boolean) =>
+  channel && { name: channel.name, handle: channel.handle, logo: logo && `./${logo}`, watermark };
+
+export function writeStage(projectDir: string, plan: FilmPlan, scenes: PlannedScene[], images: ProjectImage[], channel: ChannelBrief | null, watermark: boolean) {
+  copyRuntime(projectDir);
   // The channel end card; its logo travels with the project so a render never reaches outside it.
-  let logo: string | null = null;
-  if (channel?.logo) {
-    logo = `assets/channel-logo${path.extname(channel.logo)}`;
-    fs.mkdirSync(path.join(projectDir, 'assets'), { recursive: true });
-    fs.copyFileSync(channel.logo, path.join(projectDir, logo));
-  }
+  const logo = copyChannelLogo(projectDir, channel);
   fs.copyFileSync(path.join(RUNTIME, 'index.html'), path.join(projectDir, 'index.html'));
   for (const file of ['stage.js', 'schedule.js', 'kit.js']) fs.copyFileSync(path.join(RUNTIME, file), path.join(projectDir, 'runtime', file));
   fs.copyFileSync(path.join(MODULES, 'captions', 'runtime', 'captions.js'), path.join(projectDir, 'runtime', 'captions.js'));
   writeJson(projectDir, 'film.json', {
+    mode: 'narrated',
     transition: plan.transition,
     scenes: scenes.map(({ id, lines, images: keys }) => ({ id, lines, images: keys })),
     images: Object.fromEntries(images.map((image) => [image.key, `./${image.file}`])),
-    credits: channel && { name: channel.name, handle: channel.handle, logo: logo && `./${logo}`, watermark }
+    credits: creditsOf(channel, logo, watermark)
+  });
+}
+
+/** Film description for a music short: scenes carry beat counts instead of narration lines. */
+export function writeMusicStage(projectDir: string, plan: MusicPlan, scenes: MusicPlan['scenes'], images: ProjectImage[], channel: ChannelBrief | null, watermark: boolean) {
+  copyRuntime(projectDir);
+  const logo = copyChannelLogo(projectDir, channel);
+  writeJson(projectDir, 'film.json', {
+    mode: 'music',
+    transition: plan.transition,
+    scenes: scenes.map(({ id, beats, images: keys }) => ({ id, lines: [], beats, images: keys })),
+    images: Object.fromEntries(images.map((image) => [image.key, `./${image.file}`])),
+    credits: creditsOf(channel, logo, watermark)
   });
 }
 

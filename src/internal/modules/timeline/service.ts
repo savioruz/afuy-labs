@@ -70,11 +70,20 @@ export function timeFacts(lines: TimedLine[]): TimedFact[] {
   );
 }
 
-export function writeTiming(projectDir: string, { duration, lines }: Timeline) {
+export interface Rhythm {
+  /** Tempo used for scene cuts; 0 when the film is cut on even units. */
+  bpm: number;
+  /** Seconds per beat (or per even unit). */
+  unitS: number;
+}
+
+export function writeTiming(projectDir: string, { duration, lines }: Timeline, rhythm: Rhythm = { bpm: 0, unitS: 0 }) {
   const exported = {
     DUR: duration,
     LINES: lines.map(({ id, text, start, end }) => ({ id, text, start, end })),
-    FACTS: timeFacts(lines)
+    FACTS: timeFacts(lines),
+    BPM: rhythm.bpm,
+    UNIT_S: rhythm.unitS
   };
   fs.writeFileSync(
     path.join(projectDir, 'timing.js'),

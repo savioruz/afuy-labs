@@ -9,11 +9,13 @@ import { findNiche, saveTopicStatus } from '../niches/repository.ts';
 import { findPreset } from '../presets/repository.ts';
 import { findActiveVersion } from '../styles/repository.ts';
 import type { Timeline } from '../timeline/model.ts';
-import { photoExtension, type CreateVideoInput, type PhotoInput } from './dto.ts';
+import { analyzeSong } from '../audio/analysis.ts';
+import { getSettings } from '../settings/repository.ts';
+import { photoExtension, type CreateMusicInput, type CreateVideoInput, type PhotoInput } from './dto.ts';
 import { getImage } from '../research/http.ts';
 import { imageSize } from '../render/service.ts';
 import type { Source, Video } from './model.ts';
-import { deleteVideo, findVideo, insertAsset, insertPhoto, insertVideo, listAssets, listVideoPhotos, saveReview, saveVideoSettings, setVideoStatus } from './repository.ts';
+import { deleteVideo, findSong, findVideo, insertAsset, insertPhoto, insertSong, insertVideo, listAssets, listVideoPhotos, saveReview, saveVideoSettings, setVideoStatus } from './repository.ts';
 
 /** Store a new video, queue its first job and return its id. */
 export async function createVideo(input: CreateVideoInput): Promise<number> {
@@ -100,6 +102,87 @@ async function storePhotos(photos: PhotoInput[]): Promise<StoredPhoto[]> {
   }
 }
 
+/** Store a music short: no narration; the song file is kept only for analysis and studio preview. */
+export async function createMusicVideo(input: CreateMusicInput): Promise<number> {
+  const preset = findPreset(input.presetId);
+  if (!preset?.enabled) throw new AppError('errors.video.presetInvalid');
+  const version = findActiveVersion(input.styleId);
+  if (!version) throw new AppError('errors.video.styleInvalid');
+  if (input.nicheId && !findNiche(input.nicheId)) throw new AppError('errors.niche.notFound');
+  const settings = getSettings();
+
+  let songFile: string | null = null;
+  let songDuration: number | null = null;
+  let bpm: number | null = null;
+  if (input.file) {
+    songFile = await storeSong(input.file);
+    try {
+      const analysis = analyzeSong(path.join(config.dataDir, songFile));
+      if (!analysis.duration) throw new AppError('errors.video.musicUnreadable');
+      songDuration = analysis.duration;
+      bpm = analysis.bpm;
+    } catch (error) {
+      fs.rmSync(path.join(config.dataDir, songFile), { force: true });
+      throw error;
+    }
+  }
+  const duration = input.duration ?? (songDuration ? Math.min(Math.round(songDuration * 10) / 10, settings.music_max_duration) : null);
+  if (duration === null) throw new AppError('errors.video.musicDurationRequired');
+  if (!Number.isFinite(duration) || duration < 3 || duration > 600) throw new AppError('errors.video.musicDuration');
+
+  let photos: StoredPhoto[] = [];
+  try {
+    photos = await storePhotos(input.photos);
+  } catch (error) {
+    if (songFile) fs.rmSync(path.join(config.dataDir, songFile), { force: true });
+    throw error;
+  }
+  const title = `${input.song} — ${input.artist}`.slice(0, 120);
+  const videoId = insertVideo({
+    kind: 'music',
+    styleVersionId: version.id,
+    presetId: preset.id,
+    title,
+    brief: input.topic || title,
+    nicheId: input.nicheId,
+    topicId: null,
+    settings: {
+      language: settings.default_language,
+      duration_s: duration,
+      review_mode: input.reviewMode,
+      watermark: input.watermark,
+      photo_source: input.photoSource,
+      voice: null,
+      music: null,
+      feedback: null,
+      actual_duration: duration
+    }
+  });
+  insertSong({
+    video_id: videoId,
+    title: input.song,
+    artist: input.artist,
+    file: songFile,
+    duration_s: duration,
+    song_duration_s: songDuration,
+    bpm,
+    sync_beats: input.syncBeats ? 1 : 0,
+    mood: input.mood,
+    topic: input.topic,
+    source_link: input.sourceLink
+  });
+  photos.forEach((photo, position) => insertPhoto({ video_id: videoId, position, ...photo }));
+  enqueue('produce', { videoId }, videoId);
+  return videoId;
+}
+
+async function storeSong(file: File): Promise<string> {
+  const target = path.join(config.dataDir, 'uploads', 'songs', `${crypto.randomUUID()}${path.extname(file.name).toLowerCase() || '.mp3'}`);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, Buffer.from(await file.arrayBuffer()));
+  return toDataRef(target);
+}
+
 async function storeMusic(file: File): Promise<string> {
   const target = path.join(config.dataDir, 'music', `${crypto.randomUUID()}${path.extname(file.name).toLowerCase()}`);
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -167,6 +250,8 @@ export function cancelVideo(id: number) {
 export function destroyVideo(id: number) {
   requireVideo(id);
   if (findActiveJob(id)) throw new AppError('errors.video.activeJob');
+  const song = findSong(id);
+  if (song?.file) fs.rmSync(path.join(config.dataDir, song.file), { force: true });
   for (const photo of listVideoPhotos(id)) fs.rmSync(path.join(config.dataDir, photo.path), { force: true });
   for (const job of listVideoJobs(id)) fs.rmSync(jobDir(job.id), { recursive: true, force: true });
   fs.rmSync(videoDir(id), { recursive: true, force: true });
@@ -190,6 +275,7 @@ export function videoDetail(id: number) {
     stages: latest ? listStages(latest.id) : [],
     assets,
     photos: listVideoPhotos(id),
+    song: findSong(id) ?? null,
     sources: sources ? readJsonFile<Source[]>(path.join(config.dataDir, sources.path), []).slice(0, 30) : [],
     previews: workspace ? listPreviews(path.join(workspace, 'preview')).map((file) => ({ file, url: `/files/jobs/${latest.id}/preview/${file}` })) : [],
     timeline: workspace ? readJsonFile<Timeline | null>(path.join(workspace, 'out', 'timeline.json'), null) : null,

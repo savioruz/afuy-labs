@@ -326,6 +326,11 @@
         <label for="default_tts_voice">{t('settings.studio.defaultVoice')}</label>
         <input id="default_tts_voice" name="default_tts_voice" value={data.settings.default_tts_voice ?? ''} placeholder={t('settings.providers.voicePlaceholder')} />
       </div>
+      <div class="field">
+        <label for="music_max_duration">{t('settings.studio.musicMax')}</label>
+        <input id="music_max_duration" name="music_max_duration" type="number" min="3" max="600" value={data.settings.music_max_duration} required />
+        <span class="hint">{t('settings.studio.musicMaxHint')}</span>
+      </div>
     </div>
     <p style="margin-top:12px"><button class="btn">{t('settings.studio.save')}</button></p>
   </form>

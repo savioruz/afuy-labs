@@ -1,7 +1,7 @@
 // Videos: a brief pinned to one immutable style version, its settings, and a review state.
 import { all, count, get, run } from '../../shared/db.ts';
 import { parseJson } from '../../shared/json.ts';
-import type { Video, VideoAsset, VideoPhoto, VideoRow, VideoSettings, VideoStatus } from './model.ts';
+import type { Video, VideoAsset, VideoKind, VideoPhoto, VideoRow, VideoSettings, VideoSong, VideoStatus } from './model.ts';
 
 const VIDEO_SELECT = `
   SELECT v.*, sv.version_no AS style_version_no, sv.content_ref, s.id AS style_id, s.slug AS style_slug,
@@ -22,6 +22,7 @@ function toVideo(row: VideoRow): Video {
 }
 
 export interface NewVideo {
+  kind?: VideoKind;
   styleVersionId: number;
   presetId: number;
   title: string;
@@ -34,8 +35,9 @@ export interface NewVideo {
 export function insertVideo(video: NewVideo): number {
   return Number(
     run(
-      `INSERT INTO videos (style_version_id, preset_id, title, brief, settings, status, niche_id, topic_id)
-       VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)`,
+      `INSERT INTO videos (kind, style_version_id, preset_id, title, brief, settings, status, niche_id, topic_id)
+       VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?)`,
+      video.kind ?? 'narrated',
       video.styleVersionId,
       video.presetId,
       video.title,
@@ -109,6 +111,27 @@ export function insertPhoto(photo: Omit<VideoPhoto, 'id' | 'created_at'>) {
 
 export function listVideoPhotos(videoId: number) {
   return all<Omit<VideoPhoto, 'created_at'>>('SELECT id, video_id, position, path, caption, source FROM video_photos WHERE video_id = ? ORDER BY position, id', videoId);
+}
+
+export function insertSong(song: VideoSong) {
+  run(
+    'INSERT INTO video_songs (video_id, title, artist, file, duration_s, song_duration_s, bpm, sync_beats, mood, topic, source_link) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    song.video_id,
+    song.title,
+    song.artist,
+    song.file,
+    song.duration_s,
+    song.song_duration_s,
+    song.bpm,
+    song.sync_beats,
+    song.mood,
+    song.topic,
+    song.source_link
+  );
+}
+
+export function findSong(videoId: number) {
+  return get<VideoSong>('SELECT * FROM video_songs WHERE video_id = ?', videoId);
 }
 
 export function deleteVideo(id: number) {

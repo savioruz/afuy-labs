@@ -2,7 +2,7 @@
 // scenes, gives each scene its window of the narration and draws transitions and captions.
 //   ?scene=<id>  load one scene only, so it can be checked before the others exist
 //   ?probe=1     collect errors for the checker instead of stopping the page
-import { DUR, FACTS, LINES } from '../timing.js';
+import { BPM, DUR, FACTS, LINES, UNIT_S } from '../timing.js';
 import { mountCaptions } from './captions.js';
 import { clamp, ease, lerp, noise, rnd, seg, wrapText } from './kit.js';
 import { creditsStart, scheduleScenes } from './schedule.js';
@@ -29,7 +29,15 @@ const watermark = Boolean(film.credits?.watermark);
 /** Captions live below safe.bottom, platform buttons above safe.y; the watermark takes the strip above that. */
 const top = watermark ? 240 : 120;
 const safe = { x: MARGIN, y: top, w: W - MARGIN * 2, h: H * 0.84 - top, right: W - MARGIN, bottom: H * 0.84 };
-const windows = scheduleScenes(film.scenes, LINES, DUR);
+const musicMode = film.mode === 'music';
+const windows = musicMode
+  ? film.scenes.reduce((list, scene) => {
+      const start = list.length ? list[list.length - 1].end : 0;
+      list.push({ id: scene.id, start, end: start + (scene.beats ?? 0) * UNIT_S });
+      return list;
+    }, [])
+  : scheduleScenes(film.scenes, LINES, DUR);
+if (musicMode && windows.length) windows[windows.length - 1].end = Math.max(windows[windows.length - 1].start + 0.1, DUR);
 const broken = {};
 
 async function load(name, file) {
@@ -215,8 +223,14 @@ const memo = () => {
 const contexts = film.scenes.map((scene, index) => {
   const { start, end } = windows[index];
   const shift = (item) => ({ ...item, start: item.start - start, end: item.end - start });
+  const total = end - start;
+  const beats = [];
+  if (UNIT_S > 0) for (let beat = 0; beat < total - 1e-6; beat += UNIT_S) beats.push(Number(beat.toFixed(4)));
   return {
     ...tools,
+    bpm: BPM || null,
+    beatLen: UNIT_S,
+    beats,
     index,
     count: film.scenes.length,
     dur: end - start,
@@ -343,7 +357,7 @@ if (probing) {
 
 // ---- the channel end card, drawn by the studio over the last scene
 
-const creditsFrom = film.credits ? creditsStart(LINES, DUR) : null;
+const creditsFrom = film.credits ? (musicMode ? Math.max(0, DUR - 3.35) : creditsStart(LINES, DUR)) : null;
 const LOGO_SIZE = 200;
 const LOGO_GAP = 36;
 const NAME_SIZE = 76;

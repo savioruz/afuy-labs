@@ -26,6 +26,41 @@ export interface PhotoInput {
   caption: string;
 }
 
+export interface MusicFormValues {
+  song: string;
+  artist: string;
+  topic: string;
+  mood: string;
+  duration: string;
+  styleId: string;
+  presetId: string;
+  nicheId: string;
+  syncBeats: boolean;
+  watermark: boolean;
+  reviewMode: boolean;
+  photoSource: string;
+  photos: PhotoFormRow[];
+  sourceLink: string;
+}
+
+export interface CreateMusicInput {
+  song: string;
+  artist: string;
+  topic: string | null;
+  mood: string | null;
+  duration: number | null;
+  styleId: number;
+  presetId: number;
+  nicheId: number | null;
+  syncBeats: boolean;
+  watermark: boolean;
+  reviewMode: boolean;
+  photoSource: PhotoSource;
+  photos: PhotoInput[];
+  sourceLink: string | null;
+  file: File | null;
+}
+
 export interface CreateVideoInput {
   title: string;
   brief: string;
@@ -91,17 +126,7 @@ export function readVideoForm(form: FormData): VideoFormValues {
   };
 }
 
-export function parseCreateVideo(values: VideoFormValues, form: FormData): CreateVideoInput {
-  if (values.title.length < 3 || values.title.length > 120) throw new AppError('errors.video.titleLength');
-  if (values.brief.length < 10) throw new AppError('errors.video.briefMin');
-  const duration = Number(values.duration);
-  if (!Number.isFinite(duration) || duration < 5 || duration > 600) throw new AppError('errors.video.duration');
-  const music = form.get('music');
-  const file = music instanceof File && music.size > 0 ? music : null;
-  if (file && !MUSIC_TYPES.test(file.name)) throw new AppError('errors.video.musicType');
-  if (file && file.size > MUSIC_MAX) throw new AppError('errors.video.musicMax');
-
-  const photoSource: PhotoSource = values.photoSource === 'user' ? 'user' : 'web';
+function parsePhotoInputs(form: FormData, photoSource: PhotoSource): PhotoInput[] {
   const photos: PhotoInput[] = [];
   for (const row of readPhotoRows(form)) {
     if (row.file) {
@@ -115,6 +140,71 @@ export function parseCreateVideo(values: VideoFormValues, form: FormData): Creat
   }
   if (photos.length > PHOTO_MAX) throw new AppError('errors.video.photosMax', { max: PHOTO_MAX });
   if (photoSource === 'user' && !photos.length) throw new AppError('errors.video.photosRequired');
+  return photos;
+}
+
+export function readMusicForm(form: FormData): MusicFormValues {
+  const text = (name: string) => String(form.get(name) ?? '').trim();
+  return {
+    song: text('song'),
+    artist: text('artist'),
+    topic: text('topic'),
+    mood: text('mood'),
+    duration: text('duration'),
+    styleId: text('styleId'),
+    presetId: text('presetId'),
+    nicheId: text('nicheId'),
+    syncBeats: form.get('syncBeats') === 'on',
+    watermark: form.get('watermark') === 'on',
+    reviewMode: form.get('reviewMode') === 'on',
+    photoSource: text('photoSource') === 'user' ? 'user' : 'web',
+    photos: readPhotoRows(form).map(({ id, url, caption }) => ({ id, url, caption })),
+    sourceLink: text('sourceLink')
+  };
+}
+
+export function parseCreateMusic(values: MusicFormValues, form: FormData): CreateMusicInput {
+  if (values.song.length < 1 || values.song.length > 120) throw new AppError('errors.video.musicSongRequired');
+  if (values.artist.length < 1 || values.artist.length > 120) throw new AppError('errors.video.musicArtistRequired');
+  const rawDuration = values.duration === '' ? null : Number(values.duration);
+  if (rawDuration !== null && (!Number.isFinite(rawDuration) || rawDuration < 3 || rawDuration > 600)) throw new AppError('errors.video.musicDuration');
+  const music = form.get('music');
+  const file = music instanceof File && music.size > 0 ? music : null;
+  if (file && (!MUSIC_TYPES.test(file.name) || file.size > MUSIC_MAX)) throw new AppError('errors.video.musicType');
+  const photoSource: PhotoSource = values.photoSource === 'user' ? 'user' : 'web';
+  const photos = parsePhotoInputs(form, photoSource);
+  const sourceLink = values.sourceLink && /^https?:\/\//.test(values.sourceLink) ? values.sourceLink : null;
+  return {
+    song: values.song,
+    artist: values.artist,
+    topic: values.topic ? values.topic.slice(0, 900) : null,
+    mood: values.mood ? values.mood.slice(0, 60) : null,
+    duration: rawDuration === null ? null : Math.round(rawDuration),
+    styleId: Number(values.styleId),
+    presetId: Number(values.presetId),
+    nicheId: Number(values.nicheId) || null,
+    syncBeats: values.syncBeats && file !== null,
+    watermark: values.watermark,
+    reviewMode: values.reviewMode,
+    photoSource,
+    photos,
+    sourceLink,
+    file
+  };
+}
+
+export function parseCreateVideo(values: VideoFormValues, form: FormData): CreateVideoInput {
+  if (values.title.length < 3 || values.title.length > 120) throw new AppError('errors.video.titleLength');
+  if (values.brief.length < 10) throw new AppError('errors.video.briefMin');
+  const duration = Number(values.duration);
+  if (!Number.isFinite(duration) || duration < 5 || duration > 600) throw new AppError('errors.video.duration');
+  const music = form.get('music');
+  const file = music instanceof File && music.size > 0 ? music : null;
+  if (file && !MUSIC_TYPES.test(file.name)) throw new AppError('errors.video.musicType');
+  if (file && file.size > MUSIC_MAX) throw new AppError('errors.video.musicMax');
+
+  const photoSource: PhotoSource = values.photoSource === 'user' ? 'user' : 'web';
+  const photos = parsePhotoInputs(form, photoSource);
   return {
     title: values.title,
     brief: values.brief,

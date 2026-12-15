@@ -6,10 +6,13 @@ import { config, jobDir, toDataRef, videoDir } from '../../shared/config.ts';
 import { AppError } from '../../shared/errors.ts';
 import { setServerLocale, t } from '../../shared/i18n.ts';
 import { parseJson } from '../../shared/json.ts';
+import { musicGrid } from '../audio/analysis.ts';
 import { musicPrompt } from '../audio/prompt.ts';
 import { usableVoice } from '../audio/repository.ts';
 import { generateMusic, prepareVoice } from '../audio/service.ts';
 import { readPlan } from '../authoring/repository.ts';
+import { authorMusic } from '../authoring/music.ts';
+import type { AuthorInput, MusicPlan } from '../authoring/model.ts';
 import { authorFilm, startProject } from '../authoring/service.ts';
 import { scheduleScenes } from '../authoring/runtime/schedule.js';
 import { writeCaptions } from '../captions/service.ts';
@@ -28,7 +31,7 @@ import type { Timeline } from '../timeline/model.ts';
 import { estimateTimeline, readNarration, tailSeconds } from '../timeline/service.ts';
 import { assertPreflight, toolchainRecord } from '../toolchain/service.ts';
 import type { Video, VideoAsset } from '../videos/model.ts';
-import { findVideo, listVideoPhotos, saveOutput, saveVideoSettings, setVideoStatus } from '../videos/repository.ts';
+import { findSong, findVideo, listVideoPhotos, saveOutput, saveVideoSettings, setVideoStatus } from '../videos/repository.ts';
 import { listPreviews } from '../videos/service.ts';
 import { STAGES, type PipelineOutcome, type Stage, type StageResult } from './model.ts';
 
@@ -123,36 +126,39 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
     const started = Date.now();
     const spentBefore = webUsage.usd;
     const total = { in: 0, out: 0 };
+    const photos = listVideoPhotos(video.id).map((photo) => ({ file: path.join(config.dataDir, photo.path), caption: photo.caption ?? '' }));
+    const shared = {
+      projectDir: workspace,
+      title: video.title,
+      brief: video.brief,
+      language: video.settings.language,
+      size,
+      style: { name: video.style_name, content: versionContent(video) },
+      subagents: settings.subagents,
+      channel,
+      watermark: video.settings.watermark,
+      photos,
+      photoSource: video.settings.photo_source ?? 'web' as const,
+      agent,
+      web,
+      images,
+      log,
+      shouldAbort: hooks.shouldAbort,
+      onUsage: (usage: { in: number; out: number }) => {
+        total.in += usage.in;
+        total.out += usage.out;
+        const stats = findStats(job.id);
+        mergeStats(job.id, { tokens_in: (stats?.tokens_in ?? 0) + usage.in, tokens_out: (stats?.tokens_out ?? 0) + usage.out });
+        addCost(job.id, estimateCost(agent, { tokensIn: usage.in, tokensOut: usage.out }));
+      }
+    };
     try {
-      const result = await authorFilm({
-        projectDir: workspace,
-        title: video.title,
-        brief: video.brief,
-        language: video.settings.language,
-        durationS: video.settings.duration_s,
-        size,
-        style: { name: video.style_name, content: versionContent(video) },
-        captions: settings.captions_mode === 'burn',
-        subagents: settings.subagents,
-        channel,
-        watermark: video.settings.watermark,
-        photos: listVideoPhotos(video.id).map((photo) => ({ file: path.join(config.dataDir, photo.path), caption: photo.caption ?? '' })),
-        photoSource: video.settings.photo_source ?? 'web',
-        agent,
-        web,
-        images,
-        log,
-        shouldAbort: hooks.shouldAbort,
-        onUsage: (usage) => {
-          total.in += usage.in;
-          total.out += usage.out;
-          const stats = findStats(job.id);
-          mergeStats(job.id, { tokens_in: (stats?.tokens_in ?? 0) + usage.in, tokens_out: (stats?.tokens_out ?? 0) + usage.out });
-          addCost(job.id, estimateCost(agent, { tokensIn: usage.in, tokensOut: usage.out }));
-        }
-      });
+      const result =
+        video.kind === 'music'
+          ? await authorMusicForMusicVideo(video, shared, log)
+          : await authorFilm({ ...shared, durationS: video.settings.duration_s, captions: settings.captions_mode === 'burn' });
       mergeStats(job.id, { images: result.images });
-      log(t('logs.authorDone', { scenes: result.scenes, images: result.images, seconds: ((Date.now() - started) / 1000).toFixed(0), tokensIn: total.in, tokensOut: total.out }));
+      log(t(video.kind === 'music' ? 'logs.music.authorDone' : 'logs.authorDone', { scenes: result.scenes, images: result.images, seconds: ((Date.now() - started) / 1000).toFixed(0), tokensIn: total.in, tokensOut: total.out }));
     } finally {
       addCost(job.id, webUsage.usd - spentBefore);
     }
@@ -162,7 +168,8 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
   async preview({ job, video, settings, workspace, size, channel, log, hooks }) {
     const outDir = path.join(workspace, 'preview');
     fs.rmSync(outDir, { recursive: true, force: true });
-    await renderStills({ projectDir: workspace, times: previewTimes(workspace, video.settings.duration_s, channel !== null), outDir, ...size, ...hooks });
+    const times = video.kind === 'music' ? previewTimesMusic(workspace, video.id, channel !== null) : previewTimes(workspace, video.settings.duration_s, channel !== null);
+    await renderStills({ projectDir: workspace, times, outDir, ...size, ...hooks });
     log(t('logs.preview', { n: listPreviews(outDir).length }));
     if (!settings.review_mode || !video.settings.review_mode) return { artifact: 'preview' };
     markAwaitingReview(job.id, 'preview');
@@ -172,6 +179,8 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
   },
 
   async voice({ job, video, settings, workspace, channel, log, hooks }) {
+    // Music shorts have no narration, no TTS and no audio in the MP4.
+    if (video.kind === 'music') return { artifact: null };
     const provider = requireProviderFor('tts');
     const voice = usableVoice(video.settings.voice, provider.protocol);
     if (voice !== video.settings.voice) log(t('logs.voiceSwitch', { voice: video.settings.voice ?? '', provider: provider.label }));
@@ -203,6 +212,11 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
 
   async mux({ video, workspace, fps, hooks }) {
     const out = path.join(workspace, 'out', 'final.mp4');
+    // Music shorts are picture-only: the song is added when posting on the platform.
+    if (video.kind === 'music') {
+      fs.copyFileSync(path.join(workspace, 'out', 'picture.mp4'), out);
+      return { artifact: toDataRef(out) };
+    }
     await mux({ video: path.join(workspace, 'out', 'picture.mp4'), mix: path.join(workspace, 'out', 'mix.wav'), out, fps, grain: NO_GRAIN.test(video.style_slug) ? 0 : 2, ...hooks });
     return { artifact: toDataRef(out) };
   },
@@ -256,6 +270,45 @@ function previewTimes(workspace: string, hintSeconds: number, credits: boolean):
   const { lines, duration }: Timeline = estimateTimeline(plan.narration, hintSeconds, tailSeconds(credits));
   const settled = scheduleScenes(plan.scenes, lines, duration).map(({ start, end }) => start + (end - start) * 0.65);
   return [0.5, ...settled.filter((t) => t > 1), ...(credits ? [duration - 0.4] : [])];
+}
+
+/** Author for a music short: the song decides the beat grid, the planner fills the mood. */
+function authorMusicForMusicVideo(video: Video, shared: Omit<AuthorInput, 'durationS' | 'captions'>, log: (line: string) => void) {
+  const song = findSong(video.id);
+  if (!song) throw new AppError('errors.video.musicNoSong');
+  const grid = musicGrid(song.duration_s, song.bpm, song.sync_beats === 1);
+  log(t('logs.music.author', { song: song.title, artist: song.artist, bpm: song.bpm ?? '—', sync: song.sync_beats === 1 ? 'on' : 'off', units: grid.units, unitS: grid.unitS.toFixed(2) }));
+  return authorMusic({
+    ...shared,
+    durationS: song.duration_s,
+    captions: false,
+    song: {
+      song: song.title,
+      artist: song.artist,
+      bpm: song.bpm,
+      sync: song.sync_beats === 1,
+      mood: song.mood,
+      topic: song.topic,
+      sourceLink: song.source_link,
+      units: grid.units,
+      unitS: grid.unitS
+    }
+  });
+}
+
+/** Storyboard stills of a music short: opening, every scene at its settled moment, end card. */
+function previewTimesMusic(workspace: string, videoId: number, credits: boolean): number[] {
+  const plan = readPlan(workspace) as unknown as MusicPlan | null;
+  const song = findSong(videoId);
+  if (!plan || !song) throw new AppError('errors.authoring.noPlan');
+  const grid = musicGrid(song.duration_s, song.bpm, song.sync_beats === 1);
+  let cursor = 0;
+  const settled = plan.scenes.map((scene) => {
+    const start = cursor;
+    cursor += scene.beats * grid.unitS;
+    return start + (cursor - start) * 0.65;
+  });
+  return [0.5, ...settled.filter((t) => t > 1), ...(credits ? [song.duration_s - 0.4] : [])];
 }
 
 /** The uploaded score, a generated one, or none. */

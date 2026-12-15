@@ -56,7 +56,12 @@ export async function authorFilm(input: AuthorInput): Promise<{ scenes: number; 
   writeTiming(projectDir, timeline);
   writeCaptions(projectDir, input.captions ? timeline.lines : []);
 
-  const [images] = await Promise.all([fetchImages(input, plan), state.art ? null : drawArt(input, client, plan, state)]);
+  const [images] = await Promise.all([
+    fetchImages(input, plan),
+    state.art
+      ? null
+      : drawArt(input, client, plan, state, () => writeStage(projectDir, plan, plan.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel, input.watermark))
+  ]);
   const scenes = castImages(plan, images);
   writeStage(projectDir, plan, scenes, images, input.channel, input.watermark);
 
@@ -81,7 +86,7 @@ interface Studio {
   note: string | null;
 }
 
-function meteredClient({ agent, log, onUsage, shouldAbort }: AuthorInput): LlmClient {
+export function meteredClient({ agent, log, onUsage, shouldAbort }: AuthorInput): LlmClient {
   const client = clientFor(agent, { notice: (line) => log(`agent ${agent.model} · ${line}`), shouldAbort });
   return {
     async send(...request) {
@@ -139,7 +144,7 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
   return plan;
 }
 
-async function fetchImages({ projectDir, language, images: routes, photos, log }: AuthorInput, plan: FilmPlan): Promise<ProjectImage[]> {
+export async function fetchImages({ projectDir, language, images: routes, photos, log }: AuthorInput, plan: { images: ImageRequest[]; sources: FilmPlan['sources'] }): Promise<ProjectImage[]> {
   const ready = readImages(projectDir);
   const missing = plan.images.filter((request) => !ready.some((image) => image.key === request.key));
   if (!missing.length) return ready;
@@ -178,7 +183,7 @@ function copyUserPhoto(projectDir: string, request: ImageRequest, source: { file
 }
 
 /** Leave out pictures that were not found; the film still opens on one when there is any. */
-export function castImages(plan: FilmPlan, images: ProjectImage[]): PlannedScene[] {
+export function castImages<S extends { images: string[] }>(plan: { images: ImageRequest[]; scenes: S[] }, images: ProjectImage[]): S[] {
   const found = new Set(images.map((image) => image.key));
   return plan.scenes.map((scene, index) => {
     const keys = scene.images.filter((key) => found.has(key));
@@ -187,9 +192,9 @@ export function castImages(plan: FilmPlan, images: ProjectImage[]): PlannedScene
   });
 }
 
-async function drawArt(input: AuthorInput, client: LlmClient, plan: FilmPlan, state: AuthorState) {
+export async function drawArt(input: AuthorInput, client: LlmClient, plan: { look: string; scenes: { id: string; picture: string }[] }, state: AuthorState, prepare: () => void) {
   const { projectDir, size, log, shouldAbort } = input;
-  writeStage(projectDir, plan, plan.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel, input.watermark);
+  prepare();
   let problems: Problem[] | null = null;
   const finished = await runAgent({
     name: 'art',

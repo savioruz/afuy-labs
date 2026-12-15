@@ -13,6 +13,8 @@ export function parseStudioForm(form: FormData): Omit<StudioSettings, 'trending_
   if (!Number.isFinite(volume) || volume < -40 || volume > 0) throw new AppError('errors.settings.volume');
   const rawLocale = String(form.get('ui_language') ?? '');
   if (rawLocale && !isLocale(rawLocale)) throw new AppError('errors.settings.localeInvalid');
+  const musicMax = Number(form.get('music_max_duration'));
+  if (!Number.isInteger(musicMax) || musicMax < 3 || musicMax > 600) throw new AppError('errors.settings.musicMax');
   return {
     concurrency: whole('concurrency', 1, 4, 'errors.settings.concurrency'),
     render_workers: whole('render_workers', 1, 12, 'errors.settings.renderWorkers'),
@@ -24,7 +26,8 @@ export function parseStudioForm(form: FormData): Omit<StudioSettings, 'trending_
     ui_language: (rawLocale || 'id') as Locale,
     default_tts_voice: String(form.get('default_tts_voice') ?? '').trim(),
     music_mode: form.get('music_mode') === 'off' ? 'off' : 'auto',
-    captions_mode: form.get('captions_mode') === 'off' ? 'off' : 'burn'
+    captions_mode: form.get('captions_mode') === 'off' ? 'off' : 'burn',
+    music_max_duration: musicMax
   };
 }
 

@@ -38,7 +38,8 @@
   const CREATE_ITEMS: NavItem[] = [
     { href: '/create/topic', labelKey: 'nav.create.topic' },
     { href: '/create/link', labelKey: 'nav.create.link' },
-    { href: '/create/trending', labelKey: 'nav.create.trending' }
+    { href: '/create/trending', labelKey: 'nav.create.trending' },
+    { href: '/create/music', labelKey: 'nav.create.music' }
   ];
   const links: NavLink[] = [
     { href: '/', labelKey: 'nav.dashboard', icon: 'dashboard', exact: true },

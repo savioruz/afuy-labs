@@ -68,6 +68,46 @@ export interface AgentTool extends ToolSpec {
   run(input: Record<string, unknown>): Promise<ToolOutcome>;
 }
 
+export interface MusicScene {
+  id: string;
+  /** Length in beats (or even units when there is no tempo sync). */
+  beats: number;
+  beat: string;
+  picture: string;
+  motion: string;
+  onScreen: string[];
+  images: string[];
+}
+
+export interface MusicPlan {
+  look: string;
+  transition: Transition;
+  /** Mood direction: manual choice or derived from researching the song. */
+  mood: string;
+  images: ImageRequest[];
+  scenes: MusicScene[];
+  sources: Source[];
+}
+
+export interface MusicSong {
+  song: string;
+  artist: string;
+  bpm: number | null;
+  /** Cut scenes on the tempo grid (needs bpm). */
+  sync: boolean;
+  /** Manual mood from the user, or null to let the planner research the song. */
+  mood: string | null;
+  topic: string | null;
+  sourceLink: string | null;
+  /** Beats (or even units) the scene lengths must sum to, and the seconds per unit. */
+  units: number;
+  unitS: number;
+}
+
+export interface MusicAuthorInput extends AuthorInput {
+  song: MusicSong;
+}
+
 export interface AuthorInput {
   projectDir: string;
   title: string;

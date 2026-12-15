@@ -205,6 +205,25 @@ bun run worker
   video) and topics/hashtags/videos (save to inbox or create a narrated video), filterable by date,
   platform and channel.
 
+### Music shorts
+
+- `/create/music` makes a picture-only short (kind `music`): no narration, no TTS, no captions, and no
+  audio in the MP4. The song is uploaded only for tempo/length analysis and studio preview
+  (`uploads/songs/`, deleted with the video); the user adds the same song from the platform
+  library when posting. Title + artist are required; topic/brief and mood are optional; without a
+  mood the planner researches what the song is about (never quotes lyrics).
+- Tempo is estimated in Node from a decoded mono signal (onset envelope + autocorrelation, 60–180
+  BPM). With **Sinkronkan potongan adegan** checked and a file present, scenes are cut on the beat
+  grid (variable integer beats summing to the film); otherwise the film is split into 16 even
+  units. The checkbox is disabled without a file.
+- Duration: typed by the user, or taken from the song (capped by `music_max_duration` in
+  Pengaturan → Studio, default 60 s). The browser fills it when a file is chosen.
+- The planner submits a music plan (no narration lines; scenes with `beats`, mood, optional
+  photos), the same art and scene subagents draw it, and the stage cuts on `s.beats` /
+  `s.bpm` / `s.beatLen`. Pipeline: voice is skipped, mux copies the rendered picture as the
+  final MP4. The video page shows the song (preview player, BPM, sync, mood).
+- Same optional user photos / photo source as narrated videos, watermark and end card.
+
 ## Film harness
 
 ```

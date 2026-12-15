@@ -4,7 +4,7 @@ import type { ImageRequest } from '../images/model.ts';
 import type { NarrationLine } from '../timeline/model.ts';
 import { CHARS_PER_SECOND } from '../timeline/service.ts';
 import type { Source } from '../videos/model.ts';
-import { TRANSITIONS, type FilmPlan, type PlannedScene, type Redraw, type Transition } from './model.ts';
+import { TRANSITIONS, type FilmPlan, type MusicPlan, type MusicScene, type PlannedScene, type Redraw, type Transition } from './model.ts';
 
 type Raw = Record<string, unknown>;
 
@@ -97,6 +97,87 @@ function problemsOf({ look, narration, images, scenes }: FilmPlan, durationS: nu
     problems.push('scenes: read in order, their lines must be exactly the narration ids in order, each used once.');
   }
   if (images[0] && scenes[0] && scenes[0].images[0] !== images[0].key) problems.push(`scenes "${scenes[0].id}": the first scene opens on images[0], so its images must start with "${images[0].key}".`);
+  for (const image of images) {
+    if (!scenes.some((scene) => scene.images.includes(image.key))) problems.push(`images "${image.key}": no scene uses it; assign it or remove it.`);
+  }
+  return [...new Set(problems)];
+}
+
+export interface MusicPlanRules {
+  /** Beats (or even units) all scenes must sum to. */
+  units: number;
+  userKeys?: string[];
+  allowWeb?: boolean;
+}
+
+/** Normalise a music-short plan (no narration) and list every problem at once. */
+export function parseMusicPlan(
+  raw: Raw,
+  { units, userKeys = [], allowWeb = true }: MusicPlanRules
+): { plan: MusicPlan; redraw: Redraw; problems: string[] } {
+  const images = records(raw.images).map((image): ImageRequest => ({
+    key: slug(image.key),
+    source: image.source === 'generate' ? 'generate' : image.source === 'user' ? 'user' : 'search',
+    query: text(image.query),
+    prompt: text(image.prompt),
+    shows: text(image.shows)
+  }));
+  const scenes = records(raw.scenes).map((scene): MusicScene => ({
+    id: slug(scene.id),
+    beats: Math.round(Number(scene.beats)),
+    beat: text(scene.beat),
+    picture: text(scene.picture),
+    motion: text(scene.motion),
+    onScreen: strings(scene.onScreen).slice(0, 3),
+    images: strings(scene.images).map(slug)
+  }));
+  const sources = records(raw.sources)
+    .map((source): Source => ({ url: text(source.url), title: text(source.title), claim: text(source.claim) }))
+    .filter((source) => /^https?:\/\//.test(source.url));
+  const plan: MusicPlan = {
+    look: text(raw.look),
+    transition: TRANSITIONS.includes(raw.transition as Transition) ? (raw.transition as Transition) : 'dissolve',
+    mood: text(raw.mood),
+    images,
+    scenes,
+    sources
+  };
+  const changed = (raw.changed ?? {}) as Raw;
+  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: musicProblems(plan, units, userKeys, allowWeb) };
+}
+
+function musicProblems({ look, mood, images, scenes }: MusicPlan, units: number, userKeys: string[], allowWeb: boolean): string[] {
+  const problems: string[] = [];
+  if (look.length < 40) problems.push('look: describe the art direction in two or more sentences.');
+  if (!mood) problems.push('mood: name the emotional direction of the film in one or two sentences.');
+
+  if (!scenes.length) problems.push('scenes: at least one scene is needed.');
+  for (const scene of scenes) {
+    if (!scene.id || !scene.beat || !scene.picture || !scene.motion) problems.push(`scenes "${scene.id}": id, beat, picture and motion are required.`);
+    if (!Number.isInteger(scene.beats) || scene.beats < 1) problems.push(`scenes "${scene.id}": beats must be a whole number of at least 1.`);
+    for (const key of scene.images) if (!images.some((image) => image.key === key)) problems.push(`scenes "${scene.id}": image "${key}" is not in images.`);
+  }
+  const total = scenes.reduce((sum, scene) => sum + (Number.isInteger(scene.beats) ? scene.beats : 0), 0);
+  if (total !== units) problems.push(`scenes: the beats of all scenes must sum to exactly ${units} (now ${total}).`);
+  for (const id of duplicates(scenes.map((scene) => scene.id))) problems.push(`scenes: "${id}" is used twice.`);
+
+  if (images.length > MAX_IMAGES) problems.push(`images: at most ${MAX_IMAGES}.`);
+  for (const image of images) {
+    if (image.source === 'user') {
+      if (!image.key || !image.shows) problems.push(`images "${image.key}": a photo from the user needs its key and shows.`);
+      else if (!userKeys.includes(image.key)) problems.push(`images "${image.key}": source "user" is only for the user's own photos (${userKeys.join(', ') || 'there are none'}).`);
+    } else if (!image.key || !image.query || !image.prompt || !image.shows) {
+      problems.push(`images "${image.key}": key, query, prompt and shows are all required; the other source is the fallback.`);
+    }
+  }
+  for (const id of duplicates(images.map((image) => image.key))) problems.push(`images: "${id}" is used twice.`);
+  if (userKeys.length) {
+    const opening = images.slice(0, userKeys.length);
+    if (opening.length < userKeys.length || opening.some((image, index) => image.key !== userKeys[index] || image.source !== 'user')) {
+      problems.push(`images: the user's photos must come first, in this order, with source "user": ${userKeys.join(', ')}.`);
+    }
+    if (!allowWeb && images.some((image) => image.source !== 'user')) problems.push('images: the user chose their own photos only, so list no search or generate pictures; everything else is drawn in code.');
+  }
   for (const image of images) {
     if (!scenes.some((scene) => scene.images.includes(image.key))) problems.push(`images "${image.key}": no scene uses it; assign it or remove it.`);
   }

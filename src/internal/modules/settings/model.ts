@@ -19,6 +19,8 @@ export interface StudioSettings {
   trending_hour: number;
   trending_region: string;
   serpapi_budget: number;
+  /** Default cap (seconds) when a music video takes its length from the uploaded song. */
+  music_max_duration: number;
 }
 
 export const SETTING_DEFAULTS: StudioSettings = {
@@ -36,5 +38,6 @@ export const SETTING_DEFAULTS: StudioSettings = {
   trending_auto: true,
   trending_hour: 7,
   trending_region: 'id',
-  serpapi_budget: 250
+  serpapi_budget: 250,
+  music_max_duration: 60
 };

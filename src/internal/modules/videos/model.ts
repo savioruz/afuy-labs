@@ -27,8 +27,11 @@ export interface VideoSettings {
   actual_duration?: number;
 }
 
+export type VideoKind = 'narrated' | 'music';
+
 export interface VideoRow {
   id: number;
+  kind: VideoKind;
   style_version_id: number;
   preset_id: number | null;
   title: string;
@@ -68,6 +71,23 @@ export interface VideoAsset {
   video_id: number;
   kind: 'final' | 'poster' | 'narration' | 'timeline' | 'sources' | 'music';
   path: string;
+}
+
+/** The song of a music short; the file is only for analysis and in-studio preview. */
+export interface VideoSong {
+  video_id: number;
+  title: string;
+  artist: string;
+  file: string | null;
+  /** Chosen length of the film. */
+  duration_s: number;
+  /** Full song length when a file was uploaded. */
+  song_duration_s: number | null;
+  bpm: number | null;
+  sync_beats: number;
+  mood: string | null;
+  topic: string | null;
+  source_link: string | null;
 }
 
 /** A photo given by the user with the video. */
