@@ -33,6 +33,7 @@ import {
   TrashCan,
   Upload,
   UserAvatar,
+  UserMultiple,
   Video,
   View,
   WarningFilled
@@ -72,6 +73,7 @@ export const ICONS = {
   'trash-can': TrashCan,
   upload: Upload,
   'user--avatar': UserAvatar,
+  'user--multiple': UserMultiple,
   video: Video,
   view: View,
   'warning--filled': WarningFilled

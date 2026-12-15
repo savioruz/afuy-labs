@@ -164,21 +164,21 @@ bun run worker
 - Production build served under Bun: login page, authenticated dashboard and
   ranged MP4 response (206).
 
-## Niches and topics
+## Channels and topics
 
-- **Niche** groups many **topics** (`niches`, `niche_topics`); a topic is what one video is
-  made from. Topics carry a status (`inbox | planned | used | dropped`), provenance
-  (`manual | ai`), and the classifier that assigned them.
-- **Classification** (`Klasifikasi` on a topic) runs through the routed agent: it picks an
-  existing niche, or proposes a new one, and drafts title, brief, duration and a reason.
-  The classifier id is stored (`provider · model`) so a dedicated classifier can replace
-  it later without changing the data.
-- From a topic: **Buat shorts dari topik ini** opens `/videos/new` prefilled with the
-  drafted title/brief; creating the video stores `videos.niche_id`/`topic_id` and marks
-  the topic `used`. The video page shows the niche and source topic.
-- The create form has a **Niche** field. “Isi otomatis dari topik” also classifies the
-  topic: it selects the matching niche, or proposes a new niche name that is only created
-  when the video is saved (no silent niche creation from a cancelled form).
+- **One niche is one channel**: a YouTube, TikTok or Instagram account (`niches`), with a name,
+  optional `@handle`, the platforms it posts to (`niche_platforms` → platform presets), what it is
+  about, and its audience. The page is `/niches` (“Channel” in the sidebar).
+- **Topics** (`niche_topics`) are what one video is made from. Paste several at once, one per
+  line; list markers and repeats are dropped. Status (`inbox | planned | used | dropped`) and
+  channel change inline on each row.
+- **Classification** (`Klasifikasi`) runs through the routed agent. It reads each channel’s
+  description and audience, picks the channel the topic serves or none, and drafts title, brief,
+  duration and a reason. It never creates a channel; a suggested name is only shown.
+- **Creating a video** from a channel or topic opens `/videos/new` with that channel; the preset
+  follows the channel’s first platform. The film planner is told the channel’s subject and
+  audience, so the narration speaks to it.
+- Deleting a channel keeps its topics and videos; they lose the link to it.
 
 ## Film harness
 

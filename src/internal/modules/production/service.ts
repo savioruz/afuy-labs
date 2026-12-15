@@ -15,6 +15,7 @@ import { scheduleScenes } from '../authoring/runtime/schedule.js';
 import { writeCaptions } from '../captions/service.ts';
 import type { Job } from '../jobs/model.ts';
 import { addCost, appendLog, doneStages, findStats, finishStage, isCancelled, listEarlierJobIds, markAwaitingReview, mergeStats, setJobPayload, setJobStage, startStage } from '../jobs/repository.ts';
+import { channelBrief } from '../niches/service.ts';
 import { estimateCost, providerFor, requireProviderFor, webProviderFor } from '../providers/service.ts';
 import type { ToolHooks } from '../render/model.ts';
 import { mux, renderStills, renderVideo } from '../render/service.ts';
@@ -129,6 +130,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
         style: { name: video.style_name, content: versionContent(video) },
         captions: settings.captions_mode === 'burn',
         subagents: settings.subagents,
+        channel: video.niche_id ? channelBrief(video.niche_id) : null,
         agent,
         web,
         images,

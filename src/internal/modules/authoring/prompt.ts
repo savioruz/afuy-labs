@@ -3,6 +3,7 @@
 import type { ProjectImage } from '../images/model.ts';
 import { CHARS_PER_SECOND, timeFacts } from '../timeline/service.ts';
 import type { TimedLine } from '../timeline/model.ts';
+import type { ChannelBrief } from '../niches/model.ts';
 import type { AuthorInput, FilmPlan, PlannedScene, Problem } from './model.ts';
 
 const PLANNER_STYLE_CHARS = 14_000;
@@ -72,6 +73,7 @@ ${styleBlock(style, PLANNER_STYLE_CHARS)}`;
 export function plannerTask(input: AuthorInput, previous: { plan: FilmPlan | null; narration: FilmPlan['narration']; note: string | null }): string {
   const { title, brief, durationS } = input;
   const parts = [`Title: ${title}\nBrief: ${brief}\nLength: about ${durationS} seconds.`];
+  if (input.channel) parts.push(channelContext(input.channel));
   if (previous.plan) {
     parts.push(
       `This film already exists. Its plan:\n${JSON.stringify(previous.plan)}`,
@@ -85,6 +87,16 @@ export function plannerTask(input: AuthorInput, previous: { plan: FilmPlan | nul
     if (previous.note) parts.push(`The reviewer asks for this, and it comes first:\n${previous.note}`);
   }
   return parts.join('\n\n');
+}
+
+/** The channel decides who watches: its subject keeps the film on topic, its audience sets the examples. */
+function channelContext({ name, about, audience, platforms }: ChannelBrief): string {
+  return [
+    `Channel: ${name}${platforms.length ? ` (${platforms.join(', ')})` : ''}`,
+    ...(about ? [`About the channel: ${about}`] : []),
+    ...(audience ? [`Audience: ${audience}`] : []),
+    'The film is published on this channel. Stay within its subject, speak to its audience and pick examples they know.'
+  ].join('\n');
 }
 
 // ---- drawing

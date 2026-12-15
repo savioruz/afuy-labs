@@ -1,5 +1,6 @@
 import type { ImageRequest, ImageRoutes } from '../images/model.ts';
 import type { LlmEndpoint, TokenUsage, ToolSpec } from '../llm/model.ts';
+import type { ChannelBrief } from '../niches/model.ts';
 import type { FrameSize } from '../render/model.ts';
 import type { WebProvider } from '../research/model.ts';
 import type { NarrationLine } from '../timeline/model.ts';
@@ -75,6 +76,8 @@ export interface AuthorInput {
   durationS: number;
   size: FrameSize;
   style: { name: string; content: string };
+  /** The channel the film is published on, when the video belongs to one. */
+  channel: ChannelBrief | null;
   captions: boolean;
   /** How many scene subagents write at the same time. */
   subagents: number;

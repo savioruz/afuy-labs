@@ -12,7 +12,6 @@
     voice?: string;
     reviewMode?: boolean;
     nicheId?: string;
-    newNiche?: string;
   };
 
   let { data, form } = $props();
@@ -27,8 +26,8 @@
   let durationText = $state(untrack(() => String(v.duration ?? 30)));
   let languageText = $state(untrack(() => v.language ?? data.defaults.default_language ?? 'id'));
   let voiceText = $state(untrack(() => v.voice ?? data.defaults.default_tts_voice ?? ''));
-  let presetIdText = $state(untrack(() => String(v.presetId ?? data.defaults.default_preset_id)));
-  let nicheIdText = $state(untrack(() => String(data.prefill?.nicheId ?? v.nicheId ?? '')));
+  let nicheIdText = $state(untrack(() => String(v.nicheId ?? (data.prefill?.nicheId || ''))));
+  let presetIdText = $state(untrack(() => String(v.presetId ?? presetForChannel(nicheIdText, String(data.defaults.default_preset_id)))));
   let topicText = $state('');
   let aiBusy = $state(false);
   let aiError = $state<string | null>(null);
@@ -38,6 +37,13 @@
   let autoError = $state<string | null>(null);
   let autoResult = $state<{ reason: string | null; styleName: string | null; voice: string | null; voiceLabel: string | null; nicheName: string | null; newNiche: string | null } | null>(null);
   let newNicheText = $state('');
+  const channel = $derived(data.niches.find((niche) => String(niche.id) === nicheIdText) ?? null);
+
+  /** A channel publishes on its platforms: keep the chosen preset when it is one of them, else take the first. */
+  function presetForChannel(nicheId: string, current: string): string {
+    const ids = (data.niches.find((niche) => String(niche.id) === nicheId)?.platform_ids ?? []).filter((id) => data.presets.some((p) => p.id === id));
+    return !ids.length || ids.includes(Number(current)) ? current : String(ids[0]);
+  }
 
   // Topic-only path: the agent picks title, style, brief, duration, language and voice.
   async function fillFromTopic() {
@@ -60,6 +66,7 @@
       if (payload.voice) voiceText = payload.voice;
       nicheIdText = payload.nicheId ? String(payload.nicheId) : '';
       newNicheText = payload.newNiche ?? '';
+      presetIdText = presetForChannel(nicheIdText, presetIdText);
       aiMeta = `${payload.provider} · ${payload.model} · ${payload.tokensIn}/${payload.tokensOut} ${t('common.token')}`;
       autoResult = {
         reason: payload.reason,
@@ -126,9 +133,6 @@
 <form method="POST" enctype="multipart/form-data" class="card">
   {#if data.prefill?.topicId}
     <input type="hidden" name="topicId" value={data.prefill.topicId} />
-  {/if}
-  {#if data.prefill?.nicheId}
-    <input type="hidden" name="nicheId" value={data.prefill.nicheId} />
   {/if}
   {#if data.prefill?.topicId}
     <div class="banner" style="margin-bottom:16px">
@@ -199,17 +203,18 @@
     </div>
     <div class="field">
       <label for="nicheId">{t('videoNew.niche')}</label>
-      <select id="nicheId" name="nicheId" bind:value={nicheIdText}>
+      <select id="nicheId" name="nicheId" bind:value={nicheIdText} onchange={() => (presetIdText = presetForChannel(nicheIdText, presetIdText))}>
         <option value="">{t('videoNew.nicheAuto')}</option>
         {#each data.niches as niche}
-          <option value={String(niche.id)}>{niche.name}</option>
+          <option value={String(niche.id)}>{niche.name}{niche.handle ? ` · ${niche.handle}` : ''}</option>
         {/each}
       </select>
-      {#if newNicheText && !nicheIdText}
-        <input type="hidden" name="newNiche" value={newNicheText} />
-        <span class="hint">{t('videoNew.newNicheHint', { name: newNicheText })}</span>
+      {#if channel?.description}
+        <span class="hint">{channel.description}</span>
+      {:else if newNicheText && !nicheIdText}
+        <span class="hint">{t('videoNew.newNicheHint', { name: newNicheText })} <a href="/niches">{t('videoNew.openChannels')}</a></span>
       {:else}
-        <span class="hint">{nicheIdText ? t('videoNew.nicheUsedHint') : t('videoNew.nicheEmptyHint')}</span>
+        <span class="hint">{t('videoNew.nicheEmptyHint')}</span>
       {/if}
     </div>
 

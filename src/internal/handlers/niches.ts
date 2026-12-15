@@ -1,77 +1,88 @@
 import type { Actions, ServerLoad } from '@sveltejs/kit';
 import { classifyTopic } from '../modules/assist/service.ts';
-import { countInbox, countUnassigned, deleteNiche, deleteTopic, findNiche, findTopic, listNiches, listTopics } from '../modules/niches/repository.ts';
-import { applyClassification, createNiche, createTopic, setTopicStatus, updateNiche, updateTopic } from '../modules/niches/service.ts';
+import type { TopicScope } from '../modules/niches/model.ts';
+import { countTopicsByStatus, countUnassigned, deleteTopic, findNiche, findTopic, listNiches, listTopics } from '../modules/niches/repository.ts';
+import { applyClassification, createChannel, createTopics, moveTopic, removeChannel, setTopicStatus, updateChannel } from '../modules/niches/service.ts';
+import { listPresets } from '../modules/presets/repository.ts';
 import { getSettings } from '../modules/settings/repository.ts';
 import { AppError } from '../shared/errors.ts';
 import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
 
+function readScope(url: URL): TopicScope {
+  const value = url.searchParams.get('channel');
+  return value === 'none' ? 'none' : Number(value) || null;
+}
+
 export const load = (({ url }) => {
-  const nicheId = Number(url.searchParams.get('niche')) || null;
+  const scope = readScope(url);
   const status = url.searchParams.get('status') ?? '';
-  const niches = listNiches();
-  const topics = listTopics({ nicheId, status: status || null });
-  return { niches, topics, nicheId, status, counts: { niches: niches.length, topics: topics.length, inbox: countInbox(), unassigned: countUnassigned() } };
+  return {
+    channels: listNiches(),
+    presets: listPresets({ enabledOnly: true }),
+    topics: listTopics({ scope, status: status || null }),
+    statusCounts: countTopicsByStatus(scope),
+    unassigned: countUnassigned(),
+    scope,
+    status
+  };
 }) satisfies ServerLoad;
 
-const read = async (request: Request) => Object.fromEntries(await request.formData());
+const channelId = (value: FormDataEntryValue | null) => Number(value) || null;
 
 export const actions = {
-  createNiche: ({ request }) =>
-    respond(async () => {
-      const { name, description } = await read(request);
-      createNiche({ name, description });
-      return { ok: t('niches.ok.create') };
-    }),
+  createChannel: ({ request }) =>
+    respond(async () => ({ ok: t('niches.ok.create', { name: createChannel(await request.formData()) }) })),
 
-  updateNiche: ({ request }) =>
+  updateChannel: ({ request }) =>
     respond(async () => {
-      const { id, name, description } = await read(request);
-      updateNiche(Number(id), { name, description });
+      const form = await request.formData();
+      updateChannel(Number(form.get('id')), form);
       return { ok: t('niches.ok.update') };
     }),
 
-  deleteNiche: ({ request }) =>
+  deleteChannel: ({ request }) =>
     respond(async () => {
-      deleteNiche(Number((await read(request)).id));
+      removeChannel(Number((await request.formData()).get('id')));
       return { ok: t('niches.ok.deleteNiche') };
     }),
 
-  addTopic: ({ request }) =>
+  addTopics: ({ request }) =>
     respond(async () => {
-      const { topic, nicheId } = await read(request);
-      return { ok: t('niches.ok.addTopic', { id: createTopic({ topic, nicheId }) }) };
+      const form = await request.formData();
+      return { ok: t('niches.ok.addTopics', { n: createTopics(form.get('topics'), channelId(form.get('nicheId'))) }) };
     }),
 
   classify: ({ request }) =>
     respond(async () => {
-      const id = Number((await read(request)).id);
+      const id = Number((await request.formData()).get('id'));
       const topic = findTopic(id);
       if (!topic) throw new AppError('errors.topic.notFound');
       const result = await classifyTopic({ topic: topic.topic, niches: listNiches(), language: getSettings().default_language });
-      const { nicheId, created } = applyClassification(id, result);
-      const { confidence, reason, title, brief, duration, classifier } = result;
-      return { classified: { id, nicheId, nicheName: nicheId ? (findNiche(nicheId)?.name ?? null) : null, created, confidence, reason, title, brief, duration, classifier } };
+      applyClassification(id, result);
+      const { nicheId, newNiche, confidence, reason, title, brief, duration, classifier } = result;
+      return {
+        classified: { id, topic: topic.topic, nicheId, channelName: nicheId ? (findNiche(nicheId)?.name ?? null) : null, suggested: newNiche, confidence, reason, title, brief, duration, classifier }
+      };
     }),
 
   status: ({ request }) =>
     respond(async () => {
-      const { id, status } = await read(request);
-      setTopicStatus(Number(id), String(status));
+      const form = await request.formData();
+      setTopicStatus(Number(form.get('id')), String(form.get('status')));
       return { ok: t('niches.ok.topicStatus') };
     }),
 
-  updateTopic: ({ request }) =>
+  move: ({ request }) =>
     respond(async () => {
-      const { id, topic, nicheId } = await read(request);
-      updateTopic(Number(id), { topic, nicheId });
-      return { ok: t('niches.ok.topicUpdated') };
+      const form = await request.formData();
+      moveTopic(Number(form.get('id')), channelId(form.get('nicheId')));
+      return { ok: t('niches.ok.topicMoved') };
     }),
 
   deleteTopic: ({ request }) =>
     respond(async () => {
-      deleteTopic(Number((await read(request)).id));
+      deleteTopic(Number((await request.formData()).get('id')));
       return { ok: t('niches.ok.deleteTopic') };
     })
 } satisfies Actions;

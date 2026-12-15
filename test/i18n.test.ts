@@ -17,7 +17,7 @@ test('both catalogues define exactly the same keys, none empty', () => {
 test('translation fills parameters and falls back to the default locale for an unknown one', () => {
   assert.equal(translate('id', 'video.usage.tokensValue', { in: 10, out: 3 }), '10 masuk / 3 keluar');
   assert.equal(translate('en', 'video.usage.tokensValue', { in: 10, out: 3 }), '10 in / 3 out');
-  assert.equal(translate('en', 'niches.countTopic', { n: 4 }), '4 topics');
+  assert.equal(translate('en', 'niches.ok.addTopics', { n: 4 }), '4 topics added.');
   const fallback = translate('xx' as never, 'nav.dashboard');
   assert.equal(fallback, translate(DEFAULT_LOCALE, 'nav.dashboard'));
   assert.equal(translator('en')('nav.settings'), 'Settings');

@@ -2,7 +2,7 @@ import type { Niche } from '../niches/model.ts';
 import type { StyleOption } from '../styles/model.ts';
 
 export type StyleChoice = Pick<StyleOption, 'id' | 'slug' | 'name' | 'category'>;
-export type NicheChoice = Pick<Niche, 'id' | 'name' | 'description'>;
+export type NicheChoice = Pick<Niche, 'id' | 'name' | 'description' | 'audience'>;
 
 export interface BriefRequest {
   title: string;

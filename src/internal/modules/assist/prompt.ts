@@ -42,8 +42,8 @@ ${JSON_ONLY}
   "title": string, the film's title, at most 90 characters,
   "styleId": integer, one id from the style list,
   "brief": string, 40-90 words,
-  "nicheId": integer id of the best existing niche, or null,
-  "newNiche": short niche name when no existing niche fits, else null,
+  "nicheId": integer id of the channel this film is for, or null when none fits,
+  "newNiche": when no channel fits, a short name for a channel that would; it is only a suggestion. Else null,
   "duration": integer, the seconds the story needs (10-180),
   "language": short code such as "id" or "en",${hasVoices ? '\n  "voice": one voice id from the list,' : ''}
   "reason": one sentence of at most 20 words on why this style fits
@@ -62,22 +62,22 @@ export function setupRequest({ topic, styles, niches, presetName }: SetupRequest
 }
 
 export function classifySystem({ language }: TopicRequest): string {
-  return `You are the commissioning desk of a studio that makes narrated 9:16 shorts. Place one topic in a niche and write how it should be filmed.
-A niche groups many topics. Prefer an existing one unless the topic clearly belongs elsewhere.
+  return `You are the commissioning desk of a studio that makes narrated 9:16 shorts. Decide which channel one topic is for and write how it should be filmed.
+Each channel is one account on YouTube, TikTok or Instagram with its own subject and audience. Pick the channel whose subject the topic belongs to and whose audience would want it. When none fits well, use null; never force a topic into a channel. Write the title and brief for that channel's audience.
 
 ${BRIEF_RULES}
 
 ${JSON_ONLY}
 {
-  "nicheId": integer id from the list, or null when none fits,
-  "newNiche": short niche name when none fits, else null,
+  "nicheId": integer channel id from the list, or null when none fits,
+  "newNiche": when none fits, a short name for a channel that would; it is only a suggestion. Else null,
   "confidence": number from 0 to 1,
   "reason": one sentence of at most 20 words,
   "title": string, at most 90 characters,
   "brief": string, 40-90 words,
   "duration": integer, the seconds the story needs (10-180)
 }
-Write title, brief, reason and any new niche name in the language of the topic (default "${language}").`;
+Write title, brief, reason and any suggested channel name in the language of the topic (default "${language}").`;
 }
 
 export function classifyRequest({ topic, niches }: TopicRequest): string {
@@ -85,6 +85,7 @@ export function classifyRequest({ topic, niches }: TopicRequest): string {
 }
 
 function nicheList(niches: NicheChoice[]): string {
-  if (!niches.length) return 'There are no niches yet; propose one in newNiche.';
-  return `Niches (id name: description):\n${niches.map((niche) => `${niche.id} ${niche.name}${niche.description ? `: ${niche.description}` : ''}`).join('\n')}`;
+  if (!niches.length) return 'There are no channels yet: set nicheId to null and suggest one in newNiche.';
+  const describe = (niche: NicheChoice) => [niche.description, niche.audience && `audience: ${niche.audience}`].filter(Boolean).join('; ');
+  return `Channels (id name: about; audience):\n${niches.map((niche) => `${niche.id} ${niche.name}${describe(niche) ? `: ${describe(niche)}` : ''}`).join('\n')}`;
 }

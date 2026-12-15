@@ -8,7 +8,7 @@ import { createVideo } from '../modules/videos/service.ts';
 import { messageOf } from '../shared/errors.ts';
 
 export const load = (({ url }) => {
-  // Query params come from the Niche page ("Buat shorts dari topik ini").
+  // Query params come from the channel page (topic → "Buat video").
   const param = (name: string) => url.searchParams.get(name) ?? '';
   return {
     prefill: { topic: param('topic'), brief: param('brief'), topicId: param('topicId'), nicheId: param('nicheId') },

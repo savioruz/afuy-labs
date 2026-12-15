@@ -1,18 +1,37 @@
 export const TOPIC_STATUSES = ['inbox', 'planned', 'used', 'dropped'] as const;
 export type TopicStatus = (typeof TOPIC_STATUSES)[number];
 
+/** One channel: an account on the platforms it publishes to. Stored as a niche. */
 export interface Niche {
   id: number;
   name: string;
+  /** @name on the platforms, or null. */
+  handle: string | null;
+  /** What the channel is about; agents read it when they classify topics and plan films. */
   description: string | null;
+  audience: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export interface NicheWithCounts extends Niche {
+  /** Platform presets the channel publishes to, in preset order. */
+  platform_ids: number[];
   topic_count: number;
   inbox_count: number;
+  video_count: number;
 }
+
+/** What the film planner is told about the channel a video is made for. */
+export interface ChannelBrief {
+  name: string;
+  about: string | null;
+  audience: string | null;
+  platforms: string[];
+}
+
+/** Topics shown: every topic, those without a channel, or those of one channel. */
+export type TopicScope = number | 'none' | null;
 
 export interface Topic {
   id: number;

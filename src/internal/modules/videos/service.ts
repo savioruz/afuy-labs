@@ -5,8 +5,7 @@ import { config, jobDir, toDataRef, videoDir } from '../../shared/config.ts';
 import { AppError } from '../../shared/errors.ts';
 import { parseJson } from '../../shared/json.ts';
 import { cancelVideoJobs, enqueue, findActiveJob, findStats, listStages, listVideoJobs, requeueJob, resumeAwaitingReview } from '../jobs/repository.ts';
-import { saveTopicStatus } from '../niches/repository.ts';
-import { resolveNiche } from '../niches/service.ts';
+import { findNiche, saveTopicStatus } from '../niches/repository.ts';
 import { findPreset } from '../presets/repository.ts';
 import { findActiveVersion } from '../styles/repository.ts';
 import type { Timeline } from '../timeline/model.ts';
@@ -20,13 +19,14 @@ export async function createVideo(input: CreateVideoInput): Promise<number> {
   if (!preset?.enabled) throw new AppError('errors.video.presetInvalid');
   const version = findActiveVersion(input.styleId);
   if (!version) throw new AppError('errors.video.styleInvalid');
+  if (input.nicheId && !findNiche(input.nicheId)) throw new AppError('errors.niche.notFound');
   const music = input.music ? await storeMusic(input.music) : null;
   const videoId = insertVideo({
     styleVersionId: version.id,
     presetId: preset.id,
     title: input.title,
     brief: input.brief,
-    nicheId: input.nicheId ?? (input.newNiche ? resolveNiche(input.newNiche) : null),
+    nicheId: input.nicheId,
     topicId: input.topicId,
     settings: {
       language: input.language,

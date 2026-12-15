@@ -1,17 +1,24 @@
+import type { SQLInputValue } from 'node:sqlite';
 import { all, count, get, run } from '../../shared/db.ts';
-import type { Classification, NicheInput, TopicInput } from './dto.ts';
-import type { Niche, NicheWithCounts, Topic, TopicStatus } from './model.ts';
+import type { Classification, NicheInput } from './dto.ts';
+import type { Niche, NicheWithCounts, Topic, TopicScope, TopicStatus } from './model.ts';
 
 const TOPIC_SELECT = `SELECT t.*, n.name AS niche_name, (SELECT COUNT(*) FROM videos v WHERE v.topic_id = t.id) AS video_count
   FROM niche_topics t LEFT JOIN niches n ON n.id = t.niche_id`;
 
-export function listNiches() {
-  return all<NicheWithCounts>(
+interface NicheRow extends Omit<NicheWithCounts, 'platform_ids'> {
+  platform_ids: string | null;
+}
+
+export function listNiches(): NicheWithCounts[] {
+  return all<NicheRow>(
     `SELECT n.*,
+       (SELECT GROUP_CONCAT(p.preset_id) FROM niche_platforms p WHERE p.niche_id = n.id) AS platform_ids,
        (SELECT COUNT(*) FROM niche_topics t WHERE t.niche_id = n.id) AS topic_count,
-       (SELECT COUNT(*) FROM niche_topics t WHERE t.niche_id = n.id AND t.status = 'inbox') AS inbox_count
+       (SELECT COUNT(*) FROM niche_topics t WHERE t.niche_id = n.id AND t.status = 'inbox') AS inbox_count,
+       (SELECT COUNT(*) FROM videos v WHERE v.niche_id = n.id) AS video_count
      FROM niches n ORDER BY n.name COLLATE NOCASE`
-  );
+  ).map((row) => ({ ...row, platform_ids: row.platform_ids ? row.platform_ids.split(',').map(Number).sort((a, b) => a - b) : [] }));
 }
 
 export function findNiche(id: number) {
@@ -22,44 +29,62 @@ export function findNicheByName(name: string) {
   return get<Niche>('SELECT * FROM niches WHERE lower(name) = lower(?)', name);
 }
 
-export function insertNiche({ name, description }: NicheInput): number {
-  return Number(run('INSERT INTO niches (name, description) VALUES (?, ?)', name, description).lastInsertRowid);
+export function listPlatformNames(nicheId: number): string[] {
+  return all<{ name: string }>(
+    'SELECT p.name FROM niche_platforms np JOIN platform_presets p ON p.id = np.preset_id WHERE np.niche_id = ? ORDER BY p.id',
+    nicheId
+  ).map((row) => row.name);
 }
 
-export function saveNiche(id: number, { name, description }: NicheInput) {
-  run(`UPDATE niches SET name = ?, description = ?, updated_at = datetime('now') WHERE id = ?`, name, description, id);
+export function insertNiche({ name, handle, description, audience }: NicheInput): number {
+  return Number(run('INSERT INTO niches (name, handle, description, audience) VALUES (?, ?, ?, ?)', name, handle, description, audience).lastInsertRowid);
+}
+
+export function saveNiche(id: number, { name, handle, description, audience }: NicheInput) {
+  run(`UPDATE niches SET name = ?, handle = ?, description = ?, audience = ?, updated_at = datetime('now') WHERE id = ?`, name, handle, description, audience, id);
+}
+
+export function saveNichePlatforms(id: number, presetIds: number[]) {
+  run('DELETE FROM niche_platforms WHERE niche_id = ?', id);
+  for (const presetId of presetIds) run('INSERT INTO niche_platforms (niche_id, preset_id) VALUES (?, ?)', id, presetId);
 }
 
 export function deleteNiche(id: number) {
   run('DELETE FROM niches WHERE id = ?', id);
 }
 
-export function listTopics({ nicheId = null, status = null }: { nicheId?: number | null; status?: string | null } = {}) {
-  return all<Topic>(
-    `${TOPIC_SELECT} WHERE (? IS NULL OR t.niche_id = ?) AND (? IS NULL OR t.status = ?) ORDER BY t.id DESC`,
-    nicheId,
-    nicheId,
-    status,
-    status
-  );
+function scopeFilter(scope: TopicScope): [string, SQLInputValue[]] {
+  if (scope === null) return ['1 = 1', []];
+  if (scope === 'none') return ['t.niche_id IS NULL', []];
+  return ['t.niche_id = ?', [scope]];
 }
 
-export const countInbox = () => count(`SELECT COUNT(*) AS n FROM niche_topics WHERE status = 'inbox'`);
+export function listTopics({ scope = null, status = null }: { scope?: TopicScope; status?: string | null } = {}) {
+  const [where, params] = scopeFilter(scope);
+  return all<Topic>(`${TOPIC_SELECT} WHERE ${where} AND (? IS NULL OR t.status = ?) ORDER BY t.id DESC`, ...params, status, status);
+}
+
+export function countTopicsByStatus(scope: TopicScope): Partial<Record<TopicStatus, number>> {
+  const [where, params] = scopeFilter(scope);
+  const rows = all<{ status: TopicStatus; n: number }>(`SELECT t.status, COUNT(*) AS n FROM niche_topics t WHERE ${where} GROUP BY t.status`, ...params);
+  return Object.fromEntries(rows.map((row) => [row.status, row.n]));
+}
+
 export const countUnassigned = () => count('SELECT COUNT(*) AS n FROM niche_topics WHERE niche_id IS NULL');
 
 export function findTopic(id: number) {
   return get<Topic>(`${TOPIC_SELECT} WHERE t.id = ?`, id);
 }
 
-export function insertTopic({ topic, nicheId }: TopicInput, status: TopicStatus): number {
+export function insertTopic(topic: string, nicheId: number | null, status: TopicStatus): number {
   return Number(run('INSERT INTO niche_topics (niche_id, topic, status) VALUES (?, ?, ?)', nicheId, topic, status).lastInsertRowid);
 }
 
-export function saveTopic(id: number, { topic, nicheId }: TopicInput) {
-  run(`UPDATE niche_topics SET topic = ?, niche_id = ?, updated_at = datetime('now') WHERE id = ?`, topic, nicheId, id);
+export function saveTopicNiche(id: number, nicheId: number | null) {
+  run(`UPDATE niche_topics SET niche_id = ?, updated_at = datetime('now') WHERE id = ?`, nicheId, id);
 }
 
-export function saveClassification(id: number, nicheId: number | null, { classifier, confidence, reason }: Classification) {
+export function saveClassification(id: number, { nicheId, classifier, confidence, reason }: Classification) {
   run(
     `UPDATE niche_topics SET niche_id = ?, classifier = ?, confidence = ?, reason = ?, updated_at = datetime('now') WHERE id = ?`,
     nicheId,
