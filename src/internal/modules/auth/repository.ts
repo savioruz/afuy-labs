@@ -25,6 +25,12 @@ export function findSessionUser(token: string) {
   );
 }
 
+/** New password; every session of the user ends, so old browsers must sign in again. */
+export function saveUserPassword(userId: number, passwordHash: string) {
+  run('UPDATE users SET password_hash = ? WHERE id = ?', passwordHash, userId);
+  run('DELETE FROM sessions WHERE user_id = ?', userId);
+}
+
 export function deleteSession(token: string) {
   run('DELETE FROM sessions WHERE token = ?', token);
 }

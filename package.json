@@ -18,7 +18,8 @@
     "setup": "sh scripts/setup.sh",
     "web": "vite dev",
     "check:js": "bun scripts/check-js.mjs",
-    "test": "bun test test"
+    "test": "bun test test",
+    "reset-password": "bun scripts/reset-password.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.2.6",

@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { AppError } from '../../shared/errors.ts';
 import type { Credentials } from './dto.ts';
 import { SESSION_DAYS, type Session, type SessionUser } from './model.ts';
-import { countUsers, findSessionUser, findUser, insertSession, insertUser } from './repository.ts';
+import { countUsers, findSessionUser, findUser, insertSession, insertUser, saveUserPassword } from './repository.ts';
 
 const SCRYPT = { N: 16384, r: 8, p: 1 };
 
@@ -32,6 +32,14 @@ function openSession(userId: number): Session {
 export function register({ username, password }: Credentials): Session {
   if (countUsers() > 0) throw new AppError('errors.auth.exists');
   return openSession(insertUser(username, hashPassword(password)));
+}
+
+/** Forgotten password, from the terminal (scripts/reset-password.mjs). */
+export function resetPassword(username: string, password: string) {
+  const user = findUser(username);
+  if (!user) throw new AppError('errors.auth.noUser', { username });
+  if (password.length < 8) throw new AppError('errors.auth.passwordLength');
+  saveUserPassword(user.id, hashPassword(password));
 }
 
 export function login({ username, password }: Credentials): Session | null {
