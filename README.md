@@ -224,6 +224,18 @@ bun run worker
   final MP4. The video page shows the song (preview player, BPM, sync, mood).
 - Same optional user photos / photo source as narrated videos, watermark and end card.
 
+### Tests
+
+- `bun run test` runs unit tests plus two integration flows (`test/integration.test.ts`). Each flow
+  runs in its own Bun process against a fresh database in a temporary data folder and local HTTP
+  mocks, never the studio database:
+  - `test/flows/trending-flow.ts` — mock SerpAPI + mock classifying model: fetch, per-channel
+    keyword, batch classification, filters, same-day skip, budget stop, save-to-inbox, and creating
+    a music video from a trending song.
+  - `test/flows/music-flow.ts` — generated 120 BPM click track: duration cap from
+    `music_max_duration`, no-file music creation, and the real pipeline (preview stills, render,
+    picture-only final MP4, beat-grid timing).
+
 ## Film harness
 
 ```

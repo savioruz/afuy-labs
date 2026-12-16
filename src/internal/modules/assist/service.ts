@@ -5,9 +5,9 @@ import { listVoices } from '../audio/repository.ts';
 import { clientFor } from '../llm/service.ts';
 import { providerFor, requireProviderFor } from '../providers/service.ts';
 import { styleWithVersions } from '../styles/service.ts';
-import { parseBrief, parseClassification, parseSetup } from './dto.ts';
-import type { Answered, BriefRequest, SetupRequest, SetupSuggestion, TopicClassification, TopicRequest } from './model.ts';
-import { briefRequest, briefSystem, classifyRequest, classifySystem, setupRequest, setupSystem } from './prompt.ts';
+import { parseBrief, parseClassification, parseMusicIdea, parseSetup } from './dto.ts';
+import type { Answered, BriefRequest, MusicIdea, MusicIdeaRequest, SetupRequest, SetupSuggestion, TopicClassification, TopicRequest } from './model.ts';
+import { briefRequest, briefSystem, classifyRequest, classifySystem, musicIdeaRequest, musicIdeaSystem, setupRequest, setupSystem } from './prompt.ts';
 
 const STYLE_CHARS = 2200;
 /** Enough voices to choose from without filling the prompt. */
@@ -42,6 +42,13 @@ export async function suggestBrief(request: BriefRequest): Promise<Answered & { 
   if (!style) throw new AppError('errors.model.styleFirst');
   const { text, answered } = await ask(briefSystem(request, { name: style.style.name, content: style.content.slice(0, STYLE_CHARS) }), briefRequest(request));
   return { brief: parseBrief(text), ...answered };
+}
+
+/** Topic, style and mood for a music short, from its song, artist and (optional) draft. */
+export async function suggestMusicIdea(request: MusicIdeaRequest): Promise<Answered & MusicIdea> {
+  if (!request.styles.length) throw new AppError('errors.video.noStylesActive');
+  const { text, answered } = await ask(musicIdeaSystem(request), musicIdeaRequest(request));
+  return { ...parseMusicIdea(text, request), ...answered };
 }
 
 /** Topic-only setup, constrained to the styles, niches and voices the studio has. */

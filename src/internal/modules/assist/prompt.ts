@@ -1,5 +1,5 @@
 import type { Voice } from '../audio/model.ts';
-import type { BriefRequest, NicheChoice, SetupRequest, TopicRequest } from './model.ts';
+import type { BriefRequest, MusicIdeaRequest, NicheChoice, SetupRequest, TopicRequest } from './model.ts';
 
 /** What makes a brief filmable; shared by every prompt that writes one. */
 const BRIEF_RULES = `A good brief:
@@ -29,6 +29,33 @@ export function briefRequest({ title, brief, duration }: BriefRequest): string {
     title ? `Working title: ${title}` : 'There is no title yet.',
     brief ? `Improve this draft. Keep its subject and every fact in it, sharpen the opening and the order:\n${brief}` : 'Write a fresh brief.'
   ].join('\n');
+}
+
+export function musicIdeaSystem({ language }: MusicIdeaRequest): string {
+  return `You plan the visual idea of a vertical music short (9:16) for TikTok, YouTube Shorts and Instagram Reels. It has NO narration, NO voice-over and NO captions: only picture and animation cut to a song, which the viewer adds from the platform library. Write the idea in language "${language}".
+Reply with ONLY a JSON object, no prose and no code fences:
+{
+  "topic": string, 40-90 words describing what the animation shows and how it feels, from opening image to last frame,
+  "styleId": integer, one id from the style list,
+  "mood": one of "sad", "energetic", "calm", "tense", "cheerful", "romantic", or null when the song's mood is too unclear to guess,
+  "reason": one sentence of at most 20 words on why the style fits
+}
+Rules:
+- The topic is the visual story or mood of the animation, not a lyric video; never quote lyrics.
+- It must be drawable in code on a 2D canvas: shapes, textures, motion and short labels; no realistic faces, hands or crowds as drawings.
+- Pick the style whose strengths fit the animated idea: motion graphics, bold typography or geometric styles for energetic songs; atmospheric or textured styles for calm and sad ones.
+- One strong direction beats a list of effects.`;
+}
+
+export function musicIdeaRequest({ song, artist, topic, mood, nicheName, styles }: MusicIdeaRequest): string {
+  const parts = [
+    `Song: "${song}" by ${artist}`,
+    mood ? `The user chose the mood: ${mood}.` : 'No mood chosen: suggest one when the song makes it clear, else null.',
+    nicheName ? `Channel: ${nicheName}. Keep the idea within its subject.` : 'No channel: any subject is fine.',
+    topic ? `Improve this draft topic. Keep its subject, sharpen the images and the order:\n${topic}` : 'Write a fresh topic.',
+    `Styles (id name, category):\n${styles.map((style) => `${style.id} ${style.name}${style.category ? `, ${style.category}` : ''}`).join('\n')}`
+  ];
+  return parts.join('\n\n');
 }
 
 export function setupSystem(hasVoices: boolean): string {

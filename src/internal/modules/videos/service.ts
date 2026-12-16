@@ -166,7 +166,7 @@ export async function createMusicVideo(input: CreateMusicInput): Promise<number>
     duration_s: duration,
     song_duration_s: songDuration,
     bpm,
-    sync_beats: input.syncBeats ? 1 : 0,
+    sync_beats: input.syncBeats && songFile !== null ? 1 : 0,
     mood: input.mood,
     topic: input.topic,
     source_link: input.sourceLink

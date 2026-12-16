@@ -61,6 +61,29 @@ export interface SetupSuggestion {
   reason: string | null;
 }
 
+/** Moods the music form offers; the suggestion must pick one of these or none. */
+export const MUSIC_MOODS = ['sad', 'energetic', 'calm', 'tense', 'cheerful', 'romantic'] as const;
+
+export interface MusicIdeaRequest {
+  song: string;
+  artist: string;
+  /** Current topic draft, empty for a fresh one. */
+  topic: string;
+  /** The mood the user already picked, if any. */
+  mood: string;
+  nicheName: string | null;
+  styles: StyleChoice[];
+  language: string;
+}
+
+export interface MusicIdea {
+  topic: string;
+  styleId: number;
+  styleName: string;
+  mood: string | null;
+  reason: string | null;
+}
+
 export interface TopicClassification {
   nicheId: number | null;
   newNiche: string | null;

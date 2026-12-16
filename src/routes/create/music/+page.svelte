@@ -41,12 +41,60 @@
   let syncBeats = $state(untrack(() => v.syncBeats ?? true));
   let hasFile = $state(false);
   let songSeconds = $state<number | null>(null);
+  // AI suggestion for topic, style and mood from the song's title and artist.
+  type Idea = { topic: string; styleId: number; styleName: string; mood: string | null; reason: string | null };
+  let aiBusy = $state(false);
+  let aiError = $state<string | null>(null);
+  let aiMeta = $state<string | null>(null);
+  let aiIdea = $state<Idea | null>(null);
   const channel = $derived(data.niches.find((niche) => String(niche.id) === nicheIdText) ?? null);
 
   /** A channel publishes on its platforms: keep the chosen preset when it is one of them, else take the first. */
   function presetForChannel(nicheId: string, current: string): string {
     const ids = (data.niches.find((niche) => String(niche.id) === nicheId)?.platform_ids ?? []).filter((id) => data.presets.some((p) => p.id === id));
     return !ids.length || ids.includes(Number(current)) ? current : String(ids[0]);
+  }
+
+  function applyIdea(idea: Idea) {
+    topicText = idea.topic;
+    styleIdText = String(idea.styleId);
+    if (idea.mood) moodText = idea.mood;
+  }
+
+  async function suggestIdea() {
+    aiBusy = true;
+    aiError = null;
+    aiIdea = null;
+    try {
+      const res = await fetch('/create/suggest', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'music',
+          song: songText,
+          artist: artistText,
+          topic: topicText,
+          mood: moodText,
+          nicheId: nicheIdText,
+          styleId: styleIdText
+        })
+      });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error ?? t('errors.assist.suggest'));
+      aiMeta = `${payload.provider} · ${payload.model} · ${payload.tokensIn}/${payload.tokensOut} ${t('common.token')}`;
+      const idea: Idea = { topic: payload.topic, styleId: payload.styleId, styleName: payload.styleName, mood: payload.mood ?? null, reason: payload.reason ?? null };
+      // An empty topic is filled at once; an existing draft is offered for approval before replacing it.
+      if (!topicText.trim()) {
+        applyIdea(idea);
+        aiMeta = `${aiMeta} · ${t('createMusic.suggestPicks', { style: idea.styleName, mood: idea.mood ? t(`createMusic.mood.${idea.mood}` as MessageKey) : t('createMusic.moodAuto') })}${idea.reason ? ` · ${idea.reason}` : ''}`;
+      } else {
+        aiIdea = idea;
+      }
+    } catch (e) {
+      aiError = e instanceof Error ? e.message : t('errors.assist.suggest');
+    } finally {
+      aiBusy = false;
+    }
   }
 
   /** Duration comes from the song file when the user has not typed one; capped by the studio setting. */
@@ -121,8 +169,29 @@
       </div>
 
       <div class="full">
+        <div class="field-head">
+          <label class="bx--label" for="topic">{t('createMusic.topic')}</label>
+          <Button kind="ghost" size="small" icon={ICONS['magic-wand']} type="button" disabled={aiBusy || !songText.trim() || !artistText.trim()} on:click={suggestIdea}>
+            {aiBusy ? t('videoNew.busy') : t('createMusic.suggestAI')}
+          </Button>
+        </div>
         <TextArea id="topic" name="topic" rows={4} bind:value={topicText}
-          labelText={t('createMusic.topic')} placeholder={t('createMusic.topicPlaceholder')} helperText={t('createMusic.topicHint')} />
+          labelText={t('createMusic.topic')} hideLabel placeholder={t('createMusic.topicPlaceholder')} helperText={t('createMusic.topicHint')} />
+        {#if aiError}
+          <InlineNotification kind="error" lowContrast hideCloseButton title={aiError} style="margin-top:8px" />
+        {:else if aiMeta}
+          <p class="small mute" aria-live="polite">{aiMeta}</p>
+        {/if}
+        {#if aiIdea}
+          <div class="ai-suggest" role="status">
+            <p style="margin:0 0 6px">{aiIdea.topic}</p>
+            <p class="small mute" style="margin:0 0 8px">{t('createMusic.suggestPicks', { style: aiIdea.styleName, mood: aiIdea.mood ? t(`createMusic.mood.${aiIdea.mood}` as MessageKey) : t('createMusic.moodAuto') })}{#if aiIdea.reason} · {aiIdea.reason}{/if}</p>
+            <div class="row">
+              <Button size="small" type="button" on:click={() => { if (aiIdea) applyIdea(aiIdea); aiIdea = null; }}>{t('videoNew.useSuggestion')}</Button>
+              <Button kind="ghost" size="small" type="button" on:click={() => (aiIdea = null)}>{t('videoNew.ignore')}</Button>
+            </div>
+          </div>
+        {/if}
       </div>
 
       <Select id="styleId" name="styleId" labelText={t('videoNew.style')} required bind:selected={styleIdText}>

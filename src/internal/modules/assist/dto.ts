@@ -1,7 +1,7 @@
 // Model replies are untrusted input: every field is bounded and every id must exist.
 import { AppError } from '../../shared/errors.ts';
 import type { Voice } from '../audio/model.ts';
-import type { NicheChoice, SetupRequest, SetupSuggestion, StyleChoice, TopicClassification, TopicRequest } from './model.ts';
+import { MUSIC_MOODS, type MusicIdea, type MusicIdeaRequest, type NicheChoice, type SetupRequest, type SetupSuggestion, type StyleChoice, type TopicClassification, type TopicRequest } from './model.ts';
 
 type Raw = Record<string, unknown>;
 
@@ -59,6 +59,22 @@ export function parseClassification(text: string, { niches }: TopicRequest): Top
     nicheId: niche?.id ?? null,
     newNiche,
     confidence: Math.min(1, Math.max(0, Number(raw.confidence) || 0)),
+    reason: line(raw.reason, 200) || null
+  };
+}
+
+export function parseMusicIdea(text: string, { styles }: Pick<MusicIdeaRequest, 'styles'>): MusicIdea {
+  const raw = parseObject(text);
+  const style = findStyle(styles, raw.styleId);
+  if (!style) throw new AppError('errors.model.styleMissing', { value: line(raw.styleId, 40) });
+  const topic = line(raw.topic, 900);
+  if (topic.length < 20) throw new AppError('errors.model.badStory');
+  const mood = line(raw.mood, 20).toLowerCase();
+  return {
+    topic,
+    styleId: style.id,
+    styleName: style.name,
+    mood: (MUSIC_MOODS as readonly string[]).includes(mood) ? mood : null,
     reason: line(raw.reason, 200) || null
   };
 }
