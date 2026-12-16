@@ -327,7 +327,7 @@ planner ─▶ plan.json ─┬─▶ pictures (studio)  ─┐
   `data/jobs`/`data/videos` still hold artefacts, instead of silently seeding a new one.
 - Only one worker may run: `data/worker.lock` holds its pid and a second worker exits.
 - Start the app with `bun run dev` and `bun run worker`. Restarting these through Orca's
-  service wrapper (`o2ctl services restart webkit-dev`) recreated `data/studio.db` in the
+  service wrapper (`o2ctl services restart <dev service>`) recreated `data/studio.db` in the
   worktree during testing; the plain commands keep the database intact.
 
 - Timing/music path, end to end without an LLM: a project with 13 cached narration

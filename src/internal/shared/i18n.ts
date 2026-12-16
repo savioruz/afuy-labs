@@ -3,14 +3,14 @@
 import { translate, type MessageKey, type MessageParams, type Translate } from '#lib/i18n/index.ts';
 import { asLocale, DEFAULT_LOCALE, type Locale } from '#lib/i18n/locales.ts';
 
-const holder = globalThis as typeof globalThis & { __webkitLocale?: Locale };
+const holder = globalThis as typeof globalThis & { __afuyLabsLocale?: Locale };
 
 export function serverLocale(): Locale {
-  return holder.__webkitLocale ?? DEFAULT_LOCALE;
+  return holder.__afuyLabsLocale ?? DEFAULT_LOCALE;
 }
 
 export function setServerLocale(value: unknown) {
-  holder.__webkitLocale = asLocale(value);
+  holder.__afuyLabsLocale = asLocale(value);
 }
 
 export function t(key: MessageKey, params?: MessageParams): string {

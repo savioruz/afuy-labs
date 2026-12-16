@@ -15,5 +15,5 @@ export interface Session {
   expires: Date;
 }
 
-export const SESSION_COOKIE = 'webkit_session';
+export const SESSION_COOKIE = 'afuy_labs_session';
 export const SESSION_DAYS = 30;

@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "opuscar-studio",
+      "name": "afuy-labs",
       "dependencies": {
         "@fontsource/ibm-plex-mono": "^5.2.6",
         "@fontsource/ibm-plex-sans": "^5.2.6",

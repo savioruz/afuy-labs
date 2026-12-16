@@ -139,8 +139,8 @@ function assertNotEmpty(db: DatabaseSync, existedBefore: boolean) {
 }
 
 // one connection per process (survives Vite HMR in dev)
-const g = globalThis as typeof globalThis & { __webkitDb?: DatabaseSync };
-export let db: DatabaseSync = (g.__webkitDb ??= open());
+const g = globalThis as typeof globalThis & { __afuyLabsDb?: DatabaseSync };
+export let db: DatabaseSync = (g.__afuyLabsDb ??= open());
 
 /**
  * Drop and reopen the connection. A long-lived reader can fall behind (or be left with a
@@ -151,8 +151,8 @@ export function reopenDb() {
   try {
     db.close();
   } catch {}
-  g.__webkitDb = open();
-  db = g.__webkitDb;
+  g.__afuyLabsDb = open();
+  db = g.__afuyLabsDb;
   return db;
 }
 
