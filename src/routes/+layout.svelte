@@ -17,7 +17,6 @@
     ProfileMenuItem,
     ProfileMenuList,
     SideNav,
-    SideNavDivider,
     SideNavItems,
     SideNavLink,
     SideNavMenu,
@@ -95,7 +94,7 @@
   </form>
   <form method="POST" action="/logout" bind:this={logoutForm} hidden></form>
 
-  <Header companyName="Afuy" platformName="Webkit" href="/" bind:isSideNavOpen>
+  <Header companyName="Afuy" platformName="Labs" href="/" bind:isSideNavOpen>
     <svelte:fragment slot="skipToContent"><SkipToContent /></svelte:fragment>
     <HeaderUtilities>
       <ProfileMenu iconDescription={data.user.username}>
@@ -131,8 +130,6 @@
           </SideNavLink>
         {/if}
       {/each}
-      <SideNavDivider />
-      <li class="nav-footer">{t('nav.footer')}</li>
     </SideNavItems>
   </SideNav>
 
@@ -144,7 +141,3 @@
 {:else}
   {@render children()}
 {/if}
-
-<style>
-  .nav-footer { list-style: none; padding: 8px 16px; font-size: 12px; line-height: 16px; color: var(--cds-text-helper, #6f6f6f); }
-</style>

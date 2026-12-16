@@ -1,4 +1,4 @@
-# Afuy Webkit
+# Afuy Labs
 
 Local studio for producing vertical shorts (9:16) in the styles of the
 [Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) library. Setup clones our fork,

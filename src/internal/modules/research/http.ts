@@ -4,7 +4,7 @@ import net from 'node:net';
 import { AppError } from '../../shared/errors.ts';
 import { t } from '../../shared/i18n.ts';
 
-export const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AfuyWebkit/0.2';
+export const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AfuyLabs/0.2';
 const TIMEOUT = 15_000;
 const PAGE_BYTES = 2_000_000;
 const IMAGE_BYTES = 12_000_000;

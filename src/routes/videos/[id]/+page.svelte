@@ -40,7 +40,7 @@
   const totalVoice = $derived(data.timeline?.duration ?? null);
 </script>
 
-<svelte:head><title>{video.title} · Afuy Webkit</title></svelte:head>
+<svelte:head><title>{video.title} · Afuy Labs</title></svelte:head>
 
 <Breadcrumb noTrailingSlash>
   <BreadcrumbItem href="/videos">{t('nav.videos')}</BreadcrumbItem>

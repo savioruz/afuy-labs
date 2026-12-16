@@ -14,9 +14,9 @@
 <div class="auth">
   <Tile class="auth-tile">
     <div class="auth-brand">
-      <span class="auth-mark" aria-hidden="true">AW</span>
+      <span class="auth-mark" aria-hidden="true">AL</span>
       <div>
-        <div class="auth-name">Afuy Webkit</div>
+        <div class="auth-name">Afuy Labs</div>
         <div class="auth-tagline">{t('nav.brand.tagline')}</div>
       </div>
       <span class="spacer"></span>

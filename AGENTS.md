@@ -1,4 +1,4 @@
-# Afuy Webkit
+# Afuy Labs
 
 Local SvelteKit 3 + SQLite studio that turns a brief into a narrated 9:16 short through the pinned Lemo-Opuscar bundle. README.md describes the features, the film harness and the pipeline; read it before changing behaviour.
 

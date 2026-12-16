@@ -1,4 +1,4 @@
-// Written by Afuy Webkit. Do not edit: the studio owns this file.
+// Written by Afuy Labs. Do not edit: the studio owns this file.
 // Draws the active cue on its own canvas above the film.
 // The layout half is pure (it takes a `measure` function) so it can be tested in Bun.
 

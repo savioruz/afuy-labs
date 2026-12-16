@@ -1,5 +1,5 @@
 #!/bin/sh
-# Afuy Webkit setup (Bun). Safe to re-run.
+# Afuy Labs setup (Bun). Safe to re-run.
 #   sh scripts/setup.sh
 # 1. clone the pinned Lemo-Opuscar bundle if missing
 # 2. install app dependencies with Bun

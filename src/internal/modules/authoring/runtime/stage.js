@@ -1,4 +1,4 @@
-// Written by Afuy Webkit. The studio owns this file: it loads the art direction and the
+// Written by Afuy Labs. The studio owns this file: it loads the art direction and the
 // scenes, gives each scene its window of the narration and draws transitions and captions.
 //   ?scene=<id>  load one scene only, so it can be checked before the others exist
 //   ?probe=1     collect errors for the checker instead of stopping the page

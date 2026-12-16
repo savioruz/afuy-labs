@@ -87,7 +87,7 @@ export function writeTiming(projectDir: string, { duration, lines }: Timeline, r
   };
   fs.writeFileSync(
     path.join(projectDir, 'timing.js'),
-    `// Written by Afuy Webkit. Do not edit: the studio rewrites it after the narration.\n${Object.entries(exported)
+    `// Written by Afuy Labs. Do not edit: the studio rewrites it after the narration.\n${Object.entries(exported)
       .map(([name, value]) => `export const ${name} = ${JSON.stringify(value, null, 2)};\n`)
       .join('')}`
   );
