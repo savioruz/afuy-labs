@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Icon from '#lib/components/Icon.svelte';
+  import { Breadcrumb, BreadcrumbItem, Button, Checkbox, FileUploaderButton, InlineNotification, Select, SelectItem, TextArea, TextInput, Tile } from 'carbon-components-svelte';
+  import { ICONS } from '#lib/icons.js';
   import PhotoInput from '#lib/components/PhotoInput.svelte';
   import { useT } from '#lib/i18n/context.ts';
   import type { MessageKey } from '#lib/i18n/index.ts';
@@ -21,6 +22,7 @@
     photos?: { id: string; url: string; caption: string }[];
   };
   const MOODS = ['sad', 'energetic', 'calm', 'tense', 'cheerful', 'romantic'] as const;
+  const MUSIC_ACCEPT = ['.mp3', '.wav', '.m4a', '.flac', '.ogg', 'audio/*'];
 
   let { data, form } = $props();
   const t = useT();
@@ -48,8 +50,8 @@
   }
 
   /** Duration comes from the song file when the user has not typed one; capped by the studio setting. */
-  function onSongFile(event: Event) {
-    const file = (event.currentTarget as HTMLInputElement).files?.[0] ?? null;
+  function onSongFile(files: readonly File[]) {
+    const file = files[0] ?? null;
     hasFile = Boolean(file);
     songSeconds = null;
     if (!file) return;
@@ -70,120 +72,101 @@
 
 <svelte:head><title>{t('createMusic.pageTitle')}</title></svelte:head>
 
-<div class="breadcrumb"><a href="/videos">{t('nav.create')}</a><span class="crumb-sep">/</span><span>{t('nav.create.music')}</span></div>
 <div class="page-head">
   <div class="titles">
+    <Breadcrumb noTrailingSlash style="margin-bottom:8px">
+      <BreadcrumbItem href="/videos">{t('nav.create')}</BreadcrumbItem>
+      <BreadcrumbItem isCurrentPage>{t('nav.create.music')}</BreadcrumbItem>
+    </Breadcrumb>
     <h1>{t('createMusic.title')}</h1>
     <p class="sub">{t('createMusic.sub')}</p>
   </div>
 </div>
 
 {#if data.styles.length === 0}
-  <div class="banner warn"><Icon name="warning--filled" /><div class="banner-body">{t('videoNew.noStyles')} <a href="/styles">{t('videoNew.syncLibrary')}</a></div></div>
+  <InlineNotification kind="warning" lowContrast hideCloseButton title={t('videoNew.noStyles')} style="margin-bottom:16px">
+    <a href="/styles">{t('videoNew.syncLibrary')}</a>
+  </InlineNotification>
 {/if}
 
-<form method="POST" enctype="multipart/form-data" class="card">
-  <input type="hidden" name="sourceLink" value={data.prefill.link} />
-  <div class="form-grid">
-    <div class="field">
-      <label for="song">{t('createMusic.song')}</label>
-      <input id="song" name="song" type="text" required maxlength="120" bind:value={songText} placeholder={t('createMusic.songPlaceholder')} />
-    </div>
-    <div class="field">
-      <label for="artist">{t('createMusic.artist')}</label>
-      <input id="artist" name="artist" type="text" required maxlength="120" bind:value={artistText} placeholder={t('createMusic.artistPlaceholder')} />
-    </div>
+<form method="POST" enctype="multipart/form-data">
+  <Tile>
+    <input type="hidden" name="sourceLink" value={data.prefill.link} />
+    <div class="form-grid">
+      <TextInput id="song" name="song" type="text" required maxlength={120} bind:value={songText}
+        labelText={t('createMusic.song')} placeholder={t('createMusic.songPlaceholder')} />
+      <TextInput id="artist" name="artist" type="text" required maxlength={120} bind:value={artistText}
+        labelText={t('createMusic.artist')} placeholder={t('createMusic.artistPlaceholder')} />
 
-    <div class="field full">
-      <label for="music">{t('createMusic.file')}</label>
-      <input id="music" name="music" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,audio/*" onchange={onSongFile} aria-describedby="music-hint" />
-      <span class="hint" id="music-hint">
-        {t('createMusic.fileHint')}
-        {#if songSeconds} · {t('createMusic.detected', { seconds: songSeconds.toFixed(1) })}{/if}
-      </span>
-    </div>
+      <div class="full">
+        <label class="bx--label" for="music">{t('createMusic.file')}</label>
+        <FileUploaderButton id="music" name="music" labelText={t('createMusic.file')} kind="tertiary" size="small"
+          accept={MUSIC_ACCEPT} files={[]} on:change={(event) => onSongFile(event.detail)} />
+        <p class="small mute" id="music-hint">
+          {t('createMusic.fileHint')}{#if songSeconds} · {t('createMusic.detected', { seconds: songSeconds.toFixed(1) })}{/if}
+        </p>
+      </div>
 
-    <div class="field">
-      <label for="duration">{t('createMusic.duration')}</label>
-      <input id="duration" name="duration" type="number" min="3" max="600" step="1" bind:value={durationText} oninput={() => (durationTouched = true)} />
-      <span class="hint">{t('createMusic.durationHint', { max: data.defaults.music_max_duration })}</span>
-    </div>
-    <div class="field">
-      <label for="mood">{t('createMusic.mood')}</label>
-      <select id="mood" name="mood" bind:value={moodText}>
-        <option value="">{t('createMusic.moodAuto')}</option>
-        {#each MOODS as mood}<option value={mood}>{t(`createMusic.mood.${mood}` as MessageKey)}</option>{/each}
-      </select>
-      <span class="hint">{t('createMusic.moodHint')}</span>
-    </div>
+      <TextInput id="duration" name="duration" type="number" min="3" max="600" step="1" value={durationText}
+        labelText={t('createMusic.duration')} helperText={t('createMusic.durationHint', { max: data.defaults.music_max_duration })}
+        on:input={(event) => { durationText = event.detail == null ? '' : String(event.detail); durationTouched = true; }} />
+      <Select id="mood" name="mood" labelText={t('createMusic.mood')} bind:selected={moodText} helperText={t('createMusic.moodHint')}>
+        <SelectItem value="" text={t('createMusic.moodAuto')} />
+        {#each MOODS as mood}<SelectItem value={mood} text={t(`createMusic.mood.${mood}` as MessageKey)} />{/each}
+      </Select>
 
-    <div class="field full">
-      <label class="check">
-        <input type="checkbox" name="syncBeats" bind:checked={syncBeats} disabled={!hasFile} />
-        <span>{t('createMusic.sync')}
-          <span class="hint">{hasFile ? t('createMusic.syncHint') : t('createMusic.syncLocked')}</span>
-        </span>
-      </label>
-    </div>
+      <div class="full">
+        <Checkbox name="syncBeats" labelText={t('createMusic.sync')} bind:checked={syncBeats} disabled={!hasFile}
+          helperText={hasFile ? t('createMusic.syncHint') : t('createMusic.syncLocked')} />
+      </div>
 
-    <div class="field full">
-      <label for="topic">{t('createMusic.topic')}</label>
-      <textarea id="topic" name="topic" style="min-height:110px" bind:value={topicText} placeholder={t('createMusic.topicPlaceholder')}></textarea>
-      <span class="hint">{t('createMusic.topicHint')}</span>
-    </div>
+      <div class="full">
+        <TextArea id="topic" name="topic" rows={4} bind:value={topicText}
+          labelText={t('createMusic.topic')} placeholder={t('createMusic.topicPlaceholder')} helperText={t('createMusic.topicHint')} />
+      </div>
 
-    <div class="field">
-      <label for="styleId">{t('videoNew.style')}</label>
-      <select id="styleId" name="styleId" required bind:value={styleIdText}>
+      <Select id="styleId" name="styleId" labelText={t('videoNew.style')} required bind:selected={styleIdText}>
         {#each data.styles as style}
-          <option value={String(style.id)}>{style.name}{style.category ? ` · ${style.category}` : ''}{style.requires_image_gen ? ' ✦' : ''}</option>
+          <SelectItem value={String(style.id)} text={`${style.name}${style.category ? ` · ${style.category}` : ''}${style.requires_image_gen ? ' ✦' : ''}`} />
         {/each}
-      </select>
-    </div>
-    <div class="field">
-      <label for="nicheId">{t('videoNew.niche')}</label>
-      <select id="nicheId" name="nicheId" bind:value={nicheIdText} onchange={() => (presetIdText = presetForChannel(nicheIdText, presetIdText))}>
-        <option value="">{t('videoNew.nicheAuto')}</option>
-        {#each data.niches as niche}
-          <option value={String(niche.id)}>{niche.name}{niche.handle ? ` · ${niche.handle}` : ''}</option>
-        {/each}
-      </select>
-      {#if channel?.description}<span class="hint">{channel.description}</span>{/if}
-    </div>
-    <div class="field">
-      <label for="presetId">{t('videoNew.preset')}</label>
-      <select id="presetId" name="presetId" required bind:value={presetIdText}>
+      </Select>
+
+      <div>
+        <Select id="nicheId" name="nicheId" labelText={t('videoNew.niche')} bind:selected={nicheIdText}
+          on:change={(event) => { presetIdText = presetForChannel((event.currentTarget as HTMLSelectElement).value, presetIdText); }}>
+          <SelectItem value="" text={t('videoNew.nicheAuto')} />
+          {#each data.niches as niche}
+            <SelectItem value={String(niche.id)} text={`${niche.name}${niche.handle ? ` · ${niche.handle}` : ''}`} />
+          {/each}
+        </Select>
+        {#if channel?.description}<p class="small mute">{channel.description}</p>{/if}
+      </div>
+      <Select id="presetId" name="presetId" labelText={t('videoNew.preset')} required bind:selected={presetIdText}>
         {#each data.presets as p}
-          <option value={String(p.id)}>{p.name} · {p.width}×{p.height} · {p.fps} fps</option>
+          <SelectItem value={String(p.id)} text={`${p.name} · ${p.width}×${p.height} · ${p.fps} fps`} />
         {/each}
-      </select>
+      </Select>
+
+      <PhotoInput initialSource={v.photoSource} initialPhotos={v.photos} />
+
+      <div class="full">
+        <Checkbox name="watermark" labelText={t('videoNew.watermark')} checked={v.watermark ?? true} disabled={!nicheIdText}
+          helperText={nicheIdText ? t('videoNew.watermarkHint') : t('videoNew.watermarkNoChannel')} />
+      </div>
+      <div class="full">
+        <Checkbox name="reviewMode" labelText={t('videoNew.review')} checked={v.reviewMode ?? data.defaults.review_mode}
+          helperText={t('videoNew.reviewHint')} />
+      </div>
     </div>
 
-    <PhotoInput initialSource={v.photoSource} initialPhotos={v.photos} />
+    {#if form?.error}
+      <InlineNotification kind="error" lowContrast hideCloseButton title={form.error} role="alert" style="margin-top:12px" />
+    {/if}
 
-    <div class="field full">
-      <label class="check">
-        <input type="checkbox" name="watermark" checked={v.watermark ?? true} disabled={!nicheIdText} />
-        <span>{t('videoNew.watermark')}
-          <span class="hint">{nicheIdText ? t('videoNew.watermarkHint') : t('videoNew.watermarkNoChannel')}</span>
-        </span>
-      </label>
+    <div class="row" style="margin-top:16px">
+      <Button type="submit" icon={ICONS['play--filled']}>{t('createMusic.submit')}</Button>
+      <Button kind="ghost" href="/videos">{t('common.cancel')}</Button>
+      <span class="mute small">{t('createMusic.footer')}</span>
     </div>
-    <div class="field full">
-      <label class="check">
-        <input type="checkbox" name="reviewMode" checked={v.reviewMode ?? data.defaults.review_mode} />
-        <span>{t('videoNew.review')}
-          <span class="hint">{t('videoNew.reviewHint')}</span>
-        </span>
-      </label>
-    </div>
-  </div>
-
-  {#if form?.error}<p class="error-note" style="margin-top:12px">{form.error}</p>{/if}
-
-  <div class="btn-row" style="margin-top:16px">
-    <button class="btn" type="submit"><Icon name="play--filled" /> {t('createMusic.submit')}</button>
-    <a class="btn ghost" href="/videos">{t('common.cancel')}</a>
-    <span class="mute small">{t('createMusic.footer')}</span>
-  </div>
+  </Tile>
 </form>

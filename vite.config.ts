@@ -1,5 +1,6 @@
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { optimizeCss, optimizeImports } from 'carbon-preprocess-svelte';
 import { defineConfig, loadEnv } from 'vite';
 
 // SvelteKit 3 takes its config here (svelte.config.js is no longer supported).
@@ -10,6 +11,7 @@ export default defineConfig(({ mode }) => {
     if (/^(STUDIO_|LEMO_|FFMPEG_)/.test(k)) process.env[k] ??= env[k];
   }
   return {
-    plugins: [sveltekit({ adapter: adapter() })]
+    // optimizeImports rewrites Carbon barrel imports (faster dev); optimizeCss drops unused Carbon CSS in builds.
+    plugins: [sveltekit({ adapter: adapter(), preprocess: [optimizeImports()] }), optimizeCss()]
   };
 });

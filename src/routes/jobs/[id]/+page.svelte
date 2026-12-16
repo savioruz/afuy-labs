@@ -1,8 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
-  import Icon from '#lib/components/Icon.svelte';
+  import {
+    Breadcrumb,
+    BreadcrumbItem,
+    Button,
+    InlineNotification,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+    Tile
+  } from 'carbon-components-svelte';
   import Tag from '#lib/components/Tag.svelte';
+  import { ICONS } from '#lib/icons.js';
   import { fmtDate, fmtDuration, money, truncate } from '#lib/format.js';
   import { useT } from '#lib/i18n/context.ts';
 
@@ -28,7 +41,10 @@
 
 <svelte:head><title>{t('job.pageTitle', { id: job.id })}</title></svelte:head>
 
-<div class="breadcrumb"><a href="/jobs">{t('nav.jobs')}</a><span class="crumb-sep">/</span><span>#{job.id}</span></div>
+<Breadcrumb noTrailingSlash style="margin-bottom:12px">
+  <BreadcrumbItem href="/jobs">{t('nav.jobs')}</BreadcrumbItem>
+  <BreadcrumbItem isCurrentPage>#{job.id}</BreadcrumbItem>
+</Breadcrumb>
 
 <div class="page-head">
   <div class="titles">
@@ -39,64 +55,74 @@
     </div>
   </div>
   <div class="page-actions">
-    {#if data.video}<a class="btn ghost" href="/videos/{data.video.id}">{t('job.openVideo')}</a>{/if}
+    {#if data.video}<Button href="/videos/{data.video.id}" kind="ghost">{t('job.openVideo')}</Button>{/if}
     {#if active || job.status === 'awaiting_review'}
-      <form method="POST" action="?/cancel"><button class="btn danger"><Icon name="close" /> {t('job.cancel')}</button></form>
+      <form method="POST" action="?/cancel"><Button type="submit" kind="danger" icon={ICONS.close}>{t('job.cancel')}</Button></form>
     {:else}
-      <form method="POST" action="?/retry"><button class="btn secondary"><Icon name="renew" /> {t('job.retry')}</button></form>
+      <form method="POST" action="?/retry"><Button type="submit" kind="secondary" icon={ICONS.renew}>{t('job.retry')}</Button></form>
     {/if}
   </div>
 </div>
 
-{#if form?.ok}<div class="banner ok" role="status"><Icon name="checkmark--filled" /><div class="banner-body">{form.ok}</div></div>{/if}
-{#if form?.error}<div class="banner error" role="alert"><Icon name="warning--filled" /><div class="banner-body">{form.error}</div></div>{/if}
-{#if job.error_safe}<div class="banner error" role="alert"><Icon name="error--filled" /><div class="banner-body error-note">{job.error_safe}</div></div>{/if}
+{#if form?.ok}<InlineNotification kind="success" lowContrast hideCloseButton subtitle={form.ok} />{/if}
+{#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton role="alert" subtitle={form.error} />{/if}
+{#if job.error_safe}
+  <InlineNotification kind="error" lowContrast hideCloseButton role="alert">
+    <svelte:fragment slot="subtitleChildren"><span style="white-space:pre-wrap">{job.error_safe}</span></svelte:fragment>
+  </InlineNotification>
+{/if}
 
 <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px" class="job-layout">
   <div>
-    <div class="panel">
-      <div class="panel-head"><h2>{t('job.logTitle')}</h2><span class="mute small">{t('job.noSecret')}</span></div>
+    <Tile>
+      <div class="tile-head"><h2>{t('job.logTitle')}</h2><span class="mute small">{t('job.noSecret')}</span></div>
       {#if job.log}
         <pre class="log">{job.log}</pre>
       {:else}
-        <div class="panel-body mute">{t('job.noLog')}</div>
+        <p class="mute" style="margin:0">{t('job.noLog')}</p>
       {/if}
-    </div>
+    </Tile>
 
-    <div class="panel" style="margin-top:16px">
-      <div class="panel-head"><h2>{t('job.stagesTitle')}</h2><span class="mute small">{t('job.recorded', { n: data.stages.length })}</span></div>
-      <div class="panel-body tight">
-        {#if data.stages.length === 0}
-          <div class="panel-body mute">{t('job.notStarted')}</div>
-        {:else}
-          <table class="data">
-            <thead><tr><th>{t('table.stage')}</th><th>{t('table.status')}</th><th>{t('table.duration')}</th><th>{t('table.started')}</th><th>{t('table.finished')}</th></tr></thead>
-            <tbody>
-              {#each data.stages as stage}
-                <tr>
-                  <td class="mono">{stage.name}</td>
-                  <td><Tag status={stage.status} /></td>
-                  <td class="mute nowrap">{fmtDuration(stage.duration_ms, data.locale)}</td>
-                  <td class="mute nowrap">{fmtDate(stage.started_at, data.locale)}</td>
-                  <td class="mute nowrap">{fmtDate(stage.finished_at, data.locale)}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        {/if}
-      </div>
-    </div>
+    <Tile style="margin-top:16px">
+      <div class="tile-head"><h2>{t('job.stagesTitle')}</h2><span class="mute small">{t('job.recorded', { n: data.stages.length })}</span></div>
+      {#if data.stages.length === 0}
+        <p class="mute" style="margin:0">{t('job.notStarted')}</p>
+      {:else}
+        <Table size="compact">
+          <TableHead>
+            <TableRow>
+              <TableHeader>{t('table.stage')}</TableHeader>
+              <TableHeader>{t('table.status')}</TableHeader>
+              <TableHeader>{t('table.duration')}</TableHeader>
+              <TableHeader>{t('table.started')}</TableHeader>
+              <TableHeader>{t('table.finished')}</TableHeader>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {#each data.stages as stage}
+              <TableRow>
+                <TableCell class="mono">{stage.name}</TableCell>
+                <TableCell><Tag status={stage.status} /></TableCell>
+                <TableCell class="mute nowrap">{fmtDuration(stage.duration_ms, data.locale)}</TableCell>
+                <TableCell class="mute nowrap">{fmtDate(stage.started_at, data.locale)}</TableCell>
+                <TableCell class="mute nowrap">{fmtDate(stage.finished_at, data.locale)}</TableCell>
+              </TableRow>
+            {/each}
+          </TableBody>
+        </Table>
+      {/if}
+    </Tile>
 
     {#if payload.feedback}
-      <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>{t('job.feedbackTitle')}</h2></div>
-        <div class="panel-body"><p style="margin:0;white-space:pre-wrap">{payload.feedback}</p></div>
-      </div>
+      <Tile style="margin-top:16px">
+        <div class="tile-head"><h2>{t('job.feedbackTitle')}</h2></div>
+        <p style="margin:0;white-space:pre-wrap">{payload.feedback}</p>
+      </Tile>
     {/if}
   </div>
 
   <aside class="stack">
-    <div class="card">
+    <Tile>
       <table class="kv">
       <tbody>
         <tr><th>{t('job.meta.video')}</th><td>{#if data.video}<a href="/videos/{data.video.id}">{truncate(data.video.title, 40)}</a>{:else}—{/if}</td></tr>
@@ -105,10 +131,10 @@
         <tr><th>{t('job.meta.finished')}</th><td>{fmtDate(job.finished_at, data.locale)}</td></tr>
       </tbody>
       </table>
-    </div>
+    </Tile>
 
     {#if data.stats}
-      <div class="card">
+      <Tile>
         <h3 style="margin-bottom:8px">{t('job.usage.title')}</h3>
         <table class="kv">
         <tbody>
@@ -120,11 +146,11 @@
           <tr><th>{t('job.usage.memory')}</th><td>{data.stats.mem_mb ?? '—'} MB</td></tr>
         </tbody>
         </table>
-      </div>
+      </Tile>
     {/if}
 
     {#if toolchain}
-      <div class="card">
+      <Tile>
         <h3 style="margin-bottom:8px">{t('job.toolchainTitle')}</h3>
         <p class="mono small" style="margin:0 0 6px">{t('job.commit', { value: toolchain.commit ?? '?' })}</p>
         <ul class="list-clean">
@@ -132,11 +158,13 @@
             <li><span class="mono small">{key}</span><span class="mute small">{value}</span></li>
           {/each}
         </ul>
-      </div>
+      </Tile>
     {/if}
   </aside>
 </div>
 
 <style>
+  .tile-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tile-head h2 { font-size: 16px; }
   @media (max-width: 1000px) { .job-layout { grid-template-columns: 1fr !important; } }
 </style>

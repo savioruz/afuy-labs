@@ -1,6 +1,23 @@
 <script lang="ts">
+  import {
+    Button,
+    EmptyState,
+    Link,
+    Tab,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableHeader,
+    TableRow,
+    Tabs,
+    TextInput,
+    Tile
+  } from 'carbon-components-svelte';
   import Icon from '#lib/components/Icon.svelte';
   import Tag from '#lib/components/Tag.svelte';
+  import { ICONS } from '#lib/icons.js';
   import { fmtDate, money, truncate } from '#lib/format.js';
   import { useT } from '#lib/i18n/context.ts';
   import type { MessageKey } from '#lib/i18n/index.ts';
@@ -26,43 +43,52 @@
     <h1>{t('videos.title')}</h1>
     <p class="sub">{t('videos.sub')}</p>
   </div>
-  <div class="page-actions"><a class="btn" href="/create/topic"><Icon name="add" /> {t('dashboard.newShort')}</a></div>
+  <div class="page-actions"><Button href="/create/topic" icon={ICONS.add}>{t('dashboard.newShort')}</Button></div>
 </div>
 
-<div class="tabs">
-  {#each tabs as [key, labelKey]}
-    <a class="tab" class:active={data.status === key} href="/videos{key === 'all' ? '' : `?status=${key}`}">
+<Tabs navigation aria-label={t('nav.videos')} selectedId="videos-tab-{data.status}">
+  {#each tabs as [key, labelKey] (key)}
+    <Tab id="videos-tab-{key}" href="/videos{key === 'all' ? '' : `?status=${key}`}">
       {t(labelKey)}{#if data.counts[key] ?? (key === 'all' ? data.total : 0)}<span class="mute"> ({key === 'all' ? data.total : data.counts[key]})</span>{/if}
-    </a>
+    </Tab>
   {/each}
-</div>
+</Tabs>
 
-<form method="GET" class="card" style="margin-bottom:16px">
-  <div class="field-row">
+<Tile style="margin:16px 0">
+  <form method="GET" class="field-row">
     <input type="hidden" name="status" value={data.status} />
-    <div class="field" style="flex:1 1 260px">
-      <label for="q">{t('videos.searchLabel')}</label>
-      <input id="q" name="q" type="search" value={data.q} placeholder={t('videos.searchPlaceholder')} />
+    <div style="flex:1 1 260px">
+      <TextInput id="q" name="q" type="search" labelText={t('videos.searchLabel')} value={data.q} placeholder={t('videos.searchPlaceholder')} />
     </div>
-    <button class="btn ghost">{t('common.search')}</button>
-    {#if data.q}<a class="mute small" href="/videos?status={data.status}">{t('common.reset')}</a>{/if}
-  </div>
-</form>
+    <Button type="submit" kind="ghost">{t('common.search')}</Button>
+    {#if data.q}<Link href="/videos?status={data.status}" size="sm">{t('common.reset')}</Link>{/if}
+  </form>
+</Tile>
 
 {#if data.videos.length === 0}
-  <div class="empty">
-    <h3>{data.total === 0 ? t('videos.emptyTitle') : t('videos.emptyFilteredTitle')}</h3>
-    <p>{data.total === 0 ? t('videos.emptyBody') : t('videos.emptyFilteredBody')}</p>
-    {#if data.total === 0}<a class="btn" href="/create/topic">{t('videos.first')}</a>{/if}
-  </div>
+  <EmptyState
+    titleText={data.total === 0 ? t('videos.emptyTitle') : t('videos.emptyFilteredTitle')}
+    subtitleText={data.total === 0 ? t('videos.emptyBody') : t('videos.emptyFilteredBody')}
+  >
+    {#if data.total === 0}<Button href="/create/topic">{t('videos.first')}</Button>{/if}
+  </EmptyState>
 {:else}
-  <div class="table-wrap">
-    <table class="data">
-      <thead><tr><th>{t('table.video')}</th><th>{t('table.status')}</th><th>{t('table.style')}</th><th>{t('table.format')}</th><th>{t('table.cost')}</th><th>{t('table.created')}</th></tr></thead>
-      <tbody>
+  <TableContainer>
+    <Table>
+      <TableHead>
+        <TableRow>
+          <TableHeader>{t('table.video')}</TableHeader>
+          <TableHeader>{t('table.status')}</TableHeader>
+          <TableHeader>{t('table.style')}</TableHeader>
+          <TableHeader>{t('table.format')}</TableHeader>
+          <TableHeader>{t('table.cost')}</TableHeader>
+          <TableHeader>{t('table.created')}</TableHeader>
+        </TableRow>
+      </TableHead>
+      <TableBody>
         {#each data.videos as video}
-          <tr>
-            <td>
+          <TableRow>
+            <TableCell>
               <div class="row" style="gap:10px;flex-wrap:nowrap">
                 {#if video.poster_path}
                   <img class="thumb portrait" src="/files/{video.poster_path}" alt="" loading="lazy" />
@@ -74,15 +100,15 @@
                   <div class="mute small">{truncate(video.brief, 80)}</div>
                 </span>
               </div>
-            </td>
-            <td><Tag status={video.status} /></td>
-            <td class="mute">{video.style_name}<div class="mono small">v{video.style_version_no}</div></td>
-            <td class="mute nowrap">{video.width}×{video.height}<div class="small">{video.fps} fps · {video.settings.duration_s ?? '—'} s</div></td>
-            <td class="nowrap">{money(video.cost_estimate)}</td>
-            <td class="mute nowrap">{fmtDate(video.created_at, data.locale)}</td>
-          </tr>
+            </TableCell>
+            <TableCell><Tag status={video.status} /></TableCell>
+            <TableCell class="mute">{video.style_name}<div class="mono small">v{video.style_version_no}</div></TableCell>
+            <TableCell class="mute nowrap">{video.width}×{video.height}<div class="small">{video.fps} fps · {video.settings.duration_s ?? '—'} s</div></TableCell>
+            <TableCell class="nowrap">{money(video.cost_estimate)}</TableCell>
+            <TableCell class="mute nowrap">{fmtDate(video.created_at, data.locale)}</TableCell>
+          </TableRow>
         {/each}
-      </tbody>
-    </table>
-  </div>
+      </TableBody>
+    </Table>
+  </TableContainer>
 {/if}

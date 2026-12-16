@@ -971,6 +971,7 @@ const en: Record<keyof typeof id, string> = {
   'niches.field.logo': 'Logo (optional)',
   'niches.field.logoHint': 'PNG, JPG or WebP, up to 2 MB, shortest side at least 64 px. Shown beside the channel name on the end card of its videos.',
   'niches.field.currentLogo': 'Current logo',
+  'niches.field.chooseLogo': 'Choose logo file',
   'niches.field.removeLogo': 'Remove logo',
   'niches.save': 'Save channel',
   'niches.create': 'Create channel',

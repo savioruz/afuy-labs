@@ -1,5 +1,23 @@
 <script lang="ts">
-  import Icon from '#lib/components/Icon.svelte';
+  import {
+    Breadcrumb,
+    BreadcrumbItem,
+    Button,
+    InlineNotification,
+    Select,
+    SelectItem,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+    Tag,
+    TextArea,
+    TextInput,
+    Tile
+  } from 'carbon-components-svelte';
+  import { ICONS } from '#lib/icons.js';
   import { fmtDate } from '#lib/format.js';
   import { useT } from '#lib/i18n/context.ts';
 
@@ -11,7 +29,10 @@
 
 <svelte:head><title>{t('styles.detailTitle', { name: style.name })}</title></svelte:head>
 
-<div class="breadcrumb"><a href="/styles">{t('nav.styles')}</a><span class="crumb-sep">/</span><span>{style.name}</span></div>
+<Breadcrumb noTrailingSlash style="margin-bottom:12px">
+  <BreadcrumbItem href="/styles">{t('nav.styles')}</BreadcrumbItem>
+  <BreadcrumbItem isCurrentPage>{style.name}</BreadcrumbItem>
+</Breadcrumb>
 
 <div class="page-head">
   <div class="titles">
@@ -21,124 +42,114 @@
     </p>
   </div>
   <div class="page-actions">
-    {#if style.requires_image_gen}<span class="tag yellow">{t('styles.needsImageGen')}</span>{/if}
+    {#if style.requires_image_gen}<Tag type="warm-gray">{t('styles.needsImageGen')}</Tag>{/if}
   </div>
 </div>
 
-{#if form?.ok}<div class="banner ok" role="status"><Icon name="checkmark--filled" /><div class="banner-body">{form.ok}</div></div>{/if}
-{#if form?.error}<div class="banner error" role="alert"><Icon name="warning--filled" /><div class="banner-body">{form.error}</div></div>{/if}
+{#if form?.ok}<InlineNotification kind="success" lowContrast hideCloseButton subtitle={form.ok} />{/if}
+{#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton role="alert" subtitle={form.error} />{/if}
 
 <div style="display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;margin-top:16px" class="style-layout">
   <div>
-    <div class="panel">
-      <div class="panel-head">
+    <Tile>
+      <div class="tile-head">
         <h2>STYLE.md</h2>
         {#if active}<span class="mute small mono">{active.content_ref}</span>{/if}
       </div>
-      <div class="panel-body tight">
-        {#if data.content}
-          <pre class="doc" style="border:0;max-height:560px">{data.content}</pre>
-        {:else}
-          <div class="panel-body mute">{t('styles.noContent')}</div>
-        {/if}
-      </div>
-    </div>
+      {#if data.content}
+        <pre class="doc" style="max-height:560px">{data.content}</pre>
+      {:else}
+        <p class="mute" style="margin:0">{t('styles.noContent')}</p>
+      {/if}
+    </Tile>
 
-    <div class="panel" style="margin-top:16px">
-      <div class="panel-head"><h2>{t('styles.history')}</h2><span class="mute small">{t('common.versions', { n: data.versions.length })}</span></div>
-      <div class="panel-body tight">
-        <div class="table-wrap" style="border:0">
-          <table class="data">
-            <thead><tr><th>{t('table.version')}</th><th>{t('table.note')}</th><th>{t('table.time')}</th><th>{t('table.source')}</th><th></th></tr></thead>
-            <tbody>
-              {#each data.versions as version}
-                <tr>
-                  <td class="mono nowrap">
-                    v{version.version_no}
-                    {#if version.id === active?.id}<span class="tag blue" style="margin-left:6px">{t('styles.active')}</span>{/if}
-                  </td>
-                  <td>{version.change_note || '—'}</td>
-                  <td class="mute nowrap">{fmtDate(version.created_at, data.locale)}</td>
-                  <td class="mute nowrap">{version.source_version_no ? t('styles.fromVersion', { version: version.source_version_no }) : '—'}</td>
-                  <td class="actions">
-                    <div class="btn-row" style="justify-content:flex-end">
-                      {#if version.id !== active?.id}
-                        <form method="POST" action="?/activate">
-                          <input type="hidden" name="versionId" value={version.id} />
-                          <button class="btn ghost xs">{t('styles.activate')}</button>
-                        </form>
-                        <form method="POST" action="?/rollback">
-                          <input type="hidden" name="versionId" value={version.id} />
-                          <button class="btn ghost xs">{t('styles.rollback')}</button>
-                        </form>
-                      {/if}
-                    </div>
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
+    <Tile style="margin-top:16px">
+      <div class="tile-head"><h2>{t('styles.history')}</h2><span class="mute small">{t('common.versions', { n: data.versions.length })}</span></div>
+      <Table size="compact">
+        <TableHead>
+          <TableRow>
+            <TableHeader>{t('table.version')}</TableHeader>
+            <TableHeader>{t('table.note')}</TableHeader>
+            <TableHeader>{t('table.time')}</TableHeader>
+            <TableHeader>{t('table.source')}</TableHeader>
+            <TableHeader></TableHeader>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {#each data.versions as version}
+            <TableRow>
+              <TableCell class="mono nowrap">
+                v{version.version_no}
+                {#if version.id === active?.id}<Tag type="blue" size="sm" style="margin-left:6px">{t('styles.active')}</Tag>{/if}
+              </TableCell>
+              <TableCell>{version.change_note || '—'}</TableCell>
+              <TableCell class="mute nowrap">{fmtDate(version.created_at, data.locale)}</TableCell>
+              <TableCell class="mute nowrap">{version.source_version_no ? t('styles.fromVersion', { version: version.source_version_no }) : '—'}</TableCell>
+              <TableCell style="text-align:right;white-space:nowrap">
+                {#if version.id !== active?.id}
+                  <form method="POST" action="?/activate" class="inline-form">
+                    <input type="hidden" name="versionId" value={version.id} />
+                    <Button type="submit" kind="ghost" size="small">{t('styles.activate')}</Button>
+                  </form>
+                  <form method="POST" action="?/rollback" class="inline-form">
+                    <input type="hidden" name="versionId" value={version.id} />
+                    <Button type="submit" kind="ghost" size="small">{t('styles.rollback')}</Button>
+                  </form>
+                {/if}
+              </TableCell>
+            </TableRow>
+          {/each}
+        </TableBody>
+      </Table>
+    </Tile>
+
+    <Tile style="margin-top:16px">
+      <div class="tile-head"><h2>{t('styles.compare')}</h2></div>
+      <form method="GET" class="field-row">
+        <div style="flex:1 1 160px">
+          <Select id="a" name="a" labelText={t('styles.from')} selected={data.aId ?? undefined}>
+            {#each data.versions as version}<SelectItem value={version.id} text="v{version.version_no} · {version.change_note || '—'}" />{/each}
+          </Select>
         </div>
-      </div>
-    </div>
+        <div style="flex:1 1 160px">
+          <Select id="b" name="b" labelText={t('styles.to')} selected={data.bId ?? undefined}>
+            {#each data.versions as version}<SelectItem value={version.id} text="v{version.version_no} · {version.change_note || '—'}" />{/each}
+          </Select>
+        </div>
+        <Button type="submit" kind="ghost">{t('styles.diff')}</Button>
+      </form>
+      {#if data.diff}
+        <div class="diff" style="margin-top:12px">
+          {#each data.diff as row}
+            <div class="diff-row {row.type}">
+              <span class="n">{row.aNo ?? ''}</span>
+              <span class="n">{row.bNo ?? ''}</span>
+              <span class="text">{row.text}</span>
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <p class="mute small" style="margin:12px 0 0">{t('styles.diffHint')}</p>
+      {/if}
+    </Tile>
 
-    <div class="panel" style="margin-top:16px">
-      <div class="panel-head"><h2>{t('styles.compare')}</h2></div>
-      <div class="panel-body">
-        <form method="GET" class="field-row">
-          <div class="field">
-            <label for="a">{t('styles.from')}</label>
-            <select id="a" name="a">
-              {#each data.versions as version}<option value={version.id} selected={version.id === data.aId}>v{version.version_no} · {version.change_note || '—'}</option>{/each}
-            </select>
-          </div>
-          <div class="field">
-            <label for="b">{t('styles.to')}</label>
-            <select id="b" name="b">
-              {#each data.versions as version}<option value={version.id} selected={version.id === data.bId}>v{version.version_no} · {version.change_note || '—'}</option>{/each}
-            </select>
-          </div>
-          <button class="btn ghost">{t('styles.diff')}</button>
-        </form>
-        {#if data.diff}
-          <div class="diff" style="margin-top:12px">
-            {#each data.diff as row}
-              <div class="diff-row {row.type}">
-                <span class="n">{row.aNo ?? ''}</span>
-                <span class="n">{row.bNo ?? ''}</span>
-                <span class="text">{row.text}</span>
-              </div>
-            {/each}
-          </div>
-        {:else}
-          <p class="mute small" style="margin:12px 0 0">{t('styles.diffHint')}</p>
-        {/if}
-      </div>
-    </div>
-
-    <div class="panel" style="margin-top:16px">
-      <div class="panel-head"><h2>{t('styles.saveNew')}</h2><span class="mute small">{t('styles.saveNewHint')}</span></div>
-      <div class="panel-body">
-        <form method="POST" action="?/save">
-          <div class="field">
-            <label for="content">{t('styles.contentLabel')}</label>
-            <textarea id="content" name="content" class="code" style="min-height:280px" spellcheck="false">{data.content}</textarea>
-          </div>
-          <div class="field" style="margin-top:12px">
-            <label for="note">{t('styles.noteLabel')}</label>
-            <input id="note" name="note" type="text" placeholder={t('styles.notePlaceholder')} required />
-          </div>
-          <p style="margin-top:12px"><button class="btn"><Icon name="edit" /> {t('styles.saveVersion')}</button></p>
-        </form>
-      </div>
-    </div>
+    <Tile style="margin-top:16px">
+      <div class="tile-head"><h2>{t('styles.saveNew')}</h2><span class="mute small">{t('styles.saveNewHint')}</span></div>
+      <form method="POST" action="?/save">
+        <TextArea id="content" name="content" labelText={t('styles.contentLabel')} value={data.content ?? ''} rows={14} spellcheck="false" style="font-family:var(--mono);font-size:12px" />
+        <div style="margin-top:12px">
+          <TextInput id="note" name="note" labelText={t('styles.noteLabel')} placeholder={t('styles.notePlaceholder')} required />
+        </div>
+        <p style="margin-top:12px"><Button type="submit" icon={ICONS.edit}>{t('styles.saveVersion')}</Button></p>
+      </form>
+    </Tile>
   </div>
 
   <aside>
     {#if data.hasPoster}
       <img class="poster" src="/styles/{style.id}/poster" alt={t('styles.posterAlt', { name: style.name })} style="max-width:100%;margin-bottom:12px" />
     {/if}
-    <div class="card">
+    <Tile>
       <table class="kv">
       <tbody>
         <tr><th>{t('styles.meta.slug')}</th><td class="mono">{style.slug}</td></tr>
@@ -150,11 +161,13 @@
         <tr><th>{t('styles.meta.synced')}</th><td>{fmtDate(style.synced_at, data.locale)}</td></tr>
       </tbody>
       </table>
-    </div>
+    </Tile>
     <p class="mute small" style="margin-top:12px">{t('styles.footnote')}</p>
   </aside>
 </div>
 
 <style>
+  .tile-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tile-head h2 { font-size: 16px; }
   @media (max-width: 900px) { .style-layout { grid-template-columns: 1fr !important; } }
 </style>

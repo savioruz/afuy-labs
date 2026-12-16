@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Icon from '#lib/components/Icon.svelte';
+  import { Breadcrumb, BreadcrumbItem, Button, Checkbox, FileUploaderButton, InlineNotification, Select, SelectItem, TextArea, TextInput, Tile } from 'carbon-components-svelte';
+  import { ICONS } from '#lib/icons.js';
   import PhotoInput from '#lib/components/PhotoInput.svelte';
   import { useT } from '#lib/i18n/context.ts';
   type FormValues = {
@@ -119,7 +120,10 @@
 
 <svelte:head><title>{t('videoNew.pageTitle')}</title></svelte:head>
 
-<div class="breadcrumb"><a href="/videos">{t('nav.videos')}</a><span class="crumb-sep">/</span><span>{t('videoNew.breadcrumb')}</span></div>
+<Breadcrumb noTrailingSlash style="margin-bottom:12px">
+  <BreadcrumbItem href="/videos">{t('nav.videos')}</BreadcrumbItem>
+  <BreadcrumbItem isCurrentPage>{t('videoNew.breadcrumb')}</BreadcrumbItem>
+</Breadcrumb>
 <div class="page-head">
   <div class="titles">
     <h1>{t('videoNew.title')}</h1>
@@ -128,160 +132,132 @@
 </div>
 
 {#if data.styles.length === 0}
-  <div class="banner warn">
-    <Icon name="warning--filled" />
-    <div class="banner-body">{t('videoNew.noStyles')} <a href="/styles">{t('videoNew.syncLibrary')}</a></div>
-  </div>
+  <InlineNotification kind="warning" lowContrast hideCloseButton title={t('videoNew.noStyles')} style="margin-bottom:16px">
+    <a href="/styles">{t('videoNew.syncLibrary')}</a>
+  </InlineNotification>
 {/if}
 
-<form method="POST" enctype="multipart/form-data" class="card">
-  {#if data.prefill?.topicId}
-    <input type="hidden" name="topicId" value={data.prefill.topicId} />
-  {/if}
-  {#if data.prefill?.topicId}
-    <div class="banner" style="margin-bottom:16px">
-      <Icon name="information" />
-      <div class="banner-body">{t('videoNew.fromTopic', { id: data.prefill.topicId })}</div>
-    </div>
-  {/if}
-  <div class="field full" style="margin-bottom:16px">
-    <div class="field-head">
-      <label for="topic">{t('videoNew.topic')}</label>
-      <button class="btn ghost xs" type="button" onclick={fillFromTopic} disabled={autoBusy}>
-        <Icon name="magic-wand" size={16} /> {autoBusy ? t('videoNew.busy') : t('videoNew.autoFill')}
-      </button>
-    </div>
-    <input id="topic" name="topic" type="text" bind:value={topicText}
-      placeholder={t('videoNew.topicPlaceholder')} />
-    <span class="hint">{t('videoNew.topicHint')}</span>
-    {#if autoError}
-      <p class="error-note" role="alert" style="margin:0">{autoError}</p>
-    {:else if autoResult}
-      <div class="ai-suggest" role="status">
-        <p style="margin:0 0 4px">{t('videoNew.autoResult', { style: autoResult.styleName ?? '—', niche: autoResult.nicheName ?? '—', duration: durationText, language: languageText, voice: autoResult.voiceLabel ?? t('video.meta.voiceDefault') })}</p>
-        {#if autoResult.reason}<p class="mute small" style="margin:0">{autoResult.reason}</p>{/if}
-      </div>
+<Tile>
+  <form method="POST" enctype="multipart/form-data">
+    {#if data.prefill?.topicId}
+      <input type="hidden" name="topicId" value={data.prefill.topicId} />
+      <InlineNotification kind="info" lowContrast hideCloseButton title={t('videoNew.fromTopic', { id: data.prefill.topicId })} style="margin-bottom:16px" />
     {/if}
-  </div>
 
-  <div class="form-grid">
-    <div class="field full">
-      <label for="title">{t('videoNew.titleLabel')}</label>
-      <input id="title" name="title" type="text" required minlength="3" maxlength="120" bind:value={titleText} placeholder={t('videoNew.titlePlaceholder')} />
-    </div>
-    <div class="field full">
+    <div class="full" style="margin-bottom:16px">
       <div class="field-head">
-        <label for="brief">{t('videoNew.briefLabel')}</label>
-        <button class="btn ghost xs" type="button" onclick={suggest} disabled={aiBusy}>
-          <Icon name="idea" size={16} /> {aiBusy ? t('videoNew.busy') : t('videoNew.suggestAI')}
-        </button>
+        <label class="bx--label" for="topic">{t('videoNew.topic')}</label>
+        <Button kind="ghost" size="small" icon={ICONS['magic-wand']} type="button" disabled={autoBusy} on:click={fillFromTopic}>
+          {autoBusy ? t('videoNew.busy') : t('videoNew.autoFill')}
+        </Button>
       </div>
-      <textarea id="brief" name="brief" required minlength="10" style="min-height:140px" bind:value={briefText}
-        placeholder={t('videoNew.briefPlaceholder')}></textarea>
-      <span class="hint">{t('videoNew.briefHint')}</span>
-      {#if aiError}
-        <p class="error-note" role="alert" style="margin:0">{aiError}</p>
-      {:else if aiMeta}
-        <span class="hint" aria-live="polite">{aiMeta}</span>
-      {/if}
-      {#if aiSuggestion}
+      <TextInput id="topic" name="topic" labelText={t('videoNew.topic')} hideLabel bind:value={topicText}
+        placeholder={t('videoNew.topicPlaceholder')} helperText={t('videoNew.topicHint')} />
+      {#if autoError}
+        <InlineNotification kind="error" lowContrast hideCloseButton title={autoError} style="margin-top:8px" />
+      {:else if autoResult}
         <div class="ai-suggest" role="status">
-          <p style="margin:0 0 8px">{aiSuggestion}</p>
-          <div class="btn-row">
-            <button class="btn sm" type="button" onclick={() => { briefText = aiSuggestion ?? ''; aiSuggestion = null; }}>{t('videoNew.useSuggestion')}</button>
-            <button class="btn ghost sm" type="button" onclick={() => { aiSuggestion = null; }}>{t('videoNew.ignore')}</button>
-          </div>
+          <p style="margin:0 0 4px">{t('videoNew.autoResult', { style: autoResult.styleName ?? '—', niche: autoResult.nicheName ?? '—', duration: durationText, language: languageText, voice: autoResult.voiceLabel ?? t('video.meta.voiceDefault') })}</p>
+          {#if autoResult.reason}<p class="mute small" style="margin:0">{autoResult.reason}</p>{/if}
         </div>
       {/if}
     </div>
 
-    <div class="field">
-      <label for="styleId">{t('videoNew.style')}</label>
-      <select id="styleId" name="styleId" required bind:value={styleIdText}>
+    <div class="form-grid">
+      <div class="full">
+        <TextInput id="title" name="title" labelText={t('videoNew.titleLabel')} required minlength={3} maxlength={120}
+          bind:value={titleText} placeholder={t('videoNew.titlePlaceholder')} />
+      </div>
+      <div class="full">
+        <div class="field-head">
+          <label class="bx--label" for="brief">{t('videoNew.briefLabel')}</label>
+          <Button kind="ghost" size="small" icon={ICONS.idea} type="button" disabled={aiBusy} on:click={suggest}>
+            {aiBusy ? t('videoNew.busy') : t('videoNew.suggestAI')}
+          </Button>
+        </div>
+        <TextArea id="brief" name="brief" labelText={t('videoNew.briefLabel')} hideLabel required minlength={10} rows={6}
+          bind:value={briefText} placeholder={t('videoNew.briefPlaceholder')} helperText={t('videoNew.briefHint')} />
+        {#if aiError}
+          <InlineNotification kind="error" lowContrast hideCloseButton title={aiError} style="margin-top:8px" />
+        {:else if aiMeta}
+          <p class="small mute" aria-live="polite">{aiMeta}</p>
+        {/if}
+        {#if aiSuggestion}
+          <div class="ai-suggest" role="status">
+            <p style="margin:0 0 8px">{aiSuggestion}</p>
+            <div class="row">
+              <Button size="small" type="button" on:click={() => { briefText = aiSuggestion ?? ''; aiSuggestion = null; }}>{t('videoNew.useSuggestion')}</Button>
+              <Button kind="ghost" size="small" type="button" on:click={() => { aiSuggestion = null; }}>{t('videoNew.ignore')}</Button>
+            </div>
+          </div>
+        {/if}
+      </div>
+
+      <Select id="styleId" name="styleId" labelText={t('videoNew.style')} required bind:selected={styleIdText}>
         {#each data.styles as style}
-          <option value={String(style.id)}>
-            {style.name}{style.category ? ` · ${style.category}` : ''}{style.requires_image_gen ? ' ✦' : ''}
-          </option>
+          <SelectItem value={String(style.id)} text={`${style.name}${style.category ? ` · ${style.category}` : ''}${style.requires_image_gen ? ' ✦' : ''}`} />
         {/each}
-      </select>
-    </div>
-    <div class="field">
-      <label for="nicheId">{t('videoNew.niche')}</label>
-      <select id="nicheId" name="nicheId" bind:value={nicheIdText} onchange={() => (presetIdText = presetForChannel(nicheIdText, presetIdText))}>
-        <option value="">{t('videoNew.nicheAuto')}</option>
-        {#each data.niches as niche}
-          <option value={String(niche.id)}>{niche.name}{niche.handle ? ` · ${niche.handle}` : ''}</option>
-        {/each}
-      </select>
-      {#if channel?.description}
-        <span class="hint">{channel.description}</span>
-      {:else if newNicheText && !nicheIdText}
-        <span class="hint">{t('videoNew.newNicheHint', { name: newNicheText })} <a href="/niches">{t('videoNew.openChannels')}</a></span>
-      {:else}
-        <span class="hint">{t('videoNew.nicheEmptyHint')}</span>
-      {/if}
-    </div>
+      </Select>
 
-    <div class="field">
-      <label for="presetId">{t('videoNew.preset')}</label>
-      <select id="presetId" name="presetId" required bind:value={presetIdText}>
+      <div>
+        <Select id="nicheId" name="nicheId" labelText={t('videoNew.niche')} bind:selected={nicheIdText}
+          on:change={(event) => { presetIdText = presetForChannel((event.currentTarget as HTMLSelectElement).value, presetIdText); }}>
+          <SelectItem value="" text={t('videoNew.nicheAuto')} />
+          {#each data.niches as niche}
+            <SelectItem value={String(niche.id)} text={`${niche.name}${niche.handle ? ` · ${niche.handle}` : ''}`} />
+          {/each}
+        </Select>
+        {#if channel?.description}
+          <p class="small mute">{channel.description}</p>
+        {:else if newNicheText && !nicheIdText}
+          <p class="small mute">{t('videoNew.newNicheHint', { name: newNicheText })} <a href="/niches">{t('videoNew.openChannels')}</a></p>
+        {:else}
+          <p class="small mute">{t('videoNew.nicheEmptyHint')}</p>
+        {/if}
+      </div>
+
+      <Select id="presetId" name="presetId" labelText={t('videoNew.preset')} required bind:selected={presetIdText}>
         {#each data.presets as p}
-          <option value={String(p.id)}>
-            {p.name} · {p.width}×{p.height} · {p.fps} fps
-          </option>
+          <SelectItem value={String(p.id)} text={`${p.name} · ${p.width}×${p.height} · ${p.fps} fps`} />
         {/each}
-      </select>
+      </Select>
+
+      <TextInput id="duration" name="duration" type="number" min="5" max="600" step="1" required
+        labelText={t('videoNew.duration')} value={durationText} helperText={t('videoNew.durationHint')}
+        on:input={(event) => (durationText = event.detail == null ? '' : String(event.detail))} />
+      <TextInput id="language" name="language" type="text" labelText={t('videoNew.language')}
+        bind:value={languageText} placeholder="id, en, zh…" helperText={t('videoNew.languageHint')} />
+
+      <TextInput id="voice" name="voice" type="text" labelText={t('videoNew.voice')}
+        bind:value={voiceText} placeholder={t('videoNew.voicePlaceholder')} helperText={t('videoNew.voiceHint')} />
+      <div>
+        <label class="bx--label" for="music">{t('videoNew.music')}</label>
+        <FileUploaderButton id="music" name="music" labelText={t('videoNew.music')} kind="tertiary" size="small"
+          accept={['.mp3', '.wav', '.m4a', '.flac', '.ogg', 'audio/*']} />
+        <p class="small mute">{t('videoNew.musicHint')}</p>
+      </div>
+
+      <div class="full">
+        <PhotoInput initialSource={v.photoSource} initialPhotos={v.photos} />
+      </div>
+
+      <div class="full">
+        <Checkbox id="watermark" name="watermark" labelText={t('videoNew.watermark')}
+          helperText={nicheIdText ? t('videoNew.watermarkHint') : t('videoNew.watermarkNoChannel')}
+          checked={v.watermark ?? true} disabled={!nicheIdText} />
+      </div>
+      <div class="full">
+        <Checkbox id="reviewMode" name="reviewMode" labelText={t('videoNew.review')}
+          helperText={t('videoNew.reviewHint')} checked={v.reviewMode ?? data.defaults.review_mode} />
+      </div>
     </div>
 
-    <div class="field">
-      <label for="duration">{t('videoNew.duration')}</label>
-      <input id="duration" name="duration" type="number" min="5" max="600" step="1" bind:value={durationText} required />
-      <span class="hint">{t('videoNew.durationHint')}</span>
+    {#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton title={form.error} style="margin-top:12px" />{/if}
+
+    <div class="row" style="margin-top:16px">
+      <Button type="submit" icon={ICONS['play--filled']}>{t('videoNew.submit')}</Button>
+      <Button href="/videos" kind="ghost">{t('common.cancel')}</Button>
+      <span class="mute small">{t('videoNew.footer')}</span>
     </div>
-    <div class="field">
-      <label for="language">{t('videoNew.language')}</label>
-      <input id="language" name="language" type="text" bind:value={languageText} placeholder="id, en, zh…" />
-      <span class="hint">{t('videoNew.languageHint')}</span>
-    </div>
-
-    <div class="field">
-      <label for="voice">{t('videoNew.voice')}</label>
-      <input id="voice" name="voice" type="text" bind:value={voiceText} placeholder={t('videoNew.voicePlaceholder')} />
-      <span class="hint">{t('videoNew.voiceHint')}</span>
-    </div>
-    <div class="field">
-      <label for="music">{t('videoNew.music')}</label>
-      <input id="music" name="music" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,audio/*" />
-      <span class="hint">{t('videoNew.musicHint')}</span>
-    </div>
-
-    <PhotoInput initialSource={v.photoSource} initialPhotos={v.photos} />
-
-    <div class="field full">
-      <label class="check">
-        <input type="checkbox" name="watermark" checked={v.watermark ?? true} disabled={!nicheIdText} />
-        <span>{t('videoNew.watermark')}
-          <span class="hint">{nicheIdText ? t('videoNew.watermarkHint') : t('videoNew.watermarkNoChannel')}</span>
-        </span>
-      </label>
-    </div>
-    <div class="field full">
-      <label class="check">
-        <input type="checkbox" name="reviewMode" checked={v.reviewMode ?? data.defaults.review_mode} />
-        <span>{t('videoNew.review')}
-          <span class="hint">{t('videoNew.reviewHint')}</span>
-        </span>
-      </label>
-    </div>
-  </div>
-
-  {#if form?.error}<p class="error-note" style="margin-top:12px">{form.error}</p>{/if}
-
-  <div class="btn-row" style="margin-top:16px">
-    <button class="btn" type="submit"><Icon name="play--filled" /> {t('videoNew.submit')}</button>
-    <a class="btn ghost" href="/videos">{t('common.cancel')}</a>
-    <span class="mute small">{t('videoNew.footer')}</span>
-  </div>
-</form>
-
-
+  </form>
+</Tile>

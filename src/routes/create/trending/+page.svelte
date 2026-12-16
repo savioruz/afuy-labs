@@ -1,5 +1,6 @@
 <script lang="ts">
-  import Icon from '#lib/components/Icon.svelte';
+  import { Breadcrumb, BreadcrumbItem, Button, EmptyState, InlineNotification, Select, SelectItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, Tile } from 'carbon-components-svelte';
+  import { ICONS } from '#lib/icons.js';
   import { useT } from '#lib/i18n/context.ts';
   import type { MessageKey } from '#lib/i18n/index.ts';
 
@@ -23,45 +24,41 @@
 
 <svelte:head><title>{t('trending.pageTitle')}</title></svelte:head>
 
-<div class="breadcrumb"><a href="/videos">{t('nav.create')}</a><span class="crumb-sep">/</span><span>{t('nav.create.trending')}</span></div>
 <div class="page-head">
   <div class="titles">
+    <Breadcrumb noTrailingSlash style="margin-bottom:8px">
+      <BreadcrumbItem href="/videos">{t('nav.create')}</BreadcrumbItem>
+      <BreadcrumbItem isCurrentPage>{t('nav.create.trending')}</BreadcrumbItem>
+    </Breadcrumb>
     <h1>{t('trending.title')}</h1>
     <p class="sub">{t('trending.sub')}</p>
   </div>
   <div class="page-actions">
-    <a class="btn ghost" href="/settings/trending"><Icon name="settings" /> {t('trending.settings')}</a>
+    <Button kind="ghost" href="/settings/trending" icon={ICONS.settings}>{t('trending.settings')}</Button>
   </div>
 </div>
 
-{#if form?.ok}<div class="banner ok" role="status"><Icon name="checkmark--filled" /><div class="banner-body">{form.ok}</div></div>{/if}
-{#if form?.error}<div class="banner error" role="alert"><Icon name="warning--filled" /><div class="banner-body">{form.error}</div></div>{/if}
+{#if form?.ok}<InlineNotification kind="success" lowContrast hideCloseButton title={form.ok} style="margin-bottom:16px" />{/if}
+{#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton title={form.error} role="alert" style="margin-bottom:16px" />{/if}
 
-<form method="GET" class="card" style="margin-bottom:16px">
-  <div class="field-row">
-    <div class="field">
-      <label for="date">{t('trending.date')}</label>
-      <select id="date" name="date">
-        {#each data.dates as day}<option value={day} selected={day === data.date}>{day}</option>{/each}
-      </select>
+<Tile style="margin-bottom:16px">
+  <form method="GET">
+    <div class="field-row" style="align-items:flex-end">
+      <Select id="date" name="date" labelText={t('trending.date')} selected={data.date} style="flex:0 1 200px">
+        {#each data.dates as day}<SelectItem value={day} text={day} />{/each}
+      </Select>
+      <Select id="platform" name="platform" labelText={t('trending.platform')} selected={data.platform ?? ''} style="flex:0 1 200px">
+        <SelectItem value="" text={t('trending.allPlatforms')} />
+        <SelectItem value="tiktok" text="TikTok" />
+        <SelectItem value="youtube" text="YouTube" />
+      </Select>
+      <Select id="channel" name="channel" labelText={t('trending.channel')} selected={data.channelId ? String(data.channelId) : ''} style="flex:0 1 260px">
+        <SelectItem value="" text={t('trending.allChannels')} />
+        {#each data.channels as channel}<SelectItem value={String(channel.id)} text={channel.name} />{/each}
+      </Select>
+      <Button kind="ghost" type="submit">{t('common.apply')}</Button>
     </div>
-    <div class="field">
-      <label for="platform">{t('trending.platform')}</label>
-      <select id="platform" name="platform">
-        <option value="">{t('trending.allPlatforms')}</option>
-        <option value="tiktok" selected={data.platform === 'tiktok'}>TikTok</option>
-        <option value="youtube" selected={data.platform === 'youtube'}>YouTube</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="channel">{t('trending.channel')}</label>
-      <select id="channel" name="channel">
-        <option value="">{t('trending.allChannels')}</option>
-        {#each data.channels as channel}<option value={String(channel.id)} selected={channel.id === data.channelId}>{channel.name}</option>{/each}
-      </select>
-    </div>
-    <button class="btn ghost">{t('common.apply')}</button>
-  </div>
+  </form>
   <p class="mute small" style="margin:10px 0 0">
     {#if data.lastFetch}
       {t('settings.trending.last', { at: fmt(data.lastFetch.started_at), purpose: data.lastFetch.purpose, items: data.lastFetch.items })}
@@ -69,83 +66,102 @@
       {t('trending.emptyHint')}
     {/if}
   </p>
-</form>
+</Tile>
 
 {#if data.songs.length === 0 && data.topics.length === 0}
-  <div class="empty">
-    <h3>{t('trending.emptyTitle')}</h3>
-    <p>{t('trending.emptyBody')}</p>
-    <a class="btn" href="/settings/trending">{t('trending.settings')}</a>
-  </div>
+  <Tile>
+    <EmptyState titleText={t("trending.emptyTitle")} subtitleText={t("trending.emptyBody")}>
+      <Button href="/settings/trending">{t('trending.settings')}</Button>
+    </EmptyState>
+  </Tile>
 {:else}
   <section class="section" style="margin-top:0">
     <div class="section-head"><h2>{t('trending.songsTitle')}</h2><span class="mute small">{t('trending.songsHint')}</span></div>
     {#if data.songs.length === 0}
-      <div class="empty" style="padding:24px"><p style="margin:0">{t('trending.noSongs')}</p></div>
+      <Tile><p class="mute" style="margin:0">{t('trending.noSongs')}</p></Tile>
     {:else}
-      <div class="table-wrap">
-        <table class="data">
-          <thead><tr><th>#</th><th>{t('trending.song')}</th><th>{t('trending.platform')}</th><th>{t('trending.channel')}</th><th>{t('trending.duration')}</th><th></th></tr></thead>
-          <tbody>
+      <TableContainer>
+        <Table size="compact">
+          <TableHead>
+            <TableRow>
+              <TableHeader>#</TableHeader>
+              <TableHeader>{t('trending.song')}</TableHeader>
+              <TableHeader>{t('trending.platform')}</TableHeader>
+              <TableHeader>{t('trending.channel')}</TableHeader>
+              <TableHeader>{t('trending.duration')}</TableHeader>
+              <TableHeader />
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {#each data.songs as trend}
-              <tr>
-                <td class="mono">{trend.rank ?? '—'}</td>
-                <td>
+              <TableRow>
+                <TableCell class="mono">{trend.rank ?? '—'}</TableCell>
+                <TableCell>
                   <b>{trend.title}</b>
                   <div class="mute small">{trend.author ?? '—'}{#if trend.link} · <a href={trend.link} target="_blank" rel="noreferrer">{t('trending.open')}</a>{/if}</div>
-                </td>
-                <td><span class="tag {trend.platform === 'youtube' ? 'red' : 'gray'}">{trend.platform === 'youtube' ? 'YouTube' : 'TikTok'}</span></td>
-                <td class="mute">{trend.channel_name ?? '—'}</td>
-                <td class="mute nowrap">{trend.duration_s ? `${trend.duration_s} s` : '—'}</td>
-                <td class="actions">
-                  <a class="btn secondary xs" href={musicLink(trend)}><Icon name="video" /> {t('trending.makeMusic')}</a>
-                </td>
-              </tr>
+                </TableCell>
+                <TableCell><Tag type={trend.platform === 'youtube' ? 'red' : 'gray'} size="sm">{trend.platform === 'youtube' ? 'YouTube' : 'TikTok'}</Tag></TableCell>
+                <TableCell class="mute">{trend.channel_name ?? '—'}</TableCell>
+                <TableCell class="mute nowrap">{trend.duration_s ? `${trend.duration_s} s` : '—'}</TableCell>
+                <TableCell style="text-align:right;white-space:nowrap">
+                  <Button kind="secondary" size="small" href={musicLink(trend)} icon={ICONS.video}>{t('trending.makeMusic')}</Button>
+                </TableCell>
+              </TableRow>
             {/each}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </TableContainer>
     {/if}
   </section>
 
   <section class="section">
     <div class="section-head"><h2>{t('trending.topicsTitle')}</h2><span class="mute small">{t('trending.topicsHint')}</span></div>
     {#if data.topics.length === 0}
-      <div class="empty" style="padding:24px"><p style="margin:0">{t('trending.noTopics')}</p></div>
+      <Tile><p class="mute" style="margin:0">{t('trending.noTopics')}</p></Tile>
     {:else}
-      <div class="table-wrap">
-        <table class="data">
-          <thead><tr><th>#</th><th>{t('trending.item')}</th><th>{t('trending.kind')}</th><th>{t('trending.platform')}</th><th>{t('trending.channel')}</th><th>{t('trending.plays')}</th><th></th></tr></thead>
-          <tbody>
+      <TableContainer>
+        <Table size="compact">
+          <TableHead>
+            <TableRow>
+              <TableHeader>#</TableHeader>
+              <TableHeader>{t('trending.item')}</TableHeader>
+              <TableHeader>{t('trending.kind')}</TableHeader>
+              <TableHeader>{t('trending.platform')}</TableHeader>
+              <TableHeader>{t('trending.channel')}</TableHeader>
+              <TableHeader>{t('trending.plays')}</TableHeader>
+              <TableHeader />
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {#each data.topics as trend}
-              <tr>
-                <td class="mono">{trend.rank ?? '—'}</td>
-                <td>
+              <TableRow>
+                <TableCell class="mono">{trend.rank ?? '—'}</TableCell>
+                <TableCell>
                   <div>{trend.title}</div>
                   <div class="mute small">{trend.author ? `@${trend.author}` : trend.query}{#if trend.link} · <a href={trend.link} target="_blank" rel="noreferrer">{t('trending.open')}</a>{/if}</div>
-                </td>
-                <td><span class="tag gray">{t(`trending.kind.${trend.kind}` as MessageKey)}</span></td>
-                <td><span class="tag {trend.platform === 'youtube' ? 'red' : 'gray'}">{trend.platform === 'youtube' ? 'YouTube' : 'TikTok'}</span></td>
-                <td class="mute">{trend.channel_name ?? '—'}</td>
-                <td class="mute nowrap">{plays(trend.plays)}</td>
-                <td class="actions">
-                  {#if trend.used_at}<span class="tag green" style="margin-right:8px">{t('trending.used')}</span>{/if}
-                  <div class="btn-row" style="justify-content:flex-end">
+                </TableCell>
+                <TableCell><Tag type="gray" size="sm">{t(`trending.kind.${trend.kind}` as MessageKey)}</Tag></TableCell>
+                <TableCell><Tag type={trend.platform === 'youtube' ? 'red' : 'gray'} size="sm">{trend.platform === 'youtube' ? 'YouTube' : 'TikTok'}</Tag></TableCell>
+                <TableCell class="mute">{trend.channel_name ?? '—'}</TableCell>
+                <TableCell class="mute nowrap">{plays(trend.plays)}</TableCell>
+                <TableCell style="text-align:right;white-space:nowrap">
+                  {#if trend.used_at}<span style="margin-right:8px"><Tag type="green" size="sm">{t('trending.used')}</Tag></span>{/if}
+                  <div class="row" style="justify-content:flex-end;gap:4px;flex-wrap:nowrap">
                     <form method="POST" action={action('saveTopic')} class="inline-form">
                       <input type="hidden" name="id" value={trend.id} />
-                      <button class="btn ghost xs"><Icon name="archive" /> {t('trending.saveInbox')}</button>
+                      <Button kind="ghost" size="small" type="submit" icon={ICONS.archive}>{t('trending.saveInbox')}</Button>
                     </form>
                     <form method="POST" action={action('createVideo')} class="inline-form">
                       <input type="hidden" name="id" value={trend.id} />
-                      <button class="btn secondary xs"><Icon name="video" /> {t('trending.createVideo')}</button>
+                      <Button kind="secondary" size="small" type="submit" icon={ICONS.video}>{t('trending.createVideo')}</Button>
                     </form>
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             {/each}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
+      </TableContainer>
     {/if}
   </section>
 {/if}

@@ -1,8 +1,9 @@
-import { redirect, type Actions, type ServerLoad } from '@sveltejs/kit';
+import { fail, isRedirect, redirect, type Actions, type ServerLoad } from '@sveltejs/kit';
 import { analyzeLink, createTopicFromLink } from '../modules/links/service.ts';
 import { listNiches } from '../modules/niches/repository.ts';
 import { getSettings } from '../modules/settings/repository.ts';
 import { t } from '../shared/i18n.ts';
+import { messageOf } from '../shared/errors.ts';
 import { respond } from './respond.ts';
 
 export const load = (({ url }) => ({
@@ -13,11 +14,16 @@ export const load = (({ url }) => ({
 const read = async (request: Request) => Object.fromEntries(await request.formData());
 
 export const actions = {
-  analyze: ({ request }) =>
-    respond(async () => {
-      const { url } = await read(request);
+  analyze: async ({ request }) => {
+    const { url } = await read(request);
+    try {
       return { analysis: await analyzeLink(String(url ?? ''), getSettings().default_language) };
-    }),
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      // Keep the pasted link in the form so the user can edit it after a failed read.
+      return fail(400, { error: messageOf(error), url: String(url ?? '') });
+    }
+  },
 
   saveInbox: ({ request }) =>
     respond(async () => {

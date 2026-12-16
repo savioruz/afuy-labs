@@ -1,7 +1,23 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
-  import Icon from '#lib/components/Icon.svelte';
+  import {
+    Breadcrumb,
+    BreadcrumbItem,
+    Button,
+    EmptyState,
+    InlineNotification,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableHeader,
+    TableRow,
+    TextArea,
+    Tile
+  } from 'carbon-components-svelte';
+  import { Archive, CheckmarkFilled, Close, Download, Edit, Renew, TrashCan } from 'carbon-icons-svelte';
   import Tag from '#lib/components/Tag.svelte';
   import { fmtDate, fmtDuration, money, truncate } from '#lib/format.js';
   import { useT } from '#lib/i18n/context.ts';
@@ -26,7 +42,10 @@
 
 <svelte:head><title>{video.title} · Afuy Webkit</title></svelte:head>
 
-<div class="breadcrumb"><a href="/videos">{t('nav.videos')}</a><span class="crumb-sep">/</span><span>{truncate(video.title, 60)}</span></div>
+<Breadcrumb noTrailingSlash>
+  <BreadcrumbItem href="/videos">{t('nav.videos')}</BreadcrumbItem>
+  <BreadcrumbItem isCurrentPage>{truncate(video.title, 60)}</BreadcrumbItem>
+</Breadcrumb>
 
 <div class="page-head">
   <div class="titles">
@@ -38,26 +57,22 @@
   </div>
   <div class="page-actions">
     {#if canPlay}
-      <a class="btn secondary" href="/files/{video.output_path}" download><Icon name="download" /> {t('video.download')}</a>
+      <Button kind="secondary" icon={Download} href="/files/{video.output_path}" download>{t('video.download')}</Button>
     {/if}
     {#if isActive}
-      <form method="POST" action="?/cancel"><button class="btn danger"><Icon name="close" /> {t('video.cancel')}</button></form>
+      <form method="POST" action="?/cancel" class="inline-form"><Button type="submit" kind="danger" icon={Close}>{t('video.cancel')}</Button></form>
     {/if}
   </div>
 </div>
 
-{#if form?.ok}<div class="banner ok" role="status"><Icon name="checkmark--filled" /><div class="banner-body">{form.ok}</div></div>{/if}
-{#if form?.error}<div class="banner error" role="alert"><Icon name="warning--filled" /><div class="banner-body">{form.error}</div></div>{/if}
-{#if video.error_safe}<div class="banner error" role="alert"><Icon name="error--filled" /><div class="banner-body"><b>{t('video.jobFailed')}</b><div class="error-note">{video.error_safe}</div></div></div>{/if}
+{#if form?.ok}<InlineNotification kind="success" lowContrast hideCloseButton title={form.ok} />{/if}
+{#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton role="alert" title={form.error} />{/if}
+{#if video.error_safe}<InlineNotification kind="error" lowContrast hideCloseButton role="alert" title={t('video.jobFailed')} subtitle={video.error_safe} />{/if}
 
 {#if video.status === 'awaiting_review'}
-  <div class="banner warn" role="status">
-    <Icon name="information" />
-    <div class="banner-body">
-      <b>{t('video.awaitingTitle')}</b> {t('video.awaitingBody')}
-      <span class="mute small">{t('video.awaitingJob', { id: latest?.id ?? '' })}</span>
-    </div>
-  </div>
+  <InlineNotification kind="warning" lowContrast hideCloseButton title={t('video.awaitingTitle')} subtitle={t('video.awaitingBody')}>
+    <span class="mute small">{t('video.awaitingJob', { id: latest?.id ?? '' })}</span>
+  </InlineNotification>
 {/if}
 
 <div style="display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;margin-top:16px" class="video-layout">
@@ -69,141 +84,134 @@
         </video>
       </div>
     {:else if data.previews.length}
-      <div class="panel">
-        <div class="panel-head"><h2>{t('video.storyboardTitle')}</h2><span class="mute small">{t('video.storyboardHint')}</span></div>
-        <div class="panel-body">
-          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-            {#each data.previews as preview}
-              <a href={preview.url} target="_blank" rel="noreferrer"><img class="video-still" src={preview.url} alt={t('video.stillAlt', { file: preview.file })} loading="lazy" /></a>
-            {/each}
-          </div>
+      <Tile>
+        <div class="tile-head"><h2>{t('video.storyboardTitle')}</h2><span class="mute small">{t('video.storyboardHint')}</span></div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+          {#each data.previews as preview}
+            <a href={preview.url} target="_blank" rel="noreferrer"><img class="video-still" src={preview.url} alt={t('video.stillAlt', { file: preview.file })} loading="lazy" /></a>
+          {/each}
         </div>
-      </div>
+      </Tile>
     {:else}
-      <div class="empty">
-        <h3>{isActive ? t('video.runningTitle') : t('video.noOutputTitle')}</h3>
-        <p>{isActive ? t('video.runningBody') : video.error_safe ?? t('video.noOutputBody')}</p>
-      </div>
+      <EmptyState
+        titleText={isActive ? t('video.runningTitle') : t('video.noOutputTitle')}
+        subtitleText={isActive ? t('video.runningBody') : video.error_safe ?? t('video.noOutputBody')}
+      />
     {/if}
 
     {#if video.status === 'awaiting_review'}
-      <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>{t('video.decisionTitle')}</h2></div>
-        <div class="panel-body">
-          <div class="btn-row">
-            <form method="POST" action="?/resume"><button class="btn"><Icon name="checkmark--filled" /> {t('video.approveContinue')}</button></form>
-          </div>
-          <hr class="divider" />
-          <form method="POST" action="?/requestChanges">
-            <div class="field">
-              <label for="note">{t('video.requestRevision')}</label>
-              <textarea id="note" name="note" placeholder={t('video.notePlaceholder')}></textarea>
-            </div>
-            <p style="margin-top:8px"><button class="btn ghost"><Icon name="edit" /> {t('video.sendRevision')}</button></p>
-          </form>
-        </div>
-      </div>
+      <Tile class="video-tile">
+        <div class="tile-head"><h2>{t('video.decisionTitle')}</h2></div>
+        <form method="POST" action="?/resume"><Button type="submit" icon={CheckmarkFilled}>{t('video.approveContinue')}</Button></form>
+        <form method="POST" action="?/requestChanges" class="revision">
+          <TextArea id="note" name="note" labelText={t('video.requestRevision')} placeholder={t('video.notePlaceholder')} />
+          <p style="margin-top:8px"><Button type="submit" kind="ghost" icon={Edit}>{t('video.sendRevision')}</Button></p>
+        </form>
+      </Tile>
     {/if}
 
     {#if video.status === 'ready_for_review'}
-      <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>{t('video.reviewTitle')}</h2></div>
-        <div class="panel-body">
-          <div class="btn-row">
-            <form method="POST" action="?/approve"><button class="btn"><Icon name="checkmark--filled" /> {t('video.approve')}</button></form>
-            <form method="POST" action="?/archive"><button class="btn ghost"><Icon name="archive" /> {t('video.archive')}</button></form>
-          </div>
-          <hr class="divider" />
-          <form method="POST" action="?/requestChanges">
-            <div class="field">
-              <label for="note">{t('video.requestAgainLabel')}</label>
-              <textarea id="note" name="note" placeholder={t('video.requestAgainPlaceholder')}></textarea>
-            </div>
-            <p style="margin-top:8px"><button class="btn ghost"><Icon name="renew" /> {t('video.requestAgain')}</button></p>
-          </form>
+      <Tile class="video-tile">
+        <div class="tile-head"><h2>{t('video.reviewTitle')}</h2></div>
+        <div class="row" style="gap:8px">
+          <form method="POST" action="?/approve"><Button type="submit" icon={CheckmarkFilled}>{t('video.approve')}</Button></form>
+          <form method="POST" action="?/archive"><Button type="submit" kind="ghost" icon={Archive}>{t('video.archive')}</Button></form>
         </div>
-      </div>
+        <form method="POST" action="?/requestChanges" class="revision">
+          <TextArea id="note" name="note" labelText={t('video.requestAgainLabel')} placeholder={t('video.requestAgainPlaceholder')} />
+          <p style="margin-top:8px"><Button type="submit" kind="ghost" icon={Renew}>{t('video.requestAgain')}</Button></p>
+        </form>
+      </Tile>
     {/if}
 
     {#if ['failed', 'cancelled', 'changes_requested'].includes(video.status)}
-      <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>{t('video.retryTitle')}</h2></div>
-        <div class="panel-body">
-          <p class="mute small" style="margin-top:0">{t('video.retryBody')}</p>
-          <form method="POST" action="?/retry"><button class="btn"><Icon name="renew" /> {t('video.requeue')}</button></form>
-        </div>
-      </div>
+      <Tile class="video-tile">
+        <div class="tile-head"><h2>{t('video.retryTitle')}</h2></div>
+        <p class="mute small" style="margin:0 0 12px">{t('video.retryBody')}</p>
+        <form method="POST" action="?/retry"><Button type="submit" icon={Renew}>{t('video.requeue')}</Button></form>
+      </Tile>
     {/if}
 
     {#if audioLines.length}
-      <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>{t('video.narrationTitle')}</h2><span class="mute small">{t('video.linesSummary', { n: audioLines.length })}{totalVoice ? ` · ${totalVoice.toFixed(1)} s` : ''}</span></div>
-        <div class="panel-body">
-          {#each audioLines as line}
-            <div class="audio-line">
-              <span class="t">{line.start.toFixed(1)}–{line.end.toFixed(1)}</span>
-              <span>{line.text}</span>
-            </div>
-          {/each}
-        </div>
-      </div>
+      <Tile class="video-tile">
+        <div class="tile-head"><h2>{t('video.narrationTitle')}</h2><span class="mute small">{t('video.linesSummary', { n: audioLines.length })}{totalVoice ? ` · ${totalVoice.toFixed(1)} s` : ''}</span></div>
+        {#each audioLines as line}
+          <div class="audio-line">
+            <span class="t">{line.start.toFixed(1)}–{line.end.toFixed(1)}</span>
+            <span>{line.text}</span>
+          </div>
+        {/each}
+      </Tile>
     {/if}
 
-    <div class="panel" style="margin-top:16px">
-      <div class="panel-head"><h2>{t('video.jobHistoryTitle')}</h2></div>
-      <div class="panel-body tight">
-        <div class="table-wrap" style="border:0">
-          <table class="data">
-            <thead><tr><th>{t('table.job')}</th><th>{t('table.status')}</th><th>{t('table.stage')}</th><th>{t('table.attempt')}</th><th>{t('table.cost')}</th><th>{t('table.created')}</th><th></th></tr></thead>
-            <tbody>
-              {#each data.jobs as job}
-                <tr>
-                  <td class="mono"><a href="/jobs/{job.id}">#{job.id}</a></td>
-                  <td><Tag status={job.status} /></td>
-                  <td class="mono">{job.stage ?? '—'}</td>
-                  <td class="mute">{job.attempt}</td>
-                  <td class="mute">{money(job.cost_estimate)}</td>
-                  <td class="mute nowrap">{fmtDate(job.created_at, data.locale)}</td>
-                  <td class="actions">
-                    {#if ['failed', 'cancelled'].includes(job.status) && !isActive}
-                      <form method="POST" action="?/retryJob">
-                        <input type="hidden" name="jobId" value={job.id} />
-                        <button class="btn ghost xs"><Icon name="renew" size={16} /> {t('video.continueJob')}</button>
-                      </form>
-                    {/if}
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-      </div>
+    <div class="video-block">
+      <TableContainer title={t('video.jobHistoryTitle')}>
+        <Table size="short">
+          <TableHead>
+            <TableRow>
+              <TableHeader>{t('table.job')}</TableHeader>
+              <TableHeader>{t('table.status')}</TableHeader>
+              <TableHeader>{t('table.stage')}</TableHeader>
+              <TableHeader>{t('table.attempt')}</TableHeader>
+              <TableHeader>{t('table.cost')}</TableHeader>
+              <TableHeader>{t('table.created')}</TableHeader>
+              <TableHeader><span class="sr-only">{t('video.continueJob')}</span></TableHeader>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {#each data.jobs as job}
+              <TableRow>
+                <TableCell><a class="mono" href="/jobs/{job.id}">#{job.id}</a></TableCell>
+                <TableCell><Tag status={job.status} /></TableCell>
+                <TableCell><span class="mono">{job.stage ?? '—'}</span></TableCell>
+                <TableCell><span class="mute">{job.attempt}</span></TableCell>
+                <TableCell><span class="mute">{money(job.cost_estimate)}</span></TableCell>
+                <TableCell><span class="mute nowrap">{fmtDate(job.created_at, data.locale)}</span></TableCell>
+                <TableCell>
+                  {#if ['failed', 'cancelled'].includes(job.status) && !isActive}
+                    <form method="POST" action="?/retryJob">
+                      <input type="hidden" name="jobId" value={job.id} />
+                      <Button type="submit" kind="ghost" size="small" icon={Renew}>{t('video.continueJob')}</Button>
+                    </form>
+                  {/if}
+                </TableCell>
+              </TableRow>
+            {/each}
+          </TableBody>
+        </Table>
+      </TableContainer>
     </div>
 
     {#if latest && data.stages.length}
-      <div class="panel" style="margin-top:16px">
-        <div class="panel-head"><h2>{t('video.jobStagesTitle', { id: latest.id })}</h2><span class="mute small">{money(latest.cost_estimate)}</span></div>
-        <div class="panel-body tight">
-          <table class="data">
-            <thead><tr><th>{t('table.stage')}</th><th>{t('table.status')}</th><th>{t('table.duration')}</th><th>{t('table.artifact')}</th></tr></thead>
-            <tbody>
+      <div class="video-block">
+        <TableContainer title={t('video.jobStagesTitle', { id: latest.id })} description={money(latest.cost_estimate)}>
+          <Table size="short">
+            <TableHead>
+              <TableRow>
+                <TableHeader>{t('table.stage')}</TableHeader>
+                <TableHeader>{t('table.status')}</TableHeader>
+                <TableHeader>{t('table.duration')}</TableHeader>
+                <TableHeader>{t('table.artifact')}</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
               {#each data.stages as stage}
-                <tr>
-                  <td class="mono">{stage.name}</td>
-                  <td><Tag status={stage.status} /></td>
-                  <td class="mute nowrap">{fmtDuration(stage.duration_ms, data.locale)}</td>
-                  <td class="mute mono small">{stage.artifact_ref ?? '—'}</td>
-                </tr>
+                <TableRow>
+                  <TableCell><span class="mono">{stage.name}</span></TableCell>
+                  <TableCell><Tag status={stage.status} /></TableCell>
+                  <TableCell><span class="mute nowrap">{fmtDuration(stage.duration_ms, data.locale)}</span></TableCell>
+                  <TableCell><span class="mute mono small">{stage.artifact_ref ?? '—'}</span></TableCell>
+                </TableRow>
               {/each}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
+        </TableContainer>
       </div>
     {/if}
   </div>
 
   <aside class="stack">
-    <div class="card">
+    <Tile>
       <table class="kv">
       <tbody>
         <tr><th>{t('video.meta.style')}</th><td><a href="/styles/{video.style_id}">{video.style_name}</a> <span class="mono">v{video.style_version_no}</span></td></tr>
@@ -221,11 +229,11 @@
         <tr><th>{t('video.meta.lastCost')}</th><td>{money(latest?.cost_estimate)}</td></tr>
       </tbody>
       </table>
-    </div>
+    </Tile>
 
     {#if data.stats}
-      <div class="card">
-        <h3 style="margin-bottom:8px">{t('video.usage.title')}</h3>
+      <Tile>
+        <h3 class="tile-title">{t('video.usage.title')}</h3>
         <table class="kv">
         <tbody>
           <tr><th>{t('video.usage.token')}</th><td>{t('video.usage.tokensValue', { in: data.stats.tokens_in, out: data.stats.tokens_out })}</td></tr>
@@ -236,12 +244,12 @@
           <tr><th>{t('video.usage.peakMemory')}</th><td>{data.stats.mem_mb ?? '—'} MB</td></tr>
         </tbody>
         </table>
-      </div>
+      </Tile>
     {/if}
 
     {#if data.song}
-      <div class="card">
-        <h3 style="margin-bottom:8px">{t('video.songTitle')}</h3>
+      <Tile>
+        <h3 class="tile-title">{t('video.songTitle')}</h3>
         <p style="margin:0 0 6px"><b>{data.song.title}</b> — {data.song.artist}</p>
         {#if data.song.file}
           <audio controls preload="none" src="/files/{data.song.file}" style="width:100%;margin-bottom:8px"></audio>
@@ -259,12 +267,12 @@
           {#if data.song.source_link}<tr><th>{t('styles.meta.source')}</th><td><a href={data.song.source_link} target="_blank" rel="noreferrer">{t('trending.open')}</a></td></tr>{/if}
         </tbody>
         </table>
-      </div>
+      </Tile>
     {/if}
 
     {#if data.photos.length}
-      <div class="card">
-        <h3 style="margin-bottom:8px">{t('video.photosTitle')}</h3>
+      <Tile>
+        <h3 class="tile-title">{t('video.photosTitle')}</h3>
         <ul class="list-clean">
           {#each data.photos as photo}
             <li style="align-items:flex-start;gap:8px">
@@ -276,12 +284,12 @@
             </li>
           {/each}
         </ul>
-      </div>
+      </Tile>
     {/if}
 
     {#if data.sources.length}
-      <div class="card">
-        <h3 style="margin-bottom:8px">{t('video.sourcesTitle')}</h3>
+      <Tile>
+        <h3 class="tile-title">{t('video.sourcesTitle')}</h3>
         <ul class="list-clean">
           {#each data.sources as source}
             <li style="display:block">
@@ -290,37 +298,44 @@
             </li>
           {/each}
         </ul>
-      </div>
+      </Tile>
     {/if}
 
     {#if data.assets.length}
-      <div class="card">
-        <h3 style="margin-bottom:8px">{t('video.artifactsTitle')}</h3>
+      <Tile>
+        <h3 class="tile-title">{t('video.artifactsTitle')}</h3>
         <ul class="list-clean">
           {#each data.assets as asset}
             <li><span class="dot"></span><a href="/files/{asset.path}">{asset.kind}</a><span class="mute small mono">{asset.path}</span></li>
           {/each}
         </ul>
-      </div>
+      </Tile>
     {/if}
 
-    <div class="card">
-      <h3 style="margin-bottom:8px">{t('video.briefTitle')}</h3>
+    <Tile>
+      <h3 class="tile-title">{t('video.briefTitle')}</h3>
       <p class="mute small" style="white-space:pre-wrap;margin:0">{video.brief}</p>
-    </div>
+    </Tile>
 
     {#if !isActive}
-      <div class="card">
-        <h3 style="margin-bottom:4px">{t('video.deleteTitle')}</h3>
-        <p class="mute small">{t('video.deleteBody')}</p>
+      <Tile>
+        <h3 class="tile-title" style="margin-bottom:4px">{t('video.deleteTitle')}</h3>
+        <p class="mute small" style="margin:0 0 12px">{t('video.deleteBody')}</p>
         <form method="POST" action="?/destroy">
-          <button class="btn danger sm"><Icon name="trash-can" /> {t('video.deletePermanent')}</button>
+          <Button type="submit" kind="danger" size="small" icon={TrashCan}>{t('video.deletePermanent')}</Button>
         </form>
-      </div>
+      </Tile>
     {/if}
   </aside>
 </div>
 
 <style>
+  .page-head { margin-top: 12px; }
+  .tile-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tile-head h2 { font-size: 16px; }
+  .tile-head .mute { margin-left: auto; }
+  .tile-title { font-size: 14px; margin-bottom: 8px; }
+  .revision { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--cds-border-subtle-01, #e0e0e0); }
+  .video-block, :global(.video-tile) { margin-top: 16px; }
   @media (max-width: 1000px) { .video-layout { grid-template-columns: 1fr !important; } }
 </style>

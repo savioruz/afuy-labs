@@ -969,6 +969,7 @@ export default {
   'niches.field.logo': 'Logo (opsional)',
   'niches.field.logoHint': 'PNG, JPG, atau WebP, maksimal 2 MB, sisi terpendek minimal 64 px. Tampil di samping nama channel pada kartu penutup video.',
   'niches.field.currentLogo': 'Logo saat ini',
+  'niches.field.chooseLogo': 'Pilih file logo',
   'niches.field.removeLogo': 'Hapus logo',
   'niches.save': 'Simpan channel',
   'niches.create': 'Buat channel',

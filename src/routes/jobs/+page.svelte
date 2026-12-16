@@ -1,7 +1,20 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { invalidateAll } from '$app/navigation';
-  import Icon from '#lib/components/Icon.svelte';
+  import {
+    Button,
+    EmptyState,
+    InlineNotification,
+    Tab,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableHeader,
+    TableRow,
+    Tabs
+  } from 'carbon-components-svelte';
   import Tag from '#lib/components/Tag.svelte';
   import { fmtDate, money, truncate } from '#lib/format.js';
   import { useT } from '#lib/i18n/context.ts';
@@ -34,57 +47,69 @@
     <h1>{t('jobs.title')}</h1>
     <p class="sub">{t('jobs.sub')}</p>
   </div>
-  <div class="page-actions"><a class="btn ghost" href="/settings/runtime">{t('jobs.runtime')}</a></div>
+  <div class="page-actions"><Button href="/settings/runtime" kind="ghost">{t('jobs.runtime')}</Button></div>
 </div>
 
-{#if form?.ok}<div class="banner ok" role="status"><Icon name="checkmark--filled" /><div class="banner-body">{form.ok}</div></div>{/if}
-{#if form?.error}<div class="banner error" role="alert"><Icon name="warning--filled" /><div class="banner-body">{form.error}</div></div>{/if}
+{#if form?.ok}<InlineNotification kind="success" lowContrast hideCloseButton subtitle={form.ok} />{/if}
+{#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton role="alert" subtitle={form.error} />{/if}
 
-<div class="tabs">
-  {#each tabs as [key, labelKey]}
-    <a class="tab" class:active={data.status === key} href="/jobs{key === 'all' ? '' : `?status=${key}`}">
+<Tabs navigation aria-label={t('nav.jobs')} selectedId="jobs-tab-{data.status}">
+  {#each tabs as [key, labelKey] (key)}
+    <Tab id="jobs-tab-{key}" href="/jobs{key === 'all' ? '' : `?status=${key}`}">
       {t(labelKey)}{#if key === 'all' || data.counts[key]}<span class="mute"> ({key === 'all' ? data.total : data.counts[key]})</span>{/if}
-    </a>
+    </Tab>
   {/each}
-</div>
+</Tabs>
 
-{#if data.jobs.length === 0}
-  <div class="empty">
-    <h3>{t('jobs.emptyTitle')}</h3>
-    <p>{t('jobs.emptyBody')}</p>
-    <a class="btn ghost" href="/create/topic">{t('dashboard.newShort')}</a>
-  </div>
-{:else}
-  <div class="table-wrap">
-    <table class="data">
-      <thead><tr><th>{t('table.job')}</th><th>{t('table.video')}</th><th>{t('table.status')}</th><th>{t('table.stage')}</th><th>{t('table.attempt')}</th><th>{t('table.cost')}</th><th>{t('table.started')}</th><th>{t('table.finished')}</th><th></th></tr></thead>
-      <tbody>
-        {#each data.jobs as job}
-          <tr>
-            <td class="mono"><a href="/jobs/{job.id}">#{job.id}</a></td>
-            <td>{#if job.video_id}<a href="/videos/{job.video_id}">{truncate(job.video_title ?? '—', 44)}</a>{:else}—{/if}</td>
-            <td><Tag status={job.status} /></td>
-            <td class="mono">{job.stage ?? '—'}</td>
-            <td class="mute">{job.attempt}</td>
-            <td class="mute nowrap">{money(job.cost_estimate)}</td>
-            <td class="mute nowrap">{fmtDate(job.started_at, data.locale)}</td>
-            <td class="mute nowrap">{fmtDate(job.finished_at, data.locale)}</td>
-            <td class="actions">
-              {#if job.status === 'failed' || job.status === 'cancelled'}
-                <form method="POST" action="?/retry" class="inline-form">
-                  <input type="hidden" name="id" value={job.id} />
-                  <button class="btn ghost xs">{t('jobs.retry')}</button>
-                </form>
-              {:else if job.status === 'queued' || job.status === 'running' || job.status === 'awaiting_review'}
-                <form method="POST" action="?/cancel" class="inline-form">
-                  <input type="hidden" name="id" value={job.id} />
-                  <button class="btn danger xs">{t('jobs.cancel')}</button>
-                </form>
-              {/if}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-  </div>
-{/if}
+<div style="margin-top:16px">
+  {#if data.jobs.length === 0}
+    <EmptyState titleText={t('jobs.emptyTitle')} subtitleText={t('jobs.emptyBody')}>
+      <Button href="/create/topic" kind="ghost">{t('dashboard.newShort')}</Button>
+    </EmptyState>
+  {:else}
+    <TableContainer>
+      <Table>
+        <TableHead>
+          <TableRow>
+            <TableHeader>{t('table.job')}</TableHeader>
+            <TableHeader>{t('table.video')}</TableHeader>
+            <TableHeader>{t('table.status')}</TableHeader>
+            <TableHeader>{t('table.stage')}</TableHeader>
+            <TableHeader>{t('table.attempt')}</TableHeader>
+            <TableHeader>{t('table.cost')}</TableHeader>
+            <TableHeader>{t('table.started')}</TableHeader>
+            <TableHeader>{t('table.finished')}</TableHeader>
+            <TableHeader></TableHeader>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {#each data.jobs as job}
+            <TableRow>
+              <TableCell class="mono"><a href="/jobs/{job.id}">#{job.id}</a></TableCell>
+              <TableCell>{#if job.video_id}<a href="/videos/{job.video_id}">{truncate(job.video_title ?? '—', 44)}</a>{:else}—{/if}</TableCell>
+              <TableCell><Tag status={job.status} /></TableCell>
+              <TableCell class="mono">{job.stage ?? '—'}</TableCell>
+              <TableCell class="mute">{job.attempt}</TableCell>
+              <TableCell class="mute nowrap">{money(job.cost_estimate)}</TableCell>
+              <TableCell class="mute nowrap">{fmtDate(job.started_at, data.locale)}</TableCell>
+              <TableCell class="mute nowrap">{fmtDate(job.finished_at, data.locale)}</TableCell>
+              <TableCell style="text-align:right;white-space:nowrap">
+                {#if job.status === 'failed' || job.status === 'cancelled'}
+                  <form method="POST" action="?/retry" class="inline-form">
+                    <input type="hidden" name="id" value={job.id} />
+                    <Button type="submit" kind="ghost" size="small">{t('jobs.retry')}</Button>
+                  </form>
+                {:else if job.status === 'queued' || job.status === 'running' || job.status === 'awaiting_review'}
+                  <form method="POST" action="?/cancel" class="inline-form">
+                    <input type="hidden" name="id" value={job.id} />
+                    <Button type="submit" kind="danger-tertiary" size="small">{t('jobs.cancel')}</Button>
+                  </form>
+                {/if}
+              </TableCell>
+            </TableRow>
+          {/each}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  {/if}
+</div>

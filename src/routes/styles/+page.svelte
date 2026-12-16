@@ -1,5 +1,23 @@
 <script lang="ts">
-  import Icon from '#lib/components/Icon.svelte';
+  import {
+    Button,
+    EmptyState,
+    InlineNotification,
+    Link,
+    Select,
+    SelectItem,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableHeader,
+    TableRow,
+    Tag,
+    TextInput,
+    Tile
+  } from 'carbon-components-svelte';
+  import { ICONS } from '#lib/icons.js';
   import { truncate } from '#lib/format.js';
   import { useT } from '#lib/i18n/context.ts';
 
@@ -19,72 +37,77 @@
   </div>
   <div class="page-actions">
     <form method="POST" action="?/sync">
-      <button class="btn secondary"><Icon name="renew" /> {t('styles.sync')}</button>
+      <Button type="submit" kind="secondary" icon={ICONS.renew}>{t('styles.sync')}</Button>
     </form>
   </div>
 </div>
 
-{#if form?.ok}<div class="banner ok" role="status"><Icon name="checkmark--filled" /><div class="banner-body">{form.ok}</div></div>{/if}
-{#if form?.error}<div class="banner error" role="alert"><Icon name="warning--filled" /><div class="banner-body">{form.error}</div></div>{/if}
+{#if form?.ok}<InlineNotification kind="success" lowContrast hideCloseButton subtitle={form.ok} />{/if}
+{#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton role="alert" subtitle={form.error} />{/if}
 
-<form method="GET" class="card" style="margin:16px 0">
-  <div class="field-row">
-    <div class="field" style="flex:2 1 260px">
-      <label for="q">{t('styles.search')}</label>
-      <input id="q" name="q" type="search" placeholder={t('styles.searchPlaceholder')} value={data.q} />
+<Tile style="margin:16px 0">
+  <form method="GET" class="field-row">
+    <div style="flex:2 1 260px">
+      <TextInput id="q" name="q" type="search" labelText={t('styles.search')} placeholder={t('styles.searchPlaceholder')} value={data.q} />
     </div>
-    <div class="field" style="flex:1 1 200px">
-      <label for="category">{t('styles.category')}</label>
-      <select id="category" name="category">
-        <option value="">{t('styles.allCategories')}</option>
+    <div style="flex:1 1 200px">
+      <Select id="category" name="category" labelText={t('styles.category')} selected={data.category}>
+        <SelectItem value="" text={t('styles.allCategories')} />
         {#each data.categories as category}
-          <option value={category} selected={category === data.category}>{category}</option>
+          <SelectItem value={category} text={category} />
         {/each}
-      </select>
+      </Select>
     </div>
-    <button class="btn ghost">{t('styles.apply')}</button>
-    {#if data.q || data.category}<a class="mute small" href="/styles">{t('common.reset')}</a>{/if}
-  </div>
-</form>
+    <Button type="submit" kind="ghost">{t('styles.apply')}</Button>
+    {#if data.q || data.category}<Link href="/styles" size="sm">{t('common.reset')}</Link>{/if}
+  </form>
+</Tile>
 
 {#if data.styles.length === 0}
-  <div class="empty">
-    <h3>{data.total === 0 ? t('styles.emptyTitle') : t('styles.emptyFilteredTitle')}</h3>
-    <p>{data.total === 0 ? t('styles.emptyBody') : t('styles.emptyFilteredBody')}</p>
-    {#if data.total === 0}<form method="POST" action="?/sync"><button class="btn">{t('styles.sync')}</button></form>{/if}
-  </div>
+  <EmptyState
+    titleText={data.total === 0 ? t('styles.emptyTitle') : t('styles.emptyFilteredTitle')}
+    subtitleText={data.total === 0 ? t('styles.emptyBody') : t('styles.emptyFilteredBody')}
+  >
+    {#if data.total === 0}<form method="POST" action="?/sync"><Button type="submit">{t('styles.sync')}</Button></form>{/if}
+  </EmptyState>
 {:else}
-  <div class="table-wrap">
-    <table class="data">
-      <thead>
-        <tr><th>{t('table.style')}</th><th>{t('table.category')}</th><th>{t('table.bestFor')}</th><th>{t('table.version')}</th><th></th></tr>
-      </thead>
-      <tbody>
+  <TableContainer>
+    <Table>
+      <TableHead>
+        <TableRow>
+          <TableHeader>{t('table.style')}</TableHeader>
+          <TableHeader>{t('table.category')}</TableHeader>
+          <TableHeader>{t('table.bestFor')}</TableHeader>
+          <TableHeader>{t('table.version')}</TableHeader>
+          <TableHeader></TableHeader>
+        </TableRow>
+      </TableHead>
+      <TableBody>
         {#each data.styles as style}
-          <tr>
-            <td>
+          <TableRow>
+            <TableCell>
               <a href="/styles/{style.id}">{style.name}</a>
-              {#if style.requires_image_gen}<span class="tag yellow" title={t('styles.imageGenTitle')}>{t('styles.imageGenTag')}</span>{/if}
+              {#if style.requires_image_gen}<Tag type="warm-gray" size="sm" title={t('styles.imageGenTitle')}>{t('styles.imageGenTag')}</Tag>{/if}
               <div class="mute small">
                 {style.name_cn ?? style.slug}{style.film ? ` · ${t('styles.filmDemo', { film: style.film })}` : ''}
               </div>
-            </td>
-            <td class="mute">{style.category ?? '—'}</td>
-            <td class="mute small" style="max-width:280px">{style.uses.length ? style.uses.join(' · ') : '—'}</td>
-            <td class="nowrap">
+            </TableCell>
+            <TableCell class="mute">{style.category ?? '—'}</TableCell>
+            <TableCell class="mute small" style="max-width:280px">{style.uses.length ? style.uses.join(' · ') : '—'}</TableCell>
+            <TableCell class="nowrap">
               {#if style.active_version_no}
                 <span class="mono">v{style.active_version_no}</span>
                 <span class="mute small">{t('common.versionOf', { n: style.version_count })}</span>
               {:else}
-                <span class="tag gray">{t('styles.noVersion')}</span>
+                <Tag type="gray" size="sm">{t('styles.noVersion')}</Tag>
               {/if}
-            </td>
-            <td class="actions"><a class="btn ghost sm" href="/styles/{style.id}">{t('styles.open')}</a></td>
-          </tr>
+            </TableCell>
+            <TableCell style="text-align:right;white-space:nowrap"><Button href="/styles/{style.id}" kind="ghost" size="small">{t('styles.open')}</Button></TableCell>
+          </TableRow>
         {/each}
-      </tbody>
-    </table>
-  </div>
+      </TableBody>
+    </Table>
+  </TableContainer>
   <p class="mute small" style="margin-top:8px">
     {t('styles.summary', { shown: data.styles.length, total: data.total, attribution: truncate(t('styles.attribution'), 120) })}
   </p>
