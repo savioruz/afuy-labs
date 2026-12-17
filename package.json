@@ -18,6 +18,7 @@
     "setup": "sh scripts/setup.sh",
     "web": "vite dev",
     "check:js": "bun scripts/check-js.mjs",
+    "audit": "bun audit",
     "test": "bun test test",
     "reset-password": "bun scripts/reset-password.mjs"
   },

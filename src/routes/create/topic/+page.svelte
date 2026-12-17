@@ -147,12 +147,12 @@
     <div class="full" style="margin-bottom:16px">
       <div class="field-head">
         <label class="bx--label" for="topic">{t('videoNew.topic')}</label>
-        <Button kind="ghost" size="small" icon={ICONS['magic-wand']} type="button" disabled={autoBusy} on:click={fillFromTopic}>
+        <Button kind="ghost" size="small" icon={ICONS['magic-wand']} type="button" disabled={autoBusy || aiBusy} on:click={fillFromTopic}>
           {autoBusy ? t('videoNew.busy') : t('videoNew.autoFill')}
         </Button>
       </div>
-      <TextInput id="topic" name="topic" labelText={t('videoNew.topic')} hideLabel bind:value={topicText}
-        placeholder={t('videoNew.topicPlaceholder')} helperText={t('videoNew.topicHint')} />
+      <TextArea id="topic" name="topic" labelText={t('videoNew.topic')} hideLabel bind:value={topicText}
+        rows={4} disabled={autoBusy} placeholder={t('videoNew.topicPlaceholder')} helperText={t('videoNew.topicHint')} />
       {#if autoError}
         <InlineNotification kind="error" lowContrast hideCloseButton title={autoError} style="margin-top:8px" />
       {:else if autoResult}
@@ -171,12 +171,12 @@
       <div class="full">
         <div class="field-head">
           <label class="bx--label" for="brief">{t('videoNew.briefLabel')}</label>
-          <Button kind="ghost" size="small" icon={ICONS.idea} type="button" disabled={aiBusy} on:click={suggest}>
+          <Button kind="ghost" size="small" icon={ICONS.idea} type="button" disabled={aiBusy || autoBusy} on:click={suggest}>
             {aiBusy ? t('videoNew.busy') : t('videoNew.suggestAI')}
           </Button>
         </div>
         <TextArea id="brief" name="brief" labelText={t('videoNew.briefLabel')} hideLabel required minlength={10} rows={6}
-          bind:value={briefText} placeholder={t('videoNew.briefPlaceholder')} helperText={t('videoNew.briefHint')} />
+          bind:value={briefText} disabled={aiBusy} placeholder={t('videoNew.briefPlaceholder')} helperText={t('videoNew.briefHint')} />
         {#if aiError}
           <InlineNotification kind="error" lowContrast hideCloseButton title={aiError} style="margin-top:8px" />
         {:else if aiMeta}
@@ -255,7 +255,7 @@
     {#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton title={form.error} style="margin-top:12px" />{/if}
 
     <div class="row" style="margin-top:16px">
-      <Button type="submit" icon={ICONS['play--filled']}>{t('videoNew.submit')}</Button>
+      <Button type="submit" disabled={aiBusy || autoBusy} icon={ICONS['play--filled']}>{t('videoNew.submit')}</Button>
       <Button href="/videos" kind="ghost">{t('common.cancel')}</Button>
       <span class="mute small">{t('videoNew.footer')}</span>
     </div>

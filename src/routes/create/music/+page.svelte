@@ -175,7 +175,7 @@
             {aiBusy ? t('videoNew.busy') : t('createMusic.suggestAI')}
           </Button>
         </div>
-        <TextArea id="topic" name="topic" rows={4} bind:value={topicText}
+        <TextArea id="topic" name="topic" rows={4} bind:value={topicText} disabled={aiBusy}
           labelText={t('createMusic.topic')} hideLabel placeholder={t('createMusic.topicPlaceholder')} helperText={t('createMusic.topicHint')} />
         {#if aiError}
           <InlineNotification kind="error" lowContrast hideCloseButton title={aiError} style="margin-top:8px" />
@@ -233,7 +233,7 @@
     {/if}
 
     <div class="row" style="margin-top:16px">
-      <Button type="submit" icon={ICONS['play--filled']}>{t('createMusic.submit')}</Button>
+      <Button type="submit" disabled={aiBusy} icon={ICONS['play--filled']}>{t('createMusic.submit')}</Button>
       <Button kind="ghost" href="/videos">{t('common.cancel')}</Button>
       <span class="mute small">{t('createMusic.footer')}</span>
     </div>
