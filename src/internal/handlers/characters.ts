@@ -1,6 +1,6 @@
 import { error, fail, isRedirect, json, redirect, type Actions, type RequestHandler, type ServerLoad } from '@sveltejs/kit';
 import type { CharacterInput } from '../modules/characters/dto.ts';
-import { CHARACTER_EXPRESSIONS, type CharacterExpression } from '../modules/characters/model.ts';
+import { CHARACTER_EXPRESSIONS, RIG_PART_NAMES, type CharacterExpression } from '../modules/characters/model.ts';
 import { createCharacter, deleteCharacter, findCharacter, generateReference, listCharacters, updateCharacter } from '../modules/characters/service.ts';
 import { requireProviderFor } from '../modules/providers/service.ts';
 import { AppError, messageOf } from '../shared/errors.ts';
@@ -30,10 +30,13 @@ export const actions: Actions = {
     const values = {
       name: text(form, 'name'), description: text(form, 'description'), visual_rules: text(form, 'visual_rules'),
       render_type: renderType, component_key: text(form, 'component_key'),
-      expressions: Object.fromEntries(CHARACTER_EXPRESSIONS.map((key) => [key, text(form, `expression_${key}`)]))
+      expressions: Object.fromEntries(CHARACTER_EXPRESSIONS.map(key => [key, text(form, `expression_${key}`)])),
+      rig: Object.fromEntries(RIG_PART_NAMES.map(part => [part, Object.fromEntries(
+        ['x', 'y', 'width', 'height', 'pivotX', 'pivotY'].map(field => [field, text(form, `rig_${part}_${field}`)])
+      )]))
     };
     try {
-      if (renderType !== 'code' && renderType !== 'sprite') throw new AppError('errors.generic');
+      if (renderType !== 'code' && renderType !== 'sprite' && renderType !== 'rig') throw new AppError('errors.generic');
       if (renderType === 'code' && values.component_key !== 'bang-jo') throw new AppError('errors.generic');
       const expressions: CharacterInput['expressions'] = {};
       for (const key of CHARACTER_EXPRESSIONS) {
@@ -42,8 +45,21 @@ export const actions: Actions = {
           : values.expressions[key as CharacterExpression];
         if (value) expressions[key] = value;
       }
+      const rig: CharacterInput['rig'] = renderType === 'rig' ? { parts: {} } : null;
+      if (rig) {
+        for (const part of RIG_PART_NAMES) {
+          const image = upload(form, `rig_${part}`) ?? (existing?.render_type === 'rig' && !form.has(`remove_rig_${part}`) ? existing.rig?.parts[part]?.image : undefined);
+          if (!image) continue;
+          const fields = values.rig[part];
+          rig.parts[part] = {
+            image, x: fields.x === '' ? NaN : Number(fields.x), y: fields.y === '' ? NaN : Number(fields.y),
+            width: fields.width === '' ? NaN : Number(fields.width), height: fields.height === '' ? NaN : Number(fields.height),
+            pivotX: fields.pivotX === '' ? NaN : Number(fields.pivotX), pivotY: fields.pivotY === '' ? NaN : Number(fields.pivotY)
+          };
+        }
+      }
       const reference_image = upload(form, 'reference_image') ?? (!form.has('remove_reference') ? existing?.reference_image : null) ?? null;
-      const input: CharacterInput = { ...values, render_type: renderType, component_key: renderType === 'code' ? values.component_key : null, expressions, reference_image };
+      const input: CharacterInput = { ...values, render_type: renderType, component_key: renderType === 'code' ? values.component_key : null, expressions, reference_image, rig };
       const character = existing ? await updateCharacter(existing.id, input) : await createCharacter(input);
       redirect(303, `/characters/${character.id}`);
     } catch (err) {

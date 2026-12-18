@@ -21,3 +21,22 @@ test('music plans apply the same character expression rules', () => {
   assert.equal(check('confused').length, 1);
   assert.equal(check(undefined).length, 1);
 });
+
+test('narrated and music plans validate and retain character poses', () => {
+  for (const pose of ['standing', 'sitting', 'riding']) {
+    const narrated = parsePlan({ scenes: [{ ...scene, characterExpression: 'idle', characterPose: pose }] }, 15, { characterExpressions: expressions });
+    const music = parseMusicPlan({ scenes: [{ ...scene, characterExpression: 'idle', characterPose: pose }] }, { units: 4, characterExpressions: expressions });
+    assert.equal(narrated.plan.scenes[0].characterPose, pose);
+    assert.equal(music.plan.scenes[0].characterPose, pose);
+    assert.equal(narrated.problems.filter((problem) => problem.includes('characterPose')).length, 0);
+    assert.equal(music.problems.filter((problem) => problem.includes('characterPose')).length, 0);
+  }
+  for (const pose of ['flying', '', 42]) {
+    const narrated = parsePlan({ scenes: [{ ...scene, characterExpression: 'idle', characterPose: pose }] }, 15, { characterExpressions: expressions });
+    const music = parseMusicPlan({ scenes: [{ ...scene, characterExpression: 'idle', characterPose: pose }] }, { units: 4, characterExpressions: expressions });
+    assert.equal(narrated.problems.filter((problem) => problem.includes('characterPose')).length, 1);
+    assert.equal(music.problems.filter((problem) => problem.includes('characterPose')).length, 1);
+  }
+  assert.equal(parsePlan({ scenes: [scene] }, 15).problems.filter((problem) => problem.includes('characterPose')).length, 0);
+  assert.equal(parseMusicPlan({ scenes: [scene] }, { units: 4 }).problems.filter((problem) => problem.includes('characterPose')).length, 0);
+});

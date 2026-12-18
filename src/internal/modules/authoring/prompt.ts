@@ -29,8 +29,8 @@ Name: ${character.name}
 Description: ${character.description}
 Visual rules: ${character.visual_rules}
 ${character.palette?.length ? `Reference palette: ${character.palette.join(', ')}. Use these colours to harmonise the surrounding art with the character.` : ''}
-Expressions: ${Object.entries(character.expressions).map(([name, direction]) => character.render_type === 'code' ? `${name}: ${direction}` : name).join('; ')}
-${character.render_type === 'code' ? 'The studio uses the fixed Bang Jo rig; visual rules and expression descriptions guide the story and staging, but do not alter its appearance. A reference image does not change the rig.' : 'The studio uses the uploaded sprite for each available expression; the reference image does not change the sprites.'}
+Expressions: ${Object.entries(character.expressions).map(([name, direction]) => character.render_type === 'sprite' ? name : `${name}: ${direction}`).join('; ') || 'idle'}
+${character.render_type === 'code' ? 'The studio uses the fixed Bang Jo rig; visual rules and expression descriptions guide the story and staging, but do not alter its appearance. A reference image does not change the rig.' : character.render_type === 'rig' ? 'The studio draws the uploaded articulated character with its fixed head image; expression descriptions guide staging but do not change its face. Select characterPose as standing, sitting, or riding for each scene; riding is a pose and does not create a motorcycle. The scene must provide any motorcycle or other surrounding objects.' : 'The studio uses the uploaded sprite for each available expression; the reference image does not change the sprites.'}
 The studio draws this same character automatically in the foreground. Never draw, generate, search for, or recreate the character yourself. Reserve the lower right of the safe area for the character; keep text and important visual details clear of it. In every relevant scene choose characterExpression from the available expressions; use "none" only when the character is absent. The character does not replace the required opening photo.`;
 }
 
@@ -262,6 +262,7 @@ export function sceneTask({ plan, scene, window, lines, images, current, note, p
       `Picture: ${scene.picture}`,
       `Motion: ${scene.motion}`,
       `Character expression: ${scene.characterExpression ?? 'none'}`,
+      `Character pose: ${scene.characterPose ?? 'standing'}`,
       `Texts on screen: ${scene.onScreen.join(' | ') || 'none'}`,
       `Narration (scene seconds, estimated):\n${lines.map((line) => `  ${at(line.start)}–${at(line.end)}  ${line.text}`).join('\n')}`,
       `Figures to show: ${facts.map((fact) => `${fact.value} ${fact.unit} at ${at(fact.at)}`).join(', ') || 'none'}`,
@@ -394,6 +395,7 @@ export function musicSceneTask({ plan, scene, unitS, bpm, images, current, note,
       `Picture: ${scene.picture}`,
       `Motion: ${scene.motion}`,
       `Character expression: ${scene.characterExpression ?? 'none'}`,
+      `Character pose: ${scene.characterPose ?? 'standing'}`,
       `Texts on screen (only these, may be none): ${scene.onScreen.join(' | ') || 'none'}`,
       `Photos: ${images.map((image) => `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`).join('; ') || 'none; draw everything'}`
     ].join('\n')

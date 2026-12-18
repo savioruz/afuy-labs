@@ -89,7 +89,7 @@ async function makeMusicPlan(input: MusicAuthorInput, client: LlmClient, previou
       submitMusicPlanTool(
         song.units,
         research,
-        { userKeys: input.photos.map((_, index) => `user${index + 1}`), allowWeb: input.photoSource === 'web', characterExpressions: input.character ? Object.keys(input.character.expressions) : undefined },
+        { userKeys: input.photos.map((_, index) => `user${index + 1}`), allowWeb: input.photoSource === 'web', characterExpressions: input.character ? (input.character.render_type === 'rig' && !Object.keys(input.character.expressions).length ? ['idle'] : Object.keys(input.character.expressions)) : undefined },
         (plan, redraw) => (accepted = { plan, redraw })
       )
     ],

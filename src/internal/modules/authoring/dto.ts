@@ -4,7 +4,7 @@ import type { ImageRequest } from '../images/model.ts';
 import type { NarrationLine } from '../timeline/model.ts';
 import { CHARS_PER_SECOND } from '../timeline/service.ts';
 import type { Source } from '../videos/model.ts';
-import { TRANSITIONS, type FilmPlan, type MusicPlan, type MusicScene, type PlannedScene, type Redraw, type Transition } from './model.ts';
+import { CHARACTER_POSES, TRANSITIONS, type FilmPlan, type MusicPlan, type MusicScene, type PlannedScene, type Redraw, type Transition } from './model.ts';
 
 type Raw = Record<string, unknown>;
 
@@ -43,7 +43,8 @@ export function parsePlan(raw: Raw, durationS: number, { userKeys = [], allowWeb
     motion: text(scene.motion),
     onScreen: strings(scene.onScreen),
     images: strings(scene.images).map(slug),
-    ...(scene.characterExpression !== undefined ? { characterExpression: text(scene.characterExpression) as PlannedScene['characterExpression'] } : {})
+    ...(scene.characterExpression !== undefined ? { characterExpression: text(scene.characterExpression) as PlannedScene['characterExpression'] } : {}),
+    ...(scene.characterPose !== undefined ? { characterPose: text(scene.characterPose) as PlannedScene['characterPose'] } : {})
   }));
   const sources = records(raw.sources)
     .map((source): Source => ({ url: text(source.url), title: text(source.title), claim: text(source.claim) }))
@@ -133,7 +134,8 @@ export function parseMusicPlan(
     motion: text(scene.motion),
     onScreen: strings(scene.onScreen).slice(0, 3),
     images: strings(scene.images).map(slug),
-    ...(scene.characterExpression !== undefined ? { characterExpression: text(scene.characterExpression) as MusicScene['characterExpression'] } : {})
+    ...(scene.characterExpression !== undefined ? { characterExpression: text(scene.characterExpression) as MusicScene['characterExpression'] } : {}),
+    ...(scene.characterPose !== undefined ? { characterPose: text(scene.characterPose) as MusicScene['characterPose'] } : {})
   }));
   const sources = records(raw.sources)
     .map((source): Source => ({ url: text(source.url), title: text(source.title), claim: text(source.claim) }))
@@ -188,9 +190,15 @@ function musicProblems({ look, mood, images, scenes }: MusicPlan, units: number,
   return [...new Set(problems)];
 }
 
-function characterProblems(scenes: { id: string; characterExpression?: string }[], expressions?: string[]): string[] {
-  if (!expressions) return [];
-  return scenes.flatMap((scene) => expressions.includes(scene.characterExpression ?? '') || scene.characterExpression === 'none'
-    ? []
-    : [`scenes "${scene.id}": characterExpression must be one of ${expressions.join(', ')}, or none when the character is absent.`]);
+function characterProblems(scenes: { id: string; characterExpression?: string; characterPose?: string }[], expressions?: string[]): string[] {
+  return scenes.flatMap((scene) => {
+    const problems: string[] = [];
+    if (expressions && !expressions.includes(scene.characterExpression ?? '') && scene.characterExpression !== 'none') {
+      problems.push(`scenes "${scene.id}": characterExpression must be one of ${expressions.join(', ')}, or none when the character is absent.`);
+    }
+    if (scene.characterPose !== undefined && !CHARACTER_POSES.some((pose) => pose === scene.characterPose)) {
+      problems.push(`scenes "${scene.id}": characterPose must be one of ${CHARACTER_POSES.join(', ')}.`);
+    }
+    return problems;
+  });
 }

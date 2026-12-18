@@ -5,6 +5,7 @@ export async function loadCharacter(character) {
     if (character.component_key !== 'bang-jo') throw new Error(`Unknown character component: ${character.component_key}`);
     return { draw: drawBangJo };
   }
+  if (character.render_type === 'rig') return loadRig(character.rig);
   const sprites = new Map();
   await Promise.all(Object.entries(character.expressions).map(async ([expression, file]) => {
     const image = new Image();
@@ -20,6 +21,50 @@ export async function loadCharacter(character) {
       const width = image.naturalWidth * scale;
       const height = image.naturalHeight * scale;
       g.drawImage(image, x + (w - width) / 2, y + h - height, width, height);
+    }
+  };
+}
+
+// Coordinates are in the unposed rig canvas; each child joint follows its parent.
+const RIG_CHILDREN = {
+  torso: ['upperLegLeft', 'upperLegRight', 'head', 'upperArmLeft', 'upperArmRight'],
+  upperArmLeft: ['lowerArmLeft'], upperArmRight: ['lowerArmRight'],
+  upperLegLeft: ['lowerLegLeft'], upperLegRight: ['lowerLegRight']
+};
+const RIG_POSES = {
+  standing: {},
+  sitting: { upperLegLeft: -1.05, lowerLegLeft: 1.1, upperLegRight: -1.05, lowerLegRight: 1.1, upperArmLeft: -0.15, upperArmRight: -0.15 },
+  riding: { torso: 0.15, head: -0.15, upperArmLeft: -0.85, lowerArmLeft: 0.35, upperArmRight: -0.85, lowerArmRight: 0.35, upperLegLeft: -0.9, lowerLegLeft: 1.25, upperLegRight: -0.9, lowerLegRight: 1.25 }
+};
+
+async function loadRig(rig) {
+  const parts = new Map();
+  await Promise.all(Object.entries(rig.parts).map(async ([name, part]) => {
+    const image = new Image();
+    image.src = `./${part.image}`;
+    await image.decode();
+    parts.set(name, { ...part, image });
+  }));
+  return {
+    draw(g, expression, x, y, w, h, t, pose) {
+      const rotations = RIG_POSES[pose] ?? RIG_POSES.standing;
+      const sway = Math.sin(t * 1.5) * 0.018;
+      const drawPart = (name, parentX, parentY) => {
+        const part = parts.get(name);
+        if (!part) return;
+        const jointX = (part.x + part.width * part.pivotX) * w;
+        const jointY = (part.y + part.height * part.pivotY) * h;
+        g.save();
+        g.translate(jointX - parentX, jointY - parentY);
+        g.rotate((rotations[name] ?? 0) + (name === 'torso' ? sway : name === 'head' ? -sway * 0.7 : 0));
+        g.drawImage(part.image, -part.width * part.pivotX * w, -part.height * part.pivotY * h, part.width * w, part.height * h);
+        for (const child of RIG_CHILDREN[name] ?? []) drawPart(child, jointX, jointY);
+        g.restore();
+      };
+      g.save();
+      g.translate(x, y);
+      drawPart('torso', 0, 0);
+      g.restore();
     }
   };
 }

@@ -10,6 +10,9 @@ import type { Source } from '../videos/model.ts';
 export const TRANSITIONS = ['cut', 'dissolve', 'push', 'wipe'] as const;
 export type Transition = (typeof TRANSITIONS)[number];
 
+export const CHARACTER_POSES = ['standing', 'sitting', 'riding'] as const;
+export type CharacterPose = (typeof CHARACTER_POSES)[number];
+
 /** One scene of the plan; it is also the whole assignment of one subagent. */
 export interface PlannedScene {
   id: string;
@@ -26,6 +29,7 @@ export interface PlannedScene {
   /** Keys of the photos it must show. */
   images: string[];
   characterExpression?: CharacterExpression | 'none';
+  characterPose?: CharacterPose;
 }
 
 export interface FilmPlan {
@@ -80,6 +84,7 @@ export interface MusicScene {
   onScreen: string[];
   images: string[];
   characterExpression?: CharacterExpression | 'none';
+  characterPose?: CharacterPose;
 }
 
 export interface MusicPlan {

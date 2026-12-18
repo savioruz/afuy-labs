@@ -34,7 +34,7 @@ async function exerciseRenderer() {
   const base: CharacterVersion = {
     id: 1, character_id: 1, version_no: 1, name: 'Bang Jo', description: '', visual_rules: '',
     expressions: { idle: 'relaxed', shocked: 'surprised' }, reference_image: null, palette: [],
-    component_key: 'bang-jo', render_type: 'code', created_at: ''
+    component_key: 'bang-jo', render_type: 'code', rig: null, created_at: ''
   };
   const scenes = ['idle', 'shocked', 'none'].map((expression, index) => ({
     id: `scene-${index}`, beats: 1, beat: 'beat', picture: 'picture', motion: 'motion', onScreen: [], images: [],
@@ -71,6 +71,35 @@ async function exerciseRenderer() {
       const g = canvas.getContext('2d')!; g.fillStyle = '#ff0000'; g.fillRect(10, 10, 20, 20);
       return canvas.toDataURL('image/png').split(',')[1];
     });
+    const rigSource = path.join(data, 'rig-part.png');
+    fs.writeFileSync(rigSource, Buffer.from(png, 'base64'));
+    const part = { image: 'rig-part.png', x: 0.35, y: 0.15, width: 0.3, height: 0.2, pivotX: 0.5, pivotY: 0 };
+    const articulated: CharacterVersion = {
+      ...base, id: 3, render_type: 'rig', component_key: null,
+      rig: { parts: { torso: part, upperLegLeft: { ...part, x: 0.35, y: 0.45, height: 0.4 } } }
+    };
+    snapshotCharacter(project, articulated);
+    const frozenRig = readCharacter(project)!;
+    assert.equal(frozenRig.rig!.parts.torso!.image, 'assets/character/rig-torso.png');
+    assert.equal(frozenRig.rig!.parts.upperLegLeft!.image, 'assets/character/rig-upperLegLeft.png');
+    fs.unlinkSync(rigSource);
+    articulated.rig!.parts.upperLegLeft!.x = 0;
+    assert.equal(frozenRig.rig!.parts.upperLegLeft!.x, 0.35);
+    assert.ok(fs.existsSync(path.join(project, frozenRig.rig!.parts.torso!.image)));
+    assert.ok(fs.existsSync(path.join(project, frozenRig.rig!.parts.upperLegLeft!.image)));
+    await browser.close(); browser = null;
+    const poseScenes = scenes.map((scene, index) => ({ ...scene, characterExpression: 'idle' as const, characterPose: (index === 1 ? 'sitting' : 'standing') as 'standing' | 'sitting' }));
+    writeMusicStage(project, { ...plan, scenes: poseScenes }, poseScenes, [], null, false, frozenRig);
+    const rigOpened = await openDemo(project, { w: 270, h: 480, gl: false });
+    browser = rigOpened.browser;
+    const poseFrame = async (time: number) => rigOpened.page.evaluate((t: number) => {
+      (window as unknown as Window & { render: (time: number) => void }).render(t);
+      return Array.from((document.querySelector('canvas') as HTMLCanvasElement).getContext('2d')!.getImageData(177, 298, 75, 105).data);
+    }, time) as Promise<number[]>;
+    const standing = await poseFrame(0.5);
+    const sitting = await poseFrame(2.5);
+    assert.notDeepEqual(standing, absent, 'the copied rig assets render after their source is deleted');
+    assert.notDeepEqual(standing, sitting, 'sitting changes the articulated character pose');
     await browser.close(); browser = null;
     const source = path.join(data, 'sprite.png');
     fs.writeFileSync(source, Buffer.from(png, 'base64'));

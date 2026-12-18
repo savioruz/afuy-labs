@@ -63,9 +63,13 @@ export function snapshotCharacter(projectDir: string, version: CharacterVersion)
   const expressions = version.render_type === 'sprite'
     ? Object.fromEntries(Object.entries(version.expressions).map(([expression, source]) => [expression, copy(source, expression)]))
     : version.expressions;
+  const rig = version.rig ? {
+    parts: Object.fromEntries(Object.entries(version.rig.parts).flatMap(([name, part]) => part ? [[name, { ...part, image: copy(part.image, `rig-${name}`) }]] : []))
+  } : null;
   writeJson(projectDir, 'character.json', {
     ...version,
     expressions,
+    rig,
     reference_image: version.reference_image ? copy(version.reference_image, 'reference') : null
   });
 }
@@ -114,7 +118,7 @@ export function writeStage(projectDir: string, plan: FilmPlan, scenes: PlannedSc
   writeJson(projectDir, 'film.json', {
     mode: 'narrated',
     transition: plan.transition,
-    scenes: scenes.map(({ id, lines, images: keys, characterExpression }) => ({ id, lines, images: keys, characterExpression })),
+    scenes: scenes.map(({ id, lines, images: keys, characterExpression, characterPose }) => ({ id, lines, images: keys, characterExpression, characterPose: characterPose ?? 'standing' })),
     images: Object.fromEntries(images.map((image) => [image.key, `./${image.file}`])),
     character,
     credits: creditsOf(channel, logo, watermark)
@@ -128,7 +132,7 @@ export function writeMusicStage(projectDir: string, plan: MusicPlan, scenes: Mus
   writeJson(projectDir, 'film.json', {
     mode: 'music',
     transition: plan.transition,
-    scenes: scenes.map(({ id, beats, images: keys, characterExpression }) => ({ id, lines: [], beats, images: keys, characterExpression })),
+    scenes: scenes.map(({ id, beats, images: keys, characterExpression, characterPose }) => ({ id, lines: [], beats, images: keys, characterExpression, characterPose: characterPose ?? 'standing' })),
     images: Object.fromEntries(images.map((image) => [image.key, `./${image.file}`])),
     character,
     credits: creditsOf(channel, logo, watermark)

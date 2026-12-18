@@ -6,17 +6,17 @@ import { config, envWithFfmpeg, toDataRef } from '../../shared/config.ts';
 import { all, get, run, tx } from '../../shared/db.ts';
 import { AppError } from '../../shared/errors.ts';
 import { imageSize } from '../render/service.ts';
-import type { Character, CharacterExpressions, CharacterVersion } from './model.ts';
+import type { Character, CharacterExpressions, CharacterVersion, Rig } from './model.ts';
 
-type VersionRow = Omit<CharacterVersion, 'expressions' | 'palette'> & { expressions: string; palette: string };
-type CharacterRow = Omit<Character, 'expressions' | 'palette'> & { expressions: string; palette: string };
-export type VersionContent = Pick<CharacterVersion, 'name' | 'description' | 'visual_rules' | 'expressions' | 'reference_image' | 'palette' | 'component_key' | 'render_type'>;
+type VersionRow = Omit<CharacterVersion, 'expressions' | 'palette' | 'rig'> & { expressions: string; palette: string; rig: string | null };
+type CharacterRow = Omit<Character, 'expressions' | 'palette' | 'rig'> & { expressions: string; palette: string; rig: string | null };
+export type VersionContent = Pick<CharacterVersion, 'name' | 'description' | 'visual_rules' | 'expressions' | 'reference_image' | 'palette' | 'component_key' | 'render_type' | 'rig'>;
 
 const characterSelect = `SELECT c.id, c.created_at, c.updated_at, v.id AS version_id, v.version_no,
-  v.name, v.description, v.visual_rules, v.expressions, v.reference_image, v.palette, v.component_key, v.render_type
+  v.name, v.description, v.visual_rules, v.expressions, v.reference_image, v.palette, v.component_key, v.render_type, v.rig
   FROM characters c JOIN character_versions v ON v.id = c.current_version_id WHERE c.deleted_at IS NULL`;
-const character = (row: CharacterRow): Character => ({ ...row, expressions: JSON.parse(row.expressions) as CharacterExpressions, palette: JSON.parse(row.palette) as string[] });
-const version = (row: VersionRow): CharacterVersion => ({ ...row, expressions: JSON.parse(row.expressions) as CharacterExpressions, palette: JSON.parse(row.palette) as string[] });
+const character = (row: CharacterRow): Character => ({ ...row, expressions: JSON.parse(row.expressions) as CharacterExpressions, palette: JSON.parse(row.palette) as string[], rig: row.rig === null ? null : JSON.parse(row.rig) as Rig });
+const version = (row: VersionRow): CharacterVersion => ({ ...row, expressions: JSON.parse(row.expressions) as CharacterExpressions, palette: JSON.parse(row.palette) as string[], rig: row.rig === null ? null : JSON.parse(row.rig) as Rig });
 
 export function listCharacters(): Character[] {
   return all<CharacterRow>(`${characterSelect} ORDER BY v.name COLLATE NOCASE, c.id`).map(character);
@@ -26,17 +26,17 @@ export function findCharacter(id: number): Character | undefined {
   return row && character(row);
 }
 export function listCharacterVersions(id: number): CharacterVersion[] {
-  return all<VersionRow>('SELECT id, character_id, version_no, name, description, visual_rules, expressions, reference_image, palette, component_key, render_type, created_at FROM character_versions WHERE character_id = ? ORDER BY version_no DESC', id).map(version);
+  return all<VersionRow>('SELECT id, character_id, version_no, name, description, visual_rules, expressions, reference_image, palette, component_key, render_type, rig, created_at FROM character_versions WHERE character_id = ? ORDER BY version_no DESC', id).map(version);
 }
 export function findCharacterVersion(id: number): CharacterVersion | undefined {
-  const row = get<VersionRow>('SELECT id, character_id, version_no, name, description, visual_rules, expressions, reference_image, palette, component_key, render_type, created_at FROM character_versions WHERE id = ?', id);
+  const row = get<VersionRow>('SELECT id, character_id, version_no, name, description, visual_rules, expressions, reference_image, palette, component_key, render_type, rig, created_at FROM character_versions WHERE id = ?', id);
   return row && version(row);
 }
 
 function insertVersion(id: number, versionNo: number, content: VersionContent): number {
-  return Number(run(`INSERT INTO character_versions (character_id, version_no, name, description, visual_rules, expressions, reference_image, palette, component_key, render_type)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, versionNo, content.name, content.description, content.visual_rules,
-    JSON.stringify(content.expressions), content.reference_image, JSON.stringify(content.palette), content.component_key, content.render_type).lastInsertRowid);
+  return Number(run(`INSERT INTO character_versions (character_id, version_no, name, description, visual_rules, expressions, reference_image, palette, component_key, render_type, rig)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, versionNo, content.name, content.description, content.visual_rules,
+    JSON.stringify(content.expressions), content.reference_image, JSON.stringify(content.palette), content.component_key, content.render_type, content.rig === null ? null : JSON.stringify(content.rig)).lastInsertRowid);
 }
 
 export function createCharacter(content: VersionContent): Character {

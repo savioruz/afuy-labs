@@ -2,7 +2,7 @@ import { clean } from '../research/html.ts';
 import type { WebProvider } from '../research/model.ts';
 import { fetchPage, searchWeb } from '../research/service.ts';
 import { parseMusicPlan, parsePlan, type MusicPlanRules, type PlanRules } from './dto.ts';
-import { TRANSITIONS, type AgentTool, type FilmPlan, type MusicPlan, type Problem, type Redraw } from './model.ts';
+import { CHARACTER_POSES, TRANSITIONS, type AgentTool, type FilmPlan, type MusicPlan, type Problem, type Redraw } from './model.ts';
 import { readProjectFile, writeProjectFile } from './repository.ts';
 import { sourceProblems } from './validator.ts';
 
@@ -94,7 +94,8 @@ const PLAN_SCHEMA = {
         motion: string('what moves and which words trigger it'),
         onScreen: list({ type: 'string' }, 'short texts drawn in the picture; may be empty'),
         images: list({ type: 'string' }, 'keys of the photos shown; may be empty'),
-        characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent')
+        characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent'),
+        characterPose: { type: 'string', enum: CHARACTER_POSES, description: 'pose for a rig character; defaults to standing' }
       }, ['id', 'lines', 'beat', 'picture', 'motion', 'onScreen', 'images']),
       'scenes in order'
     ),
@@ -206,7 +207,8 @@ const MUSIC_PLAN_SCHEMA = {
         motion: string('what moves and how it lands on the beat'),
         onScreen: list({ type: 'string' }, '0 to 3 very short labels; may be empty'),
         images: list({ type: 'string' }, 'keys of the photos shown; may be empty'),
-        characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent')
+        characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent'),
+        characterPose: { type: 'string', enum: CHARACTER_POSES, description: 'pose for a rig character; defaults to standing' }
       }, ['id', 'beats', 'beat', 'picture', 'motion', 'onScreen', 'images']),
       'scenes in order; beats must sum to the total'
     ),
