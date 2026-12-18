@@ -151,7 +151,7 @@ export async function publishRelease({ client, bucket, manifestKey, artifact, si
     || typeof artifact !== 'string' || !artifact || typeof signaturePath !== 'string' || !signaturePath
     || (notes !== undefined && (typeof notes !== 'string' || notes.length > 65536))) throw new Error('Invalid release input');
   const name = basename(artifact);
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) || name.endsWith('.sig')) throw new Error('Invalid artifact path');
+  if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]*$/.test(name) || name.endsWith(' ') || name.endsWith('.sig')) throw new Error('Invalid artifact path');
   const signatureStat = await statFile(signaturePath);
   if (!signatureStat.isFile() || signatureStat.size > 16384) throw new Error('Invalid signature');
   const signatureFile = await readFile(signaturePath, 'utf8');

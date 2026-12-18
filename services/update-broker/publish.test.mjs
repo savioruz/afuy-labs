@@ -12,7 +12,7 @@ const signature = Buffer.from(`untrusted comment: signature from minisign secret
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'afuy-publish-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const artifact = join(dir, 'afuy.tar.gz');
+  const artifact = join(dir, 'Afuy Labs.app.tar.gz');
   const sig = `${artifact}.sig`;
   await writeFile(artifact, 'artifact bytes');
   await writeFile(sig, `${signature}\n`);
@@ -76,8 +76,9 @@ test('public manifest URLs encode key path segments and ignore trailing base sla
   });
   const entry = manifest.platforms['darwin-aarch64'];
   assert.equal(entry.signature, signature);
-  assert.match(entry.key, /^releases\/1\.2\.3\+build\.7\/darwin-aarch64\/[^/]+\/afuy\.tar\.gz$/);
+  assert.match(entry.key, /^releases\/1\.2\.3\+build\.7\/darwin-aarch64\/[^/]+\/Afuy Labs\.app\.tar\.gz$/);
   assert.equal(entry.url, `https://rustfs.svrz.xyz/afuy-labs/${entry.key.split('/').map(encodeURIComponent).join('/')}`);
+  assert.ok(entry.url.endsWith('/Afuy%20Labs.app.tar.gz'));
   assert.ok(entry.url.includes('/releases/1.2.3%2Bbuild.7/darwin-aarch64/'));
   assert.equal(s3.objects.get(entry.key).toString(), 'artifact bytes');
   assert.equal(s3.objects.get(`${entry.key}.sig`).toString(), `${signature}\n`);
@@ -102,7 +103,7 @@ test('same-version merge preserves existing entries and replaces only the publis
   const entry = manifest.platforms['darwin-aarch64'];
   assert.notEqual(entry.key, old.platforms['darwin-aarch64'].key);
   assert.equal(entry.signature, signature);
-  assert.equal(entry.url, `https://rustfs.svrz.xyz/afuy-labs/${entry.key}`);
+  assert.equal(entry.url, `https://rustfs.svrz.xyz/afuy-labs/${entry.key.split('/').map(encodeURIComponent).join('/')}`);
   assert.equal(manifest.notes, old.notes);
   assert.equal(manifest.pub_date, old.pub_date);
   assert.deepEqual(JSON.parse(s3.objects.get(config.manifestKey)).platforms['linux-x86_64'], old.platforms['linux-x86_64']);
