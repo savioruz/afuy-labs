@@ -10,12 +10,13 @@ import { musicGrid } from '../audio/analysis.ts';
 import { musicPrompt } from '../audio/prompt.ts';
 import { usableVoice } from '../audio/repository.ts';
 import { generateMusic, prepareVoice } from '../audio/service.ts';
-import { readPlan } from '../authoring/repository.ts';
+import { readCharacter, readPlan, snapshotCharacter } from '../authoring/repository.ts';
 import { authorMusic } from '../authoring/music.ts';
 import type { AuthorInput, MusicPlan } from '../authoring/model.ts';
 import { authorFilm, startProject } from '../authoring/service.ts';
 import { scheduleScenes } from '../authoring/runtime/schedule.js';
 import { writeCaptions } from '../captions/service.ts';
+import { findCharacterVersion } from '../characters/service.ts';
 import type { Job } from '../jobs/model.ts';
 import { addCost, appendLog, doneStages, findStats, finishStage, isCancelled, listEarlierJobIds, markAwaitingReview, mergeStats, setJobPayload, setJobStage, startStage } from '../jobs/repository.ts';
 import type { ChannelBrief } from '../niches/model.ts';
@@ -110,10 +111,16 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
   async prepare({ job, video, workspace, log }) {
     fs.writeFileSync(path.join(workspace, 'STYLE.md'), versionContent(video));
     const { feedback } = parseJson<{ feedback?: string }>(job.payload, {});
-    const previous = previousProject(video.id, job.id);
+    const candidate = previousProject(video.id, job.id);
+    const previous = candidate && (readCharacter(candidate)?.id ?? null) === (video.character_version_id ?? null) ? candidate : null;
     // A project from before the planner has no record of which note it already reflects.
     const planned = previous !== null && readPlan(previous) !== null;
     startProject(workspace, previous, feedback ?? (planned ? null : video.settings.feedback));
+    if (video.character_version_id) {
+      const version = findCharacterVersion(video.character_version_id);
+      if (!version) throw new AppError('errors.video.invalid');
+      snapshotCharacter(workspace, version);
+    }
     log(previous ? t('logs.resumeFromJob', { job: path.basename(previous) }) : t('logs.workspace', { workspace }));
     return { artifact: 'STYLE.md' };
   },
@@ -127,6 +134,8 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
     const spentBefore = webUsage.usd;
     const total = { in: 0, out: 0 };
     const photos = listVideoPhotos(video.id).map((photo) => ({ file: path.join(config.dataDir, photo.path), caption: photo.caption ?? '' }));
+    const character = video.character_version_id ? readCharacter(workspace) : null;
+    if (video.character_version_id && !character) throw new AppError('errors.video.invalid');
     const shared = {
       projectDir: workspace,
       title: video.title,
@@ -134,6 +143,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
       language: video.settings.language,
       size,
       style: { name: video.style_name, content: versionContent(video) },
+      character,
       subagents: settings.subagents,
       channel,
       watermark: video.settings.watermark,

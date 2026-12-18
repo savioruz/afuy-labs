@@ -33,6 +33,7 @@ export interface VideoRow {
   id: number;
   kind: VideoKind;
   style_version_id: number;
+  character_version_id: number | null;
   preset_id: number | null;
   title: string;
   brief: string;

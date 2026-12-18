@@ -6,6 +6,17 @@ const META_COLUMNS = ['name', 'name_cn', 'category', 'film', 'line', 'uses', 'ne
 
 export const countStyles = () => count('SELECT COUNT(*) AS n FROM styles');
 
+export const countBundledStyles = () => count("SELECT COUNT(*) AS n FROM styles WHERE origin = 'bundled'");
+export function moveCustomSlug(id: number, slug: string) {
+  run("UPDATE styles SET slug = ? WHERE id = ? AND origin = 'custom'", slug, id);
+}
+export function markCustomStyle(id: number, sourceStyleId: number | null, exampleKey: string | null = null) {
+  run("UPDATE styles SET origin = 'custom', source_style_id = ?, example_key = ? WHERE id = ?", sourceStyleId, exampleKey, id);
+}
+export function findExampleStyle(key: string) {
+  return get<Style>('SELECT * FROM styles WHERE example_key = ?', key);
+}
+
 export function findStyle(id: number) {
   return get<Style>('SELECT * FROM styles WHERE id = ?', id);
 }

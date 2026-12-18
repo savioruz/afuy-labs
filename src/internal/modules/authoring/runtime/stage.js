@@ -4,6 +4,7 @@
 //   ?probe=1     collect errors for the checker instead of stopping the page
 import { BPM, DUR, FACTS, LINES, UNIT_S } from '../timing.js';
 import { mountCaptions } from './captions.js';
+import { loadCharacter } from './character.js';
 import { clamp, ease, lerp, noise, rnd, seg, wrapText } from './kit.js';
 import { creditsStart, scheduleScenes } from './schedule.js';
 
@@ -53,9 +54,10 @@ async function load(name, file) {
 const photos = new Map();
 let creditsLogo = null;
 const art = (await load('art', '../src/art.js')) ?? {};
-const [scenes, drawCaptions] = await Promise.all([
+const [scenes, drawCaptions, character] = await Promise.all([
   Promise.all(film.scenes.map(({ id }) => (only === null || only === id ? load(id, `../src/scenes/${id}.js`) : null))),
   mountCaptions(),
+  loadCharacter(film.character),
   ...Object.entries(film.images).map(async ([key, file]) => {
     const image = new Image();
     image.src = file;
@@ -258,6 +260,10 @@ function drawScene(index, t, onBackground) {
   paint(() => art.background?.({ ...s, t, cache: artCache }));
   onBackground?.();
   paint(() => scenes[index]?.draw?.(s));
+  if (character && film.scenes[index].characterExpression !== 'none') {
+    const expression = film.scenes[index].characterExpression || 'idle';
+    paint(() => character.draw(g, expression, safe.right - 300, safe.bottom - 420, 300, 420, local));
+  }
   paint(() => art.overlay?.({ ...s, t, cache: artCache }));
 }
 

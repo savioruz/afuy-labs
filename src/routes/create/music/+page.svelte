@@ -15,6 +15,7 @@
     styleId?: string;
     presetId?: string;
     nicheId?: string;
+    characterId?: string;
     syncBeats?: boolean;
     watermark?: boolean;
     reviewMode?: boolean;
@@ -37,6 +38,7 @@
   let durationTouched = $state(false);
   let styleIdText = $state(untrack(() => String(v.styleId ?? data.styles[0]?.id ?? '')));
   let nicheIdText = $state(untrack(() => String(v.nicheId ?? data.prefill.channelId ?? '')));
+  let characterIdText = $state(untrack(() => v.characterId ?? characterForChannel(nicheIdText)));
   let presetIdText = $state(untrack(() => String(v.presetId ?? presetForChannel(nicheIdText, String(data.defaults.default_preset_id)))));
   let syncBeats = $state(untrack(() => v.syncBeats ?? true));
   let hasFile = $state(false);
@@ -53,6 +55,11 @@
   function presetForChannel(nicheId: string, current: string): string {
     const ids = (data.niches.find((niche) => String(niche.id) === nicheId)?.platform_ids ?? []).filter((id) => data.presets.some((p) => p.id === id));
     return !ids.length || ids.includes(Number(current)) ? current : String(ids[0]);
+  }
+
+  function characterForChannel(nicheId: string): string {
+    const id = data.niches.find((niche) => String(niche.id) === nicheId)?.default_character_id;
+    return id && data.characters.some((character) => character.id === id) ? String(id) : '';
   }
 
   function applyIdea(idea: Idea) {
@@ -202,7 +209,7 @@
 
       <div>
         <Select id="nicheId" name="nicheId" labelText={t('videoNew.niche')} bind:selected={nicheIdText}
-          on:change={(event) => { presetIdText = presetForChannel((event.currentTarget as HTMLSelectElement).value, presetIdText); }}>
+          on:change={(event) => { const id = (event.currentTarget as HTMLSelectElement).value; presetIdText = presetForChannel(id, presetIdText); characterIdText = characterForChannel(id); }}>
           <SelectItem value="" text={t('videoNew.nicheAuto')} />
           {#each data.niches as niche}
             <SelectItem value={String(niche.id)} text={`${niche.name}${niche.handle ? ` · ${niche.handle}` : ''}`} />
@@ -210,6 +217,12 @@
         </Select>
         {#if channel?.description}<p class="small mute">{channel.description}</p>{/if}
       </div>
+      <Select id="characterId" name="characterId" labelText={t('videoNew.character')} bind:selected={characterIdText}>
+        <SelectItem value="" text={t('videoNew.characterNone')} />
+        {#each data.characters as character (character.id)}
+          <SelectItem value={String(character.id)} text={character.name} />
+        {/each}
+      </Select>
       <Select id="presetId" name="presetId" labelText={t('videoNew.preset')} required bind:selected={presetIdText}>
         {#each data.presets as p}
           <SelectItem value={String(p.id)} text={`${p.name} · ${p.width}×${p.height} · ${p.fps} fps`} />

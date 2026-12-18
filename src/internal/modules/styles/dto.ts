@@ -15,7 +15,7 @@ export interface LibraryStyleMeta {
   needs?: string[];
 }
 
-export type StyleMetadata = Omit<Style, 'id' | 'synced_at'>;
+export type StyleMetadata = Pick<Style, 'slug' | 'name' | 'name_cn' | 'category' | 'film' | 'line' | 'uses' | 'needs' | 'requires_image_gen' | 'source_url' | 'license' | 'attribution'>;
 
 export function toStyleMetadata(slug: string, meta: LibraryStyleMeta, commit: string | null): StyleMetadata {
   return {
@@ -40,4 +40,18 @@ export function parseVersionForm(form: FormData): { content: string; note: strin
   if (content.trim().length < 10) throw new AppError('errors.style.contentShort');
   if (!note) throw new AppError('errors.style.noteEmpty');
   return { content, note };
+}
+
+export function parseStyleForm(form: FormData, slug: string): StyleMetadata {
+  const text = (name: string) => String(form.get(name) ?? '').trim();
+  const name = text('name');
+  if (!name) throw new AppError('styles.custom.nameRequired');
+  const needs = text('needs').split(',').map((value) => value.trim()).filter(Boolean);
+  return {
+    slug, name, name_cn: text('name_cn') || null, category: text('category') || null,
+    film: text('film') || null, line: text('line') || null,
+    uses: JSON.stringify(text('uses').split(',').map((value) => value.trim()).filter(Boolean)),
+    needs: JSON.stringify(needs), requires_image_gen: needs.includes('image-generation') ? 1 : 0,
+    source_url: text('source_url') || null, license: text('license') || null, attribution: text('attribution') || null
+  };
 }

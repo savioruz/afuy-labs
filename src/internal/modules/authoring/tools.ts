@@ -93,8 +93,9 @@ const PLAN_SCHEMA = {
         picture: string('the one dominant picture, where it sits and how large it is'),
         motion: string('what moves and which words trigger it'),
         onScreen: list({ type: 'string' }, 'short texts drawn in the picture; may be empty'),
-        images: list({ type: 'string' }, 'keys of the photos shown; may be empty')
-      }),
+        images: list({ type: 'string' }, 'keys of the photos shown; may be empty'),
+        characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent')
+      }, ['id', 'lines', 'beat', 'picture', 'motion', 'onScreen', 'images']),
       'scenes in order'
     ),
     sources: list(object({ url: string('page that confirms the fact'), title: string('its title'), claim: string('the fact') }), 'one entry per fact taken from the web'),
@@ -204,8 +205,9 @@ const MUSIC_PLAN_SCHEMA = {
         picture: string('the one dominant picture, where it sits and how large it is'),
         motion: string('what moves and how it lands on the beat'),
         onScreen: list({ type: 'string' }, '0 to 3 very short labels; may be empty'),
-        images: list({ type: 'string' }, 'keys of the photos shown; may be empty')
-      }),
+        images: list({ type: 'string' }, 'keys of the photos shown; may be empty'),
+        characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent')
+      }, ['id', 'beats', 'beat', 'picture', 'motion', 'onScreen', 'images']),
       'scenes in order; beats must sum to the total'
     ),
     sources: list(object({ url: string('page that confirms the theme'), title: string('its title'), claim: string('what it says') }), 'only when web research was used'),

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { config, jobDir, toDataRef, videoDir } from '../../shared/config.ts';
 import { AppError, messageOf } from '../../shared/errors.ts';
 import { parseJson } from '../../shared/json.ts';
+import { findCharacter } from '../characters/service.ts';
 import { cancelVideoJobs, enqueue, findActiveJob, findStats, listStages, listVideoJobs, requeueJob, resumeAwaitingReview } from '../jobs/repository.ts';
 import { findNiche, saveTopicStatus } from '../niches/repository.ts';
 import { findPreset } from '../presets/repository.ts';
@@ -17,6 +18,14 @@ import { imageSize } from '../render/service.ts';
 import type { Source, Video } from './model.ts';
 import { deleteVideo, findSong, findVideo, insertAsset, insertPhoto, insertSong, insertVideo, listAssets, listVideoPhotos, saveReview, saveVideoSettings, setVideoStatus } from './repository.ts';
 
+/** Resolve a character to the immutable version used by this video. */
+function characterVersionId(id: number | null | undefined): number | null {
+  if (id == null) return null;
+  const character = Number.isSafeInteger(id) && id > 0 ? findCharacter(id) : undefined;
+  if (!character) throw new AppError('errors.generic');
+  return character.version_id;
+}
+
 /** Store a new video, queue its first job and return its id. */
 export async function createVideo(input: CreateVideoInput): Promise<number> {
   const preset = findPreset(input.presetId);
@@ -24,6 +33,7 @@ export async function createVideo(input: CreateVideoInput): Promise<number> {
   const version = findActiveVersion(input.styleId);
   if (!version) throw new AppError('errors.video.styleInvalid');
   if (input.nicheId && !findNiche(input.nicheId)) throw new AppError('errors.niche.notFound');
+  const characterVersion = characterVersionId(input.characterId);
   const music = input.music ? await storeMusic(input.music) : null;
   let photos: StoredPhoto[];
   try {
@@ -34,6 +44,7 @@ export async function createVideo(input: CreateVideoInput): Promise<number> {
   }
   const videoId = insertVideo({
     styleVersionId: version.id,
+    characterVersionId: characterVersion,
     presetId: preset.id,
     title: input.title,
     brief: input.brief,
@@ -109,6 +120,7 @@ export async function createMusicVideo(input: CreateMusicInput): Promise<number>
   const version = findActiveVersion(input.styleId);
   if (!version) throw new AppError('errors.video.styleInvalid');
   if (input.nicheId && !findNiche(input.nicheId)) throw new AppError('errors.niche.notFound');
+  const characterVersion = characterVersionId(input.characterId);
   const settings = getSettings();
 
   let songFile: string | null = null;
@@ -141,6 +153,7 @@ export async function createMusicVideo(input: CreateMusicInput): Promise<number>
   const videoId = insertVideo({
     kind: 'music',
     styleVersionId: version.id,
+    characterVersionId: characterVersion,
     presetId: preset.id,
     title,
     brief: input.topic || title,

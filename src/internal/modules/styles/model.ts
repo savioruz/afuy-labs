@@ -13,6 +13,9 @@ export interface Style {
   license: string | null;
   attribution: string | null;
   synced_at: string;
+  origin: 'bundled' | 'custom';
+  source_style_id: number | null;
+  example_key: string | null;
 }
 
 export interface StyleListItem extends Style {

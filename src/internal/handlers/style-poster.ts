@@ -6,7 +6,7 @@ import { t } from '../shared/i18n.ts';
 
 export const GET: RequestHandler = ({ params }) => {
   const style = findStyle(Number(params.id));
-  const file = style && posterFile(style.slug);
+  const file = style?.origin === 'bundled' && posterFile(style.slug);
   if (!file) error(404, t('errors.style.posterMissing'));
   return new Response(fs.readFileSync(file), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=3600' } });
 };

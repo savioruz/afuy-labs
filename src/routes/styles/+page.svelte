@@ -46,6 +46,12 @@
 {#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton role="alert" subtitle={form.error} />{/if}
 
 <Tile style="margin:16px 0">
+  <form method="POST" action="?/create" class="field-row">
+    <div style="flex:1 1 260px"><TextInput id="new-style-name" name="name" labelText={t('styles.custom.name')} required /></div>
+    <Button type="submit">{t('styles.custom.create')}</Button>
+  </form>
+</Tile>
+<Tile style="margin:16px 0">
   <form method="GET" class="field-row">
     <div style="flex:2 1 260px">
       <TextInput id="q" name="q" type="search" labelText={t('styles.search')} placeholder={t('styles.searchPlaceholder')} value={data.q} />
@@ -53,7 +59,7 @@
     <div style="flex:1 1 200px">
       <Select id="category" name="category" labelText={t('styles.category')} selected={data.category}>
         <SelectItem value="" text={t('styles.allCategories')} />
-        {#each data.categories as category}
+        {#each data.categories as category (category)}
           <SelectItem value={category} text={category} />
         {/each}
       </Select>
@@ -83,10 +89,11 @@
         </TableRow>
       </TableHead>
       <TableBody>
-        {#each data.styles as style}
+        {#each data.styles as style (style.id)}
           <TableRow>
             <TableCell>
               <a href="/styles/{style.id}">{style.name}</a>
+              {#if style.origin === 'custom'}<Tag type="blue" size="sm">{t('styles.custom.label')}</Tag>{/if}
               {#if style.requires_image_gen}<Tag type="warm-gray" size="sm" title={t('styles.imageGenTitle')}>{t('styles.imageGenTag')}</Tag>{/if}
               <div class="mute small">
                 {style.name_cn ?? style.slug}{style.film ? ` · ${t('styles.filmDemo', { film: style.film })}` : ''}

@@ -23,7 +23,7 @@
     SideNavMenuItem,
     SkipToContent
   } from 'carbon-components-svelte';
-  import { Add, Catalog, CheckmarkFilled, Dashboard, FolderOpen, Language, Logout, Settings, Task, Video } from 'carbon-icons-svelte';
+  import { Add, Catalog, CheckmarkFilled, Dashboard, FolderOpen, Language, Logout, Settings, Task, UserAvatar, Video } from 'carbon-icons-svelte';
   import { provideI18n } from '#lib/i18n/context.ts';
   import { LOCALES, translate, translator, type MessageKey } from '#lib/i18n/index.ts';
 
@@ -67,6 +67,7 @@
     { href: '/videos', labelKey: 'nav.videos', icon: Video },
     { href: '/review', labelKey: 'nav.review', icon: CheckmarkFilled, badge: 'reviewCount' },
     { href: '/styles', labelKey: 'nav.styles', icon: Catalog },
+    { href: '/characters', labelKey: 'nav.characters', icon: UserAvatar },
     { href: '/niches', labelKey: 'nav.niches', icon: FolderOpen },
     { href: '/jobs', labelKey: 'nav.jobs', icon: Task, badge: 'runningJobs' },
     { href: '/settings/providers', labelKey: 'nav.settings', icon: Settings, prefix: '/settings', items: SETTINGS_ITEMS }

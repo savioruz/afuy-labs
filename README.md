@@ -236,6 +236,19 @@ bun run worker
     `music_max_duration`, no-file music creation, and the real pipeline (preview stills, render,
     picture-only final MP4, beat-grid timing).
 
+## Custom styles and characters
+
+- Create a custom style on **Style**, or duplicate a bundled style from its detail page. Custom
+  versions stay independent of bundle updates. The example **Everyday Sitcom Toon** is created
+  when the Styles page is opened after the bundled `scifi-toon` style is available.
+- **Karakter** manages a shared character library. A channel may select a default character;
+  **Topik** and **Musik** can override it or select none. Each video pins the selected character
+  version so later edits or deletion do not change the character used for its revisions.
+- Bang Jo is a built-in canvas rig with a fixed appearance and six expressions. For a different
+  appearance, upload transparent PNG/WebP sprites; an idle sprite is required. Reference images
+  can be uploaded or generated through the configured image generator. They supply a preview
+  and extracted colours, but do not automatically change the rig or become sprites.
+
 ## Film harness
 
 ```

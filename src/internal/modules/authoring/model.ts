@@ -1,4 +1,5 @@
 import type { ImageRequest, ImageRoutes } from '../images/model.ts';
+import type { CharacterExpression, CharacterVersion } from '../characters/model.ts';
 import type { LlmEndpoint, TokenUsage, ToolSpec } from '../llm/model.ts';
 import type { ChannelBrief } from '../niches/model.ts';
 import type { FrameSize } from '../render/model.ts';
@@ -24,6 +25,7 @@ export interface PlannedScene {
   onScreen: string[];
   /** Keys of the photos it must show. */
   images: string[];
+  characterExpression?: CharacterExpression | 'none';
 }
 
 export interface FilmPlan {
@@ -77,6 +79,7 @@ export interface MusicScene {
   motion: string;
   onScreen: string[];
   images: string[];
+  characterExpression?: CharacterExpression | 'none';
 }
 
 export interface MusicPlan {
@@ -116,6 +119,8 @@ export interface AuthorInput {
   durationS: number;
   size: FrameSize;
   style: { name: string; content: string };
+  /** Immutable character version and workspace-relative asset paths. */
+  character?: CharacterVersion | null;
   /** The channel the film is published on, when the video belongs to one. */
   channel: ChannelBrief | null;
   /** Photos the user gave with the video, in order (keys user1, user2, …). Files live outside the project. */

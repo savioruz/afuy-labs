@@ -1,4 +1,5 @@
 import { fail, redirect, type Actions, type ServerLoad } from '@sveltejs/kit';
+import { listCharacters } from '../modules/characters/service.ts';
 import { listNiches } from '../modules/niches/repository.ts';
 import { listPresets } from '../modules/presets/repository.ts';
 import { getSettings } from '../modules/settings/repository.ts';
@@ -12,6 +13,7 @@ export const load = (({ url }) => {
   return {
     prefill: { song: param('song'), artist: param('artist'), duration: param('duration'), channelId: param('channelId'), link: param('link') },
     niches: listNiches(),
+    characters: listCharacters(),
     styles: listStyleOptions(),
     presets: listPresets({ enabledOnly: true }),
     defaults: getSettings()

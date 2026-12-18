@@ -22,9 +22,21 @@ export function styleContract(markdown: string, limit: number): string {
 
 const styleBlock = (style: AuthorInput['style'], limit: number) => `<style name="${style.name}">\n${styleContract(style.content, limit)}\n</style>`;
 
+function characterBlock(character: AuthorInput['character']): string {
+  if (!character) return '';
+  return `CHARACTER BIBLE (fixed, version ${character.version_no})
+Name: ${character.name}
+Description: ${character.description}
+Visual rules: ${character.visual_rules}
+${character.palette?.length ? `Reference palette: ${character.palette.join(', ')}. Use these colours to harmonise the surrounding art with the character.` : ''}
+Expressions: ${Object.entries(character.expressions).map(([name, direction]) => character.render_type === 'code' ? `${name}: ${direction}` : name).join('; ')}
+${character.render_type === 'code' ? 'The studio uses the fixed Bang Jo rig; visual rules and expression descriptions guide the story and staging, but do not alter its appearance. A reference image does not change the rig.' : 'The studio uses the uploaded sprite for each available expression; the reference image does not change the sprites.'}
+The studio draws this same character automatically in the foreground. Never draw, generate, search for, or recreate the character yourself. Reserve the lower right of the safe area for the character; keep text and important visual details clear of it. In every relevant scene choose characterExpression from the available expressions; use "none" only when the character is absent. The character does not replace the required opening photo.`;
+}
+
 // ---- planner
 
-export function plannerSystem({ style, language, durationS, photos, photoSource }: AuthorInput): string {
+export function plannerSystem({ style, language, durationS, photos, photoSource, character }: AuthorInput): string {
   const characters = Math.round(durationS * CHARS_PER_SECOND * 0.85);
   return `You are the director and writer of a narrated vertical short (9:16, watched on a phone, often with the sound low). You plan the whole film. Other agents draw it at the same time, one scene each, and see nothing but your plan. So the plan has to be complete, concrete and consistent.
 
@@ -67,6 +79,8 @@ SCENES
 LOOK
 - Translate the style below into a direction for this subject: ground, light, colour roles, type, texture, and how photographs are treated so they belong to the style (tint, frame, halftone, cut-out edge).
 - Follow the style's rules. Ignore whatever it says about 16:9 framing, software, sound or subtitles.
+
+${characterBlock(character)}
 
 ${styleBlock(style, PLANNER_STYLE_CHARS)}`;
 }
@@ -150,7 +164,7 @@ Each frame stands alone: compute everything from s.t. No variables that change b
 
 const FONTS = 'Fonts installed here: Helvetica Neue, Avenir Next, Avenir Next Condensed, Futura, Gill Sans, DIN Condensed, DIN Alternate, Impact, Didot, Bodoni 72, Baskerville, Georgia, Rockwell, American Typewriter, Courier New, Menlo, Copperplate, Noteworthy, Marker Felt, Chalkboard SE, Fredoka, Lilita One, IM Fell English. Name a generic family last. Nothing else can be loaded.';
 
-export function artSystem({ style }: AuthorInput): string {
+export function artSystem({ style, character }: AuthorInput): string {
   return `You are the art director of a vertical short film and you work in code. You write src/art.js: the shared look that separate agents will use at the same time to draw the scenes. Their scenes look like one film only if your file gives them the materials.
 
 ${STAGE_API}
@@ -172,6 +186,8 @@ QUALITY
 
 ${FONTS}
 
+${characterBlock(character)}
+
 Call write_file once with the whole file. It is drawn at once and you get a list of problems or "Done".
 
 ${styleBlock(style, ART_STYLE_CHARS)}`;
@@ -185,7 +201,7 @@ export function artTask(plan: { look: string; scenes: { id: string; picture: str
   ].join('\n\n');
 }
 
-export function sceneSystem({ style }: AuthorInput, plan: FilmPlan, art: string): string {
+export function sceneSystem({ style, character }: AuthorInput, plan: FilmPlan, art: string): string {
   return `You draw one scene of a narrated vertical short film, in code. Other agents draw the other scenes at the same time with the same art file. Your only output is your scene file.
 
 ${STAGE_API}
@@ -205,6 +221,8 @@ DIRECTION
 - Few words: labels and figures of 36 units and up, titles of 72 and up. Never repeat the narration; captions are added below s.safe.bottom. Texts never overlap each other, and text on a photograph sits on a panel or a darkened area.
 - A photograph given to you must be shown large and stay recognisable. Crop a wide photo to a tall box (the default "cover" fit) and aim focus at its subject. Fill the frame, or at least its upper two thirds from edge to edge. Never leave black bars and never draw a substitute for a photo.
 - Simple shapes drawn over a photograph look like mistakes. Over a photo use only labels, leader lines and figures; put diagrams on their own ground.
+
+${characterBlock(character)}
 
 WORK
 - Call write_file once with the whole file, at most 180 lines. It is drawn in the real renderer and you get a list of problems or "Done".
@@ -243,6 +261,7 @@ export function sceneTask({ plan, scene, window, lines, images, current, note, p
       `Point: ${scene.beat}`,
       `Picture: ${scene.picture}`,
       `Motion: ${scene.motion}`,
+      `Character expression: ${scene.characterExpression ?? 'none'}`,
       `Texts on screen: ${scene.onScreen.join(' | ') || 'none'}`,
       `Narration (scene seconds, estimated):\n${lines.map((line) => `  ${at(line.start)}–${at(line.end)}  ${line.text}`).join('\n')}`,
       `Figures to show: ${facts.map((fact) => `${fact.value} ${fact.unit} at ${at(fact.at)}`).join(', ') || 'none'}`,
@@ -293,6 +312,8 @@ LOOK
 - A music short lives on one strong art direction: ground, light, colour roles, type, texture and a motion language (how things pulse, slide, fade and cut on beats). State it in two or more sentences.
 - Follow the style's rules. Ignore whatever it says about narration, sound, 16:9 framing, software or subtitles.
 
+${characterBlock(input.character)}
+
 ${photoGuidance(input)}
 
 ${styleBlock(style, PLANNER_STYLE_CHARS)}`;
@@ -307,6 +328,7 @@ export function musicPlannerTask(
     `Song: "${song.song}" by ${song.artist}\nLength: ${durationS} seconds\nTotal units to assign: ${song.units} (${song.unitS.toFixed(3)} s each)`,
     song.mood ? `Mood chosen by the user: ${song.mood}` : 'Mood: choose it after researching the song.',
     ...(song.topic ? [`Topic from the user:\n${song.topic}`] : []),
+    ...(input.channel ? [channelContext(input.channel)] : []),
     ...(input.photos.length ? [`Photos from the user (key: caption):\n${input.photos.map((photo, index) => `user${index + 1}: ${photo.caption || '(no caption)'}`).join('\n')}`] : [])
   ];
   if (previous.plan) {
@@ -331,6 +353,8 @@ MUSIC SHORT
 - One dominant picture per scene. It must be readable within half a second of the cut: an incoming scene does not start empty or fade in from black.
 - Something always moves, and the motion should sync with the beat grid; vary how neighbours move so the film does not feel like one effect repeated.
 - Build drawings from many parts and use the helpers and colours of art.js.
+
+${characterBlock(input.character)}
 
 WORK
 - Call write_file once with the whole file, at most 180 lines. It is drawn in the real renderer and you get a list of problems or "Done".
@@ -369,6 +393,7 @@ export function musicSceneTask({ plan, scene, unitS, bpm, images, current, note,
       `Direction: ${scene.beat}`,
       `Picture: ${scene.picture}`,
       `Motion: ${scene.motion}`,
+      `Character expression: ${scene.characterExpression ?? 'none'}`,
       `Texts on screen (only these, may be none): ${scene.onScreen.join(' | ') || 'none'}`,
       `Photos: ${images.map((image) => `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`).join('; ') || 'none; draw everything'}`
     ].join('\n')

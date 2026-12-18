@@ -1,4 +1,5 @@
 import type { Actions, ServerLoad } from '@sveltejs/kit';
+import { listCharacters } from '../modules/characters/service.ts';
 import { classifyTopic } from '../modules/assist/service.ts';
 import type { TopicScope } from '../modules/niches/model.ts';
 import { countTopicsByStatus, countUnassigned, deleteTopic, findNiche, findTopic, listNiches, listTopics } from '../modules/niches/repository.ts';
@@ -19,6 +20,7 @@ export const load = (({ url }) => {
   const status = url.searchParams.get('status') ?? '';
   return {
     channels: listNiches(),
+    characters: listCharacters(),
     presets: listPresets({ enabledOnly: true }),
     topics: listTopics({ scope, status: status || null }),
     statusCounts: countTopicsByStatus(scope),

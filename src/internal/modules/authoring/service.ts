@@ -60,10 +60,10 @@ export async function authorFilm(input: AuthorInput): Promise<{ scenes: number; 
     fetchImages(input, plan),
     state.art
       ? null
-      : drawArt(input, client, plan, state, () => writeStage(projectDir, plan, plan.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel, input.watermark))
+      : drawArt(input, client, plan, state, () => writeStage(projectDir, plan, plan.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel, input.watermark, input.character ?? null))
   ]);
   const scenes = castImages(plan, images);
-  writeStage(projectDir, plan, scenes, images, input.channel, input.watermark);
+  writeStage(projectDir, plan, scenes, images, input.channel, input.watermark, input.character ?? null);
 
   const studio: Studio = { input, client, plan: { ...plan, scenes }, timeline, images, state, note };
   const open = scenes.filter((scene) => !state.scenes.includes(scene.id));
@@ -112,7 +112,7 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
       submitPlanTool(
         durationS,
         previous ? null : research,
-        { userKeys: input.photos.map((_, index) => `user${index + 1}`), allowWeb: input.photoSource === 'web' },
+        { userKeys: input.photos.map((_, index) => `user${index + 1}`), allowWeb: input.photoSource === 'web', characterExpressions: input.character ? Object.keys(input.character.expressions) : undefined },
         (plan, redraw) => (accepted = { plan, redraw })
       )
     ],

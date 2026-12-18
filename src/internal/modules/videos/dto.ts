@@ -15,6 +15,7 @@ export interface VideoFormValues {
   reviewMode: boolean;
   watermark: boolean;
   nicheId: string;
+  characterId?: string;
   topicId: string;
   photoSource: string;
   photos: PhotoFormRow[];
@@ -35,6 +36,7 @@ export interface MusicFormValues {
   styleId: string;
   presetId: string;
   nicheId: string;
+  characterId?: string;
   syncBeats: boolean;
   watermark: boolean;
   reviewMode: boolean;
@@ -52,6 +54,7 @@ export interface CreateMusicInput {
   styleId: number;
   presetId: number;
   nicheId: number | null;
+  characterId?: number | null;
   syncBeats: boolean;
   watermark: boolean;
   reviewMode: boolean;
@@ -72,6 +75,7 @@ export interface CreateVideoInput {
   reviewMode: boolean;
   watermark: boolean;
   nicheId: number | null;
+  characterId?: number | null;
   topicId: number | null;
   photoSource: PhotoSource;
   photos: PhotoInput[];
@@ -120,6 +124,7 @@ export function readVideoForm(form: FormData): VideoFormValues {
     reviewMode: form.get('reviewMode') === 'on',
     watermark: form.get('watermark') === 'on',
     nicheId: text('nicheId'),
+    characterId: text('characterId'),
     topicId: text('topicId'),
     photoSource: text('photoSource') === 'user' ? 'user' : 'web',
     photos: readPhotoRows(form).map(({ id, url, caption }) => ({ id, url, caption }))
@@ -154,6 +159,7 @@ export function readMusicForm(form: FormData): MusicFormValues {
     styleId: text('styleId'),
     presetId: text('presetId'),
     nicheId: text('nicheId'),
+    characterId: text('characterId'),
     syncBeats: form.get('syncBeats') === 'on',
     watermark: form.get('watermark') === 'on',
     reviewMode: form.get('reviewMode') === 'on',
@@ -183,6 +189,7 @@ export function parseCreateMusic(values: MusicFormValues, form: FormData): Creat
     styleId: Number(values.styleId),
     presetId: Number(values.presetId),
     nicheId: Number(values.nicheId) || null,
+    characterId: values.characterId ? Number(values.characterId) : null,
     syncBeats: values.syncBeats && file !== null,
     watermark: values.watermark,
     reviewMode: values.reviewMode,
@@ -216,6 +223,7 @@ export function parseCreateVideo(values: VideoFormValues, form: FormData): Creat
     reviewMode: values.reviewMode,
     watermark: values.watermark,
     nicheId: Number(values.nicheId) || null,
+    characterId: values.characterId ? Number(values.characterId) : null,
     topicId: Number(values.topicId) || null,
     photoSource,
     photos,

@@ -22,10 +22,11 @@ export interface PlanRules {
   /** Keys of the photos the user gave (user1, user2, …); empty when there are none. */
   userKeys?: string[];
   /** False when the user wants only their own photos. */
+  characterExpressions?: string[];
   allowWeb?: boolean;
 }
 
-export function parsePlan(raw: Raw, durationS: number, { userKeys = [], allowWeb = true }: PlanRules = {}): { plan: FilmPlan; redraw: Redraw; problems: string[] } {
+export function parsePlan(raw: Raw, durationS: number, { userKeys = [], allowWeb = true, characterExpressions }: PlanRules = {}): { plan: FilmPlan; redraw: Redraw; problems: string[] } {
   const narration = records(raw.narration).map((line): NarrationLine => ({ id: slug(line.id), text: text(line.text).replace(/\s+/g, ' ') }));
   const images = records(raw.images).map((image): ImageRequest => ({
     key: slug(image.key),
@@ -41,14 +42,15 @@ export function parsePlan(raw: Raw, durationS: number, { userKeys = [], allowWeb
     picture: text(scene.picture),
     motion: text(scene.motion),
     onScreen: strings(scene.onScreen),
-    images: strings(scene.images).map(slug)
+    images: strings(scene.images).map(slug),
+    ...(scene.characterExpression !== undefined ? { characterExpression: text(scene.characterExpression) as PlannedScene['characterExpression'] } : {})
   }));
   const sources = records(raw.sources)
     .map((source): Source => ({ url: text(source.url), title: text(source.title), claim: text(source.claim) }))
     .filter((source) => /^https?:\/\//.test(source.url));
   const plan: FilmPlan = { look: text(raw.look), transition: TRANSITIONS.includes(raw.transition as Transition) ? (raw.transition as Transition) : 'dissolve', narration, images, scenes, sources };
   const changed = (raw.changed ?? {}) as Raw;
-  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: problemsOf(plan, durationS, userKeys, allowWeb) };
+  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: [...problemsOf(plan, durationS, userKeys, allowWeb), ...characterProblems(scenes, characterExpressions)] };
 }
 
 function problemsOf({ look, narration, images, scenes }: FilmPlan, durationS: number, userKeys: string[], allowWeb: boolean): string[] {
@@ -108,12 +110,13 @@ export interface MusicPlanRules {
   units: number;
   userKeys?: string[];
   allowWeb?: boolean;
+  characterExpressions?: string[];
 }
 
 /** Normalise a music-short plan (no narration) and list every problem at once. */
 export function parseMusicPlan(
   raw: Raw,
-  { units, userKeys = [], allowWeb = true }: MusicPlanRules
+  { units, userKeys = [], allowWeb = true, characterExpressions }: MusicPlanRules
 ): { plan: MusicPlan; redraw: Redraw; problems: string[] } {
   const images = records(raw.images).map((image): ImageRequest => ({
     key: slug(image.key),
@@ -129,7 +132,8 @@ export function parseMusicPlan(
     picture: text(scene.picture),
     motion: text(scene.motion),
     onScreen: strings(scene.onScreen).slice(0, 3),
-    images: strings(scene.images).map(slug)
+    images: strings(scene.images).map(slug),
+    ...(scene.characterExpression !== undefined ? { characterExpression: text(scene.characterExpression) as MusicScene['characterExpression'] } : {})
   }));
   const sources = records(raw.sources)
     .map((source): Source => ({ url: text(source.url), title: text(source.title), claim: text(source.claim) }))
@@ -143,7 +147,7 @@ export function parseMusicPlan(
     sources
   };
   const changed = (raw.changed ?? {}) as Raw;
-  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: musicProblems(plan, units, userKeys, allowWeb) };
+  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: [...musicProblems(plan, units, userKeys, allowWeb), ...characterProblems(scenes, characterExpressions)] };
 }
 
 function musicProblems({ look, mood, images, scenes }: MusicPlan, units: number, userKeys: string[], allowWeb: boolean): string[] {
@@ -182,4 +186,11 @@ function musicProblems({ look, mood, images, scenes }: MusicPlan, units: number,
     if (!scenes.some((scene) => scene.images.includes(image.key))) problems.push(`images "${image.key}": no scene uses it; assign it or remove it.`);
   }
   return [...new Set(problems)];
+}
+
+function characterProblems(scenes: { id: string; characterExpression?: string }[], expressions?: string[]): string[] {
+  if (!expressions) return [];
+  return scenes.flatMap((scene) => expressions.includes(scene.characterExpression ?? '') || scene.characterExpression === 'none'
+    ? []
+    : [`scenes "${scene.id}": characterExpression must be one of ${expressions.join(', ')}, or none when the character is absent.`]);
 }

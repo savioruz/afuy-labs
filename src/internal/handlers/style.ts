@@ -1,6 +1,7 @@
-import { error, type Actions, type ServerLoad } from '@sveltejs/kit';
+import { error, redirect, type Actions, type ServerLoad } from '@sveltejs/kit';
 import { parseVersionForm } from '../modules/styles/dto.ts';
-import { activateVersion, createVersion, diffLines, posterFile, rollbackVersion, styleWithVersions, versionContent } from '../modules/styles/service.ts';
+import { findStyle } from '../modules/styles/repository.ts';
+import { activateVersion, createCustomStyle, createVersion, diffLines, posterFile, rollbackVersion, styleWithVersions, updateCustomStyle, versionContent } from '../modules/styles/service.ts';
 import { parseJson } from '../shared/json.ts';
 import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
@@ -27,13 +28,26 @@ export const load = (({ params, url }) => {
     diff,
     aId,
     bId,
-    hasPoster: posterFile(style.slug) !== null
+    hasPoster: style.origin === 'bundled' && posterFile(style.slug) !== null,
+    sourceStyle: style.source_style_id ? findStyle(style.source_style_id) ?? null : null
   };
 }) satisfies ServerLoad;
 
 const versionId = async (request: Request) => Number((await request.formData()).get('versionId'));
 
 export const actions = {
+  duplicate: ({ params }) =>
+    respond(() => {
+      const id = createCustomStyle(new FormData(), Number(params.id));
+      redirect(303, `/styles/${id}`);
+    }),
+
+  metadata: ({ params, request }) =>
+    respond(async () => {
+      updateCustomStyle(Number(params.id), await request.formData());
+      return { ok: t('styles.custom.saved') };
+    }),
+
   save: ({ params, request }) =>
     respond(async () => {
       const { content, note } = parseVersionForm(await request.formData());

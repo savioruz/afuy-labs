@@ -5,6 +5,7 @@ import path from 'node:path';
 import { config, paths, toDataRef } from '../../shared/config.ts';
 import { tx } from '../../shared/db.ts';
 import { AppError } from '../../shared/errors.ts';
+import { findCharacter, setChannelCharacter } from '../characters/service.ts';
 import { findPreset } from '../presets/repository.ts';
 import { imageSize } from '../render/service.ts';
 import { parseLogo, parseNiche, parseTopics, type Classification, type LogoChange } from './dto.ts';
@@ -51,7 +52,10 @@ function parseChannel(form: FormData, id: number | null) {
   const sameName = findNicheByName(channel.name);
   if (sameName && sameName.id !== id) throw new AppError('errors.niche.exists', { name: channel.name });
   if (!channel.presetIds.every((presetId) => findPreset(presetId)?.enabled)) throw new AppError('errors.niche.platforms');
-  return channel;
+  const selected = form.get('characterId');
+  const characterId = selected === null ? undefined : String(selected) === '' ? null : Number(selected);
+  if (characterId !== undefined && characterId !== null && (!Number.isSafeInteger(characterId) || characterId <= 0 || !findCharacter(characterId))) throw new AppError('errors.generic');
+  return { ...channel, characterId };
 }
 
 export async function createChannel(form: FormData): Promise<string> {
@@ -60,6 +64,7 @@ export async function createChannel(form: FormData): Promise<string> {
   const id = tx(() => {
     const created = insertNiche(channel);
     saveNichePlatforms(created, channel.presetIds);
+    if (channel.characterId !== undefined) setChannelCharacter(created, channel.characterId);
     return created;
   });
   if (upload) {
@@ -83,6 +88,7 @@ export async function updateChannel(id: number, form: FormData) {
     saveNiche(id, channel);
     saveNichePlatforms(id, channel.presetIds);
     saveNicheLogo(id, logo);
+    if (channel.characterId !== undefined) setChannelCharacter(id, channel.characterId);
   });
   if (logo !== current.logo_path) dropLogo(current.logo_path);
 }

@@ -50,10 +50,10 @@ export async function authorMusic(input: MusicAuthorInput): Promise<{ scenes: nu
     fetchImages(input, plan),
     state.art
       ? null
-      : drawArt(input, metered, plan, state, () => writeMusicStage(projectDir, plan!, plan!.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel, input.watermark))
+      : drawArt(input, metered, plan, state, () => writeMusicStage(projectDir, plan!, plan!.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel, input.watermark, input.character ?? null))
   ]);
   const scenes = castImages(plan, images);
-  writeMusicStage(projectDir, plan, scenes, images, input.channel, input.watermark);
+  writeMusicStage(projectDir, plan, scenes, images, input.channel, input.watermark, input.character ?? null);
 
   const studio: MusicStudio = { input, client: metered, plan: { ...plan, scenes }, images, state, note };
   const open = scenes.filter((scene) => !state.scenes.includes(scene.id));
@@ -89,7 +89,7 @@ async function makeMusicPlan(input: MusicAuthorInput, client: LlmClient, previou
       submitMusicPlanTool(
         song.units,
         research,
-        { userKeys: input.photos.map((_, index) => `user${index + 1}`), allowWeb: input.photoSource === 'web' },
+        { userKeys: input.photos.map((_, index) => `user${index + 1}`), allowWeb: input.photoSource === 'web', characterExpressions: input.character ? Object.keys(input.character.expressions) : undefined },
         (plan, redraw) => (accepted = { plan, redraw })
       )
     ],

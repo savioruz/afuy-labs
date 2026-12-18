@@ -24,6 +24,7 @@ function toVideo(row: VideoRow): Video {
 export interface NewVideo {
   kind?: VideoKind;
   styleVersionId: number;
+  characterVersionId?: number | null;
   presetId: number;
   title: string;
   brief: string;
@@ -35,8 +36,8 @@ export interface NewVideo {
 export function insertVideo(video: NewVideo): number {
   return Number(
     run(
-      `INSERT INTO videos (kind, style_version_id, preset_id, title, brief, settings, status, niche_id, topic_id)
-       VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?)`,
+      `INSERT INTO videos (kind, style_version_id, preset_id, title, brief, settings, status, niche_id, topic_id, character_version_id)
+       VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)`,
       video.kind ?? 'narrated',
       video.styleVersionId,
       video.presetId,
@@ -44,7 +45,8 @@ export function insertVideo(video: NewVideo): number {
       video.brief,
       JSON.stringify(video.settings),
       video.nicheId,
-      video.topicId
+      video.topicId,
+      video.characterVersionId ?? null
     ).lastInsertRowid
   );
 }

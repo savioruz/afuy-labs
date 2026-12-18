@@ -322,6 +322,14 @@
           </FormGroup>
         </div>
         <div class="full">
+          <Select id="channel-character" name="characterId" labelText={t('niches.field.character')} selected={String(editing?.default_character_id ?? '')}>
+            <SelectItem value="" text={t('videoNew.characterNone')} />
+            {#each data.characters as character (character.id)}
+              <SelectItem value={String(character.id)} text={character.name} />
+            {/each}
+          </Select>
+        </div>
+        <div class="full">
           <TextArea id="channel-about" name="description" rows={4} required minlength={20} maxlength={600} bind:value={aboutDraft} labelText={t('niches.field.about')} placeholder={t('niches.field.aboutPlaceholder')} helperText={t('niches.field.aboutHint', { n: aboutDraft.length })} />
         </div>
         <div class="full">

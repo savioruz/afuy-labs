@@ -14,6 +14,7 @@ export interface Niche {
   logo_path: string | null;
   /** Keyword for the daily TikTok trend query; empty means skipped. */
   trend_keyword: string | null;
+  default_character_id: number | null;
   created_at: string;
   updated_at: string;
 }
