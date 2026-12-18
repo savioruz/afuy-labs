@@ -14,5 +14,5 @@
     "createUpdaterArtifacts": true,
     "resources": { "../desktop-stage/resources/": "" }
   },
-  "plugins": { "updater": { "pubkey": "", "dangerousInsecureTransportProtocol": true } }
+  "plugins": { "updater": { "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJBREE2QjNBNkVEMUQyMDkKUldRSjB0RnVPbXZhS3RUNUdLcWVsRnIzc29MaGFsRFZKVW5NZ0tuVzJGUkViM0o0R1hJREdWVnMK", "dangerousInsecureTransportProtocol": true } }
 }
