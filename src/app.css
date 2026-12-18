@@ -16,6 +16,7 @@ html:root {
   --error: #da1e28;
   --font: 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ccs-side-nav-width: 12.5rem;
   color-scheme: light;
 }
 
@@ -28,8 +29,13 @@ code, pre { font-family: var(--mono); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* ---------- page layout ---------- */
+.bx--side-nav { max-width: var(--ccs-side-nav-width); }
+.bx--side-nav.bx--side-nav--expanded ~ .bx--content { margin-inline-start: var(--ccs-side-nav-width); }
 .main-inner { max-width: 1200px; margin: 0 auto; padding: 28px 32px 72px; }
-@media (max-width: 860px) { .main-inner { padding: 20px 16px 56px; } }
+@media (max-width: 860px) {
+  .bx--content { padding-inline: 0; }
+  .main-inner { padding: 20px 4px 56px; }
+}
 .page-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .page-head .titles { min-width: 0; flex: 1 1 320px; }
 .page-head .sub { color: var(--text-2); margin-top: 4px; max-width: 72ch; }
