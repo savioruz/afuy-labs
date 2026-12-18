@@ -4,7 +4,7 @@ import type { SessionUser, User } from './model.ts';
 export const countUsers = () => count('SELECT COUNT(*) AS n FROM users');
 
 export function findUser(username: string) {
-  return get<User>('SELECT * FROM users WHERE username = ?', username);
+  return get<User>('SELECT id, username, password_hash, created_at FROM users WHERE username = ?', username);
 }
 
 export function insertUser(username: string, passwordHash: string): number {

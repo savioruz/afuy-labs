@@ -14,7 +14,7 @@ export function claimNext() {
   return get<Job>(
     `UPDATE jobs SET status = 'running', started_at = datetime('now')
      WHERE id = (SELECT id FROM jobs WHERE status = 'queued' ORDER BY id LIMIT 1)
-     RETURNING *`
+     RETURNING id, video_id, kind, status, stage, attempt, payload, log, error_safe, cost_estimate, created_at, started_at, finished_at`
   );
 }
 
@@ -23,12 +23,12 @@ export const countActive = () => count(`SELECT COUNT(*) AS n FROM jobs WHERE sta
 export const countAll = () => count('SELECT COUNT(*) AS n FROM jobs');
 
 export function findJob(id: number) {
-  return get<Job>('SELECT * FROM jobs WHERE id = ?', id);
+  return get<Job>('SELECT id, video_id, kind, status, stage, attempt, payload, log, error_safe, cost_estimate, created_at, started_at, finished_at FROM jobs WHERE id = ?', id);
 }
 
 export function listJobs(status: string | null, limit = 100) {
   return all<JobWithTitle>(
-    `SELECT j.*, v.title AS video_title FROM jobs j LEFT JOIN videos v ON v.id = j.video_id
+    `SELECT j.id, j.video_id, j.kind, j.status, j.stage, j.attempt, j.payload, j.log, j.error_safe, j.cost_estimate, j.created_at, j.started_at, j.finished_at, v.title AS video_title FROM jobs j LEFT JOIN videos v ON v.id = j.video_id
      ${status ? 'WHERE j.status = ?' : ''} ORDER BY j.id DESC LIMIT ?`,
     ...(status ? [status, limit] : [limit])
   );
@@ -53,7 +53,7 @@ export function listFinishedIds() {
 }
 
 export function listVideoJobs(videoId: number) {
-  return all<Job>('SELECT * FROM jobs WHERE video_id = ? ORDER BY id DESC', videoId);
+  return all<Job>('SELECT id, video_id, kind, status, stage, attempt, payload, log, error_safe, cost_estimate, created_at, started_at, finished_at FROM jobs WHERE video_id = ? ORDER BY id DESC', videoId);
 }
 
 /** Ids of this video's earlier jobs, newest first. */
@@ -62,7 +62,7 @@ export function listEarlierJobIds(videoId: number, beforeJobId: number, limit = 
 }
 
 export function findActiveJob(videoId: number) {
-  return get<Job>(`SELECT * FROM jobs WHERE video_id = ? AND status IN ${ACTIVE} ORDER BY id DESC LIMIT 1`, videoId);
+  return get<Job>(`SELECT id, video_id, kind, status, stage, attempt, payload, log, error_safe, cost_estimate, created_at, started_at, finished_at FROM jobs WHERE video_id = ? AND status IN ${ACTIVE} ORDER BY id DESC LIMIT 1`, videoId);
 }
 
 export function appendLog(id: number, line: string) {
@@ -95,7 +95,7 @@ export function finishStage(stageId: number, status: 'done' | 'failed', artifact
 }
 
 export function listStages(jobId: number) {
-  return all<JobStage>('SELECT * FROM job_stages WHERE job_id = ? ORDER BY id', jobId);
+  return all<JobStage>('SELECT id, job_id, name, status, artifact_ref, duration_ms, started_at, finished_at FROM job_stages WHERE job_id = ? ORDER BY id', jobId);
 }
 
 /** Stages that completed in an earlier attempt: their artifacts are reused. */
@@ -148,7 +148,7 @@ export function requeueStale(): number {
 }
 
 export function findStats(jobId: number) {
-  return get<RenderStats>('SELECT * FROM render_stats WHERE job_id = ?', jobId);
+  return get<RenderStats>('SELECT job_id, render_ms, cpu, mem_mb, tokens_in, tokens_out, tts_chars, images FROM render_stats WHERE job_id = ?', jobId);
 }
 
 /** Update the named columns and keep the rest of the job's statistics. */

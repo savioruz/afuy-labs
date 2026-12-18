@@ -14,21 +14,21 @@ export function markCustomStyle(id: number, sourceStyleId: number | null, exampl
   run("UPDATE styles SET origin = 'custom', source_style_id = ?, example_key = ? WHERE id = ?", sourceStyleId, exampleKey, id);
 }
 export function findExampleStyle(key: string) {
-  return get<Style>('SELECT * FROM styles WHERE example_key = ?', key);
+  return get<Style>('SELECT id, slug, name, name_cn, category, film, line, uses, needs, requires_image_gen, source_url, license, attribution, synced_at, origin, source_style_id, example_key FROM styles WHERE example_key = ?', key);
 }
 
 export function findStyle(id: number) {
-  return get<Style>('SELECT * FROM styles WHERE id = ?', id);
+  return get<Style>('SELECT id, slug, name, name_cn, category, film, line, uses, needs, requires_image_gen, source_url, license, attribution, synced_at, origin, source_style_id, example_key FROM styles WHERE id = ?', id);
 }
 
 export function findStyleBySlug(slug: string) {
-  return get<Style>('SELECT * FROM styles WHERE slug = ?', slug);
+  return get<Style>('SELECT id, slug, name, name_cn, category, film, line, uses, needs, requires_image_gen, source_url, license, attribution, synced_at, origin, source_style_id, example_key FROM styles WHERE slug = ?', slug);
 }
 
 export function listStyles({ q = '', category = '' }: { q?: string; category?: string }) {
   const like = `%${q}%`;
   return all<StyleListItem>(
-    `SELECT s.*,
+    `SELECT s.id, s.slug, s.name, s.name_cn, s.category, s.film, s.line, s.uses, s.needs, s.requires_image_gen, s.source_url, s.license, s.attribution, s.synced_at, s.origin, s.source_style_id, s.example_key,
        (SELECT version_no FROM style_versions v WHERE v.style_id = s.id AND v.is_active = 1 LIMIT 1) AS active_version_no,
        (SELECT COUNT(*) FROM style_versions v WHERE v.style_id = s.id) AS version_count
      FROM styles s
@@ -73,7 +73,7 @@ export function saveStyleMetadata(id: number, meta: StyleMetadata) {
   );
 }
 
-const VERSION_SELECT = `SELECT v.*, s.version_no AS source_version_no FROM style_versions v
+const VERSION_SELECT = `SELECT v.id, v.style_id, v.version_no, v.content_ref, v.content_hash, v.change_note, v.source_version_id, v.is_active, v.created_at, s.version_no AS source_version_no FROM style_versions v
   LEFT JOIN style_versions s ON s.id = v.source_version_id`;
 
 export function listVersions(styleId: number) {

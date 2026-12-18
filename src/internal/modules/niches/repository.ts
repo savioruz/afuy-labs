@@ -3,7 +3,7 @@ import { all, count, get, run } from '../../shared/db.ts';
 import type { Classification, NicheInput } from './dto.ts';
 import type { Niche, NicheWithCounts, Topic, TopicScope, TopicStatus } from './model.ts';
 
-const TOPIC_SELECT = `SELECT t.*, n.name AS niche_name, (SELECT COUNT(*) FROM videos v WHERE v.topic_id = t.id) AS video_count
+const TOPIC_SELECT = `SELECT t.id, t.niche_id, t.topic, t.status, t.source, t.classifier, t.confidence, t.reason, t.created_at, t.updated_at, t.source_url, t.brief, t.duration_s, n.name AS niche_name, (SELECT COUNT(*) FROM videos v WHERE v.topic_id = t.id) AS video_count
   FROM niche_topics t LEFT JOIN niches n ON n.id = t.niche_id`;
 
 interface NicheRow extends Omit<NicheWithCounts, 'platform_ids'> {
@@ -12,7 +12,7 @@ interface NicheRow extends Omit<NicheWithCounts, 'platform_ids'> {
 
 export function listNiches(): NicheWithCounts[] {
   return all<NicheRow>(
-    `SELECT n.*,
+    `SELECT n.id, n.name, n.description, n.created_at, n.updated_at, n.handle, n.audience, n.logo_path, n.trend_keyword, n.default_character_id,
        (SELECT GROUP_CONCAT(p.preset_id) FROM niche_platforms p WHERE p.niche_id = n.id) AS platform_ids,
        (SELECT COUNT(*) FROM niche_topics t WHERE t.niche_id = n.id) AS topic_count,
        (SELECT COUNT(*) FROM niche_topics t WHERE t.niche_id = n.id AND t.status = 'inbox') AS inbox_count,
@@ -22,11 +22,11 @@ export function listNiches(): NicheWithCounts[] {
 }
 
 export function findNiche(id: number) {
-  return get<Niche>('SELECT * FROM niches WHERE id = ?', id);
+  return get<Niche>('SELECT id, name, description, created_at, updated_at, handle, audience, logo_path, trend_keyword, default_character_id FROM niches WHERE id = ?', id);
 }
 
 export function findNicheByName(name: string) {
-  return get<Niche>('SELECT * FROM niches WHERE lower(name) = lower(?)', name);
+  return get<Niche>('SELECT id, name, description, created_at, updated_at, handle, audience, logo_path, trend_keyword, default_character_id FROM niches WHERE lower(name) = lower(?)', name);
 }
 
 export function listPlatformNames(nicheId: number): string[] {

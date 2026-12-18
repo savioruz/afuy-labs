@@ -26,10 +26,10 @@ export function findCharacter(id: number): Character | undefined {
   return row && character(row);
 }
 export function listCharacterVersions(id: number): CharacterVersion[] {
-  return all<VersionRow>('SELECT * FROM character_versions WHERE character_id = ? ORDER BY version_no DESC', id).map(version);
+  return all<VersionRow>('SELECT id, character_id, version_no, name, description, visual_rules, expressions, reference_image, palette, component_key, render_type, created_at FROM character_versions WHERE character_id = ? ORDER BY version_no DESC', id).map(version);
 }
 export function findCharacterVersion(id: number): CharacterVersion | undefined {
-  const row = get<VersionRow>('SELECT * FROM character_versions WHERE id = ?', id);
+  const row = get<VersionRow>('SELECT id, character_id, version_no, name, description, visual_rules, expressions, reference_image, palette, component_key, render_type, created_at FROM character_versions WHERE id = ?', id);
   return row && version(row);
 }
 

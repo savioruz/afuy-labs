@@ -2,7 +2,7 @@ import type { SQLInputValue } from 'node:sqlite';
 import { all, get, run, tx } from '../../shared/db.ts';
 import type { NewTrend, Trend, TrendFilters, TrendKind, TrendPlatform } from './model.ts';
 
-const TREND_SELECT = `SELECT t.*, n.name AS channel_name FROM trends t LEFT JOIN niches n ON n.id = t.channel_id`;
+const TREND_SELECT = `SELECT t.id, t.run_date, t.platform, t.kind, t.title, t.author, t.link, t.duration_s, t.rank, t.plays, t.region, t.query, t.channel_id, t.fetched_at, t.raw_json, t.used_at, n.name AS channel_name FROM trends t LEFT JOIN niches n ON n.id = t.channel_id`;
 
 export function listTrendDates(): string[] {
   return all<{ run_date: string }>('SELECT DISTINCT run_date FROM trends ORDER BY run_date DESC LIMIT 60').map((row) => row.run_date);

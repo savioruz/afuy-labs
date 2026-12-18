@@ -4,7 +4,7 @@ import { parseJson } from '../../shared/json.ts';
 import type { Video, VideoAsset, VideoKind, VideoPhoto, VideoRow, VideoSettings, VideoSong, VideoStatus } from './model.ts';
 
 const VIDEO_SELECT = `
-  SELECT v.*, sv.version_no AS style_version_no, sv.content_ref, s.id AS style_id, s.slug AS style_slug,
+  SELECT v.id, v.style_version_id, v.preset_id, v.title, v.brief, v.settings, v.status, v.output_path, v.poster_path, v.review_note, v.error_safe, v.created_at, v.updated_at, v.niche_id, v.topic_id, v.kind, v.character_version_id, sv.version_no AS style_version_no, sv.content_ref, s.id AS style_id, s.slug AS style_slug,
          s.name AS style_name, s.category AS style_category, s.requires_image_gen,
          n.name AS niche_name, t.topic AS source_topic, p.name AS preset_name, p.width, p.height, p.fps,
          (SELECT j.cost_estimate FROM jobs j WHERE j.video_id = v.id ORDER BY j.id DESC LIMIT 1) AS cost_estimate
@@ -104,7 +104,7 @@ export function insertAsset(videoId: number, { kind, path }: Pick<VideoAsset, 'k
 }
 
 export function listAssets(videoId: number) {
-  return all<VideoAsset>('SELECT * FROM assets WHERE video_id = ? ORDER BY id', videoId);
+  return all<VideoAsset>('SELECT id, video_id, kind, path, hash, created_at FROM assets WHERE video_id = ? ORDER BY id', videoId);
 }
 
 export function insertPhoto(photo: Omit<VideoPhoto, 'id' | 'created_at'>) {
@@ -133,7 +133,7 @@ export function insertSong(song: VideoSong) {
 }
 
 export function findSong(videoId: number) {
-  return get<VideoSong>('SELECT * FROM video_songs WHERE video_id = ?', videoId);
+  return get<VideoSong>('SELECT video_id, title, artist, file, duration_s, song_duration_s, bpm, sync_beats, mood, topic, source_link, created_at FROM video_songs WHERE video_id = ?', videoId);
 }
 
 export function deleteVideo(id: number) {

@@ -2,7 +2,7 @@ import { all, count, get, run } from '../../shared/db.ts';
 import type { ProviderInput, ProviderUpdate } from './dto.ts';
 import type { CredentialRow, Provider, ProviderKind, ProviderRow, Task, TaskRoute } from './model.ts';
 
-const PROVIDER_SELECT = `SELECT p.*, c.last4, c.status AS credential_status, c.key_id, c.last_checked_at
+const PROVIDER_SELECT = `SELECT p.id, p.kind, p.protocol, p.label, p.base_url, p.model, p.voice, p.price_in, p.price_out, p.price_unit, p.enabled, p.created_at, c.last4, c.status AS credential_status, c.key_id, c.last_checked_at
   FROM providers p LEFT JOIN credentials c ON c.provider_id = p.id`;
 
 export const countProviders = () => count('SELECT COUNT(*) AS n FROM providers');
@@ -42,7 +42,7 @@ export function deleteProvider(id: number) {
 }
 
 export function findCredential(providerId: number) {
-  return get<CredentialRow>('SELECT * FROM credentials WHERE provider_id = ?', providerId);
+  return get<CredentialRow>('SELECT id, provider_id, secret_enc, key_id, last4, status, last_checked_at FROM credentials WHERE provider_id = ?', providerId);
 }
 
 export function saveCredential(credential: CredentialRow) {
@@ -64,11 +64,11 @@ export function saveCheck(providerId: number, ok: boolean) {
 }
 
 export function listRoutes() {
-  return all<TaskRoute>('SELECT * FROM task_routes ORDER BY task');
+  return all<TaskRoute>('SELECT task, provider_id, fallback_provider_id FROM task_routes ORDER BY task');
 }
 
 export function findRoute(task: Task) {
-  return get<TaskRoute>('SELECT * FROM task_routes WHERE task = ?', task);
+  return get<TaskRoute>('SELECT task, provider_id, fallback_provider_id FROM task_routes WHERE task = ?', task);
 }
 
 export function saveRoute({ task, provider_id, fallback_provider_id }: TaskRoute) {
@@ -85,7 +85,7 @@ export function saveRoute({ task, provider_id, fallback_provider_id }: TaskRoute
 
 export function dumpProviders() {
   return {
-    providers: all<ProviderRow>('SELECT * FROM providers ORDER BY id'),
+    providers: all<ProviderRow>('SELECT id, kind, protocol, label, base_url, model, voice, price_in, price_out, price_unit, enabled, created_at FROM providers ORDER BY id'),
     credentials: all<CredentialRow>('SELECT provider_id, secret_enc, key_id, last4, status, last_checked_at FROM credentials ORDER BY provider_id')
   };
 }
