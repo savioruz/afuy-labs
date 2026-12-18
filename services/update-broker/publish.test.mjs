@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateMultipartUploadCommand, GetObjectCommand, PutObjectCommand, UploadPartCommand } from '@aws-sdk/client-s3';
 import { publishRelease, parseArgs } from './publish.mjs';
 
 const signature = Buffer.from(`untrusted comment: signature from minisign secret key\n${Buffer.alloc(74).toString('base64')}\ntrusted comment: timestamp:0\n${Buffer.alloc(64).toString('base64')}\n`).toString('base64');
@@ -32,6 +32,32 @@ function storage(initial = {}) {
         if (!objects.has(Key)) throw Object.assign(new Error('missing'), { name: 'NoSuchKey', $metadata: { httpStatusCode: 404 } });
         const body = objects.get(Key);
         return { Body: Readable.from([body]), ETag: etags.get(Key), ContentLength: body.length };
+      }
+      if (command instanceof CreateMultipartUploadCommand) {
+        const uploadId = `upload-${serial + 1}`;
+        etags.set(uploadId, { Key, parts: [] });
+        return { UploadId: uploadId };
+      }
+      if (command instanceof UploadPartCommand) {
+        const upload = etags.get(command.input.UploadId);
+        if (!upload || upload.Key !== Key) throw new Error('missing upload');
+        if (Key === this.failKey) throw new Error('upload failed');
+        assert.ok(Buffer.isBuffer(Body));
+        upload.parts.push(Buffer.from(Body));
+        return { ETag: `"part-${upload.parts.length}"` };
+      }
+      if (command instanceof CompleteMultipartUploadCommand) {
+        const upload = etags.get(command.input.UploadId);
+        if (!upload || upload.Key !== Key) throw new Error('missing upload');
+        assert.equal(command.input.MultipartUpload.Parts.length, upload.parts.length);
+        objects.set(Key, Buffer.concat(upload.parts));
+        etags.delete(command.input.UploadId);
+        etags.set(Key, `"${++serial}"`);
+        return { ETag: etags.get(Key) };
+      }
+      if (command instanceof AbortMultipartUploadCommand) {
+        etags.delete(command.input.UploadId);
+        return {};
       }
       assert.ok(command instanceof PutObjectCommand);
       if (Key === this.failKey) throw new Error('upload failed');
@@ -190,8 +216,10 @@ test('artifact or signature upload failure cannot publish a manifest', async (t)
     const s3 = storage();
     const send = s3.send.bind(s3);
     s3.send = async (command) => {
-      if (command instanceof PutObjectCommand && command.input.Key !== config.manifestKey
-        && command.input.Key.endsWith('.sig') === failSignature) throw new Error('upload failed');
+      const failed = failSignature
+        ? command instanceof PutObjectCommand && command.input.Key.endsWith('.sig')
+        : command instanceof UploadPartCommand;
+      if (failed) throw new Error('upload failed');
       return send(command);
     };
     await assert.rejects(publishRelease({ client: s3, ...config, ...options }));

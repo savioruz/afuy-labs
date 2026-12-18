@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { open, readFile, stat as statFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateMultipartUploadCommand, GetObjectCommand, PutObjectCommand, S3Client, UploadPartCommand } from '@aws-sdk/client-s3';
 
 const targets = new Set(['linux', 'windows', 'darwin']);
 const architectures = new Set(['x86_64', 'i686', 'aarch64', 'armv7']);
+const multipartPartSize = 16 * 1024 * 1024;
 const versionPattern = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const usage = `Publish one signed Tauri updater artifact
 
@@ -145,6 +146,30 @@ async function readManifest(client, bucket, manifestKey) {
   return { value: validateManifest(JSON.parse(Buffer.concat(chunks).toString('utf8'))), etag: response.ETag };
 }
 
+
+async function uploadArtifact(client, bucket, key, file, size) {
+  const created = await client.send(new CreateMultipartUploadCommand({ Bucket: bucket, Key: key, ContentType: 'application/octet-stream' }));
+  const uploadId = created.UploadId;
+  if (!uploadId) throw new Error('Invalid multipart upload');
+  try {
+    const parts = [];
+    for (let offset = 0, partNumber = 1; offset < size; offset += multipartPartSize, partNumber++) {
+      const length = Math.min(multipartPartSize, size - offset);
+      const buffer = Buffer.allocUnsafe(length);
+      const { bytesRead } = await file.read(buffer, 0, length, offset);
+      if (bytesRead !== length) throw new Error('Invalid artifact path');
+      const result = await client.send(new UploadPartCommand({
+        Bucket: bucket, Key: key, UploadId: uploadId, PartNumber: partNumber, Body: buffer, ContentLength: bytesRead
+      }));
+      if (!result.ETag) throw new Error('Invalid multipart upload');
+      parts.push({ ETag: result.ETag, PartNumber: partNumber });
+    }
+    await client.send(new CompleteMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: uploadId, MultipartUpload: { Parts: parts } }));
+  } catch (error) {
+    try { await client.send(new AbortMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: uploadId })); } catch {}
+    throw error;
+  }
+}
 export async function publishRelease({ client, bucket, manifestKey, artifact, signaturePath, version, target, arch, notes, publicBaseUrl }) {
   const baseUrl = normalizePublicBaseUrl(publicBaseUrl !== undefined ? publicBaseUrl : (process.env.S3_PUBLIC_BASE_URL || undefined));
   if (!bucket || !validKey(manifestKey) || !validVersion(version) || !targets.has(target) || !architectures.has(arch)
@@ -177,12 +202,7 @@ export async function publishRelease({ client, bucket, manifestKey, artifact, si
     });
     const manifestBody = JSON.stringify(manifest);
     if (Buffer.byteLength(manifestBody) > 1048576) throw new Error('Invalid manifest');
-    const body = file.createReadStream({ autoClose: false });
-    try {
-      await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentLength: stat.size, IfNoneMatch: '*' }));
-    } finally {
-      body.destroy();
-    }
+    await uploadArtifact(client, bucket, key, file, stat.size);
     await client.send(new PutObjectCommand({ Bucket: bucket, Key: `${key}.sig`, Body: signatureFile, ContentType: 'text/plain', IfNoneMatch: '*' }));
     await client.send(new PutObjectCommand({ Bucket: bucket, Key: manifestKey, Body: manifestBody, ContentType: 'application/json', ...(existing ? { IfMatch: existing.etag } : { IfNoneMatch: '*' }) }));
     return manifest;
