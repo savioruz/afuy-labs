@@ -58,9 +58,120 @@ test('publishes signed artifacts and merges platforms for the same release', asy
   assert.deepEqual(manifest.platforms['linux-x86_64'], old.platforms['linux-x86_64']);
   const entry = manifest.platforms['darwin-aarch64'];
   assert.equal(entry.signature, signature);
+  assert.equal(entry.url, undefined);
   assert.equal(s3.objects.get(entry.key).toString(), 'artifact bytes');
   assert.equal(s3.objects.get(`${entry.key}.sig`).toString(), `${signature}\n`);
   assert.equal(manifest.version, '1.2.3');
+});
+
+test('public manifest URLs encode key path segments and ignore trailing base slashes', async (t) => {
+  const options = await fixture(t);
+  const s3 = storage();
+  const manifest = await publishRelease({
+    client: s3,
+    ...config,
+    ...options,
+    version: '1.2.3+build.7',
+    publicBaseUrl: 'https://rustfs.svrz.xyz/afuy-labs///'
+  });
+  const entry = manifest.platforms['darwin-aarch64'];
+  assert.equal(entry.signature, signature);
+  assert.match(entry.key, /^releases\/1\.2\.3\+build\.7\/darwin-aarch64\/[^/]+\/afuy\.tar\.gz$/);
+  assert.equal(entry.url, `https://rustfs.svrz.xyz/afuy-labs/${entry.key.split('/').map(encodeURIComponent).join('/')}`);
+  assert.ok(entry.url.includes('/releases/1.2.3%2Bbuild.7/darwin-aarch64/'));
+  assert.equal(s3.objects.get(entry.key).toString(), 'artifact bytes');
+  assert.equal(s3.objects.get(`${entry.key}.sig`).toString(), `${signature}\n`);
+});
+
+test('same-version merge preserves existing entries and replaces only the published platform', async (t) => {
+  const options = await fixture(t);
+  const old = {
+    version: '1.2.3',
+    notes: 'Notes',
+    pub_date: '2026-01-01T00:00:00Z',
+    platforms: {
+      'linux-x86_64': { key: 'old/linux.tar.gz', signature },
+      'windows-x86_64': { key: 'old/app.exe', signature, url: 'https://rustfs.svrz.xyz/afuy-labs/releases/old/app.exe' },
+      'darwin-aarch64': { key: 'old/darwin.tar.gz', signature, url: 'https://rustfs.svrz.xyz/afuy-labs/releases/old/darwin.tar.gz' }
+    }
+  };
+  const s3 = storage({ [config.manifestKey]: JSON.stringify(old) });
+  const manifest = await publishRelease({ client: s3, ...config, ...options, publicBaseUrl: 'https://rustfs.svrz.xyz/afuy-labs/' });
+  assert.deepEqual(manifest.platforms['linux-x86_64'], old.platforms['linux-x86_64']);
+  assert.deepEqual(manifest.platforms['windows-x86_64'], old.platforms['windows-x86_64']);
+  const entry = manifest.platforms['darwin-aarch64'];
+  assert.notEqual(entry.key, old.platforms['darwin-aarch64'].key);
+  assert.equal(entry.signature, signature);
+  assert.equal(entry.url, `https://rustfs.svrz.xyz/afuy-labs/${entry.key}`);
+  assert.equal(manifest.notes, old.notes);
+  assert.equal(manifest.pub_date, old.pub_date);
+  assert.deepEqual(JSON.parse(s3.objects.get(config.manifestKey)).platforms['linux-x86_64'], old.platforms['linux-x86_64']);
+});
+
+test('reads S3_PUBLIC_BASE_URL from the environment when publicBaseUrl is absent', async (t) => {
+  const options = await fixture(t);
+  const previous = process.env.S3_PUBLIC_BASE_URL;
+  t.after(() => {
+    if (previous === undefined) delete process.env.S3_PUBLIC_BASE_URL;
+    else process.env.S3_PUBLIC_BASE_URL = previous;
+  });
+  process.env.S3_PUBLIC_BASE_URL = 'https://rustfs.svrz.xyz/afuy-labs/';
+  const s3 = storage();
+  const manifest = await publishRelease({ client: s3, ...config, ...options });
+  const entry = manifest.platforms['darwin-aarch64'];
+  assert.equal(entry.url, `https://rustfs.svrz.xyz/afuy-labs/${entry.key.split('/').map(encodeURIComponent).join('/')}`);
+  assert.equal(entry.signature, signature);
+});
+
+test('rejects invalid public base URLs before uploading', async (t) => {
+  const options = await fixture(t);
+  for (const publicBaseUrl of [
+    'ftp://rustfs.svrz.xyz/afuy-labs',
+    'https://' + 'user:pass' + '@rustfs.svrz.xyz/afuy-labs',
+    'https://@rustfs.svrz.xyz/afuy-labs',
+    'https://rustfs.svrz.xyz/afuy-labs?token=1',
+    'https://rustfs.svrz.xyz/afuy-labs#frag',
+    'https://rustfs.svrz.xyz/afuy-labs ',
+    '/afuy-labs',
+    'https:///afuy-labs',
+    ''
+  ]) {
+    const s3 = storage();
+    await assert.rejects(publishRelease({ client: s3, ...config, ...options, publicBaseUrl }), /S3_PUBLIC_BASE_URL/);
+    assert.equal(s3.objects.size, 0);
+  }
+  const previous = process.env.S3_PUBLIC_BASE_URL;
+  t.after(() => {
+    if (previous === undefined) delete process.env.S3_PUBLIC_BASE_URL;
+    else process.env.S3_PUBLIC_BASE_URL = previous;
+  });
+  process.env.S3_PUBLIC_BASE_URL = 'https://rustfs.svrz.xyz/afuy-labs?token=1';
+  const s3 = storage();
+  await assert.rejects(publishRelease({ client: s3, ...config, ...options }), /S3_PUBLIC_BASE_URL/);
+  assert.equal(s3.objects.size, 0);
+});
+
+test('rejects invalid URLs already present in the manifest', async (t) => {
+  const options = await fixture(t);
+  for (const url of [
+    'ftp://rustfs.svrz.xyz/afuy-labs/app.exe',
+    'https://user@rustfs.svrz.xyz/afuy-labs/app.exe',
+    'https://rustfs.svrz.xyz/afuy-labs/app.exe?token=1',
+    'https://rustfs.svrz.xyz/afuy-labs/app.exe#frag',
+    '/afuy-labs/app.exe',
+    ''
+  ]) {
+    const initial = JSON.stringify({
+      version: '1.2.3',
+      notes: '',
+      pub_date: '2026-01-01T00:00:00Z',
+      platforms: { 'linux-x86_64': { key: 'old/linux.tar.gz', signature, url } }
+    });
+    const s3 = storage({ [config.manifestKey]: initial });
+    await assert.rejects(publishRelease({ client: s3, ...config, ...options }), /Invalid manifest/);
+    assert.equal(s3.objects.size, 1);
+    assert.equal(s3.objects.get(config.manifestKey).toString(), initial);
+  }
 });
 
 test('an upload failure leaves the visible manifest unchanged', async (t) => {

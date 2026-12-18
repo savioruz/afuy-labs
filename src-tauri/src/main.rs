@@ -147,8 +147,7 @@ fn check_updates(app: tauri::AppHandle, state: Arc<Processes>, manual: bool) {
         let mut approved = false;
         let mut stopped_for_update = false;
         let result: Result<(), String> = async {
-            let base = env!("AFUY_UPDATE_ENDPOINT").trim_end_matches('/');
-            let endpoint = format!("{base}/{{{{target}}}}/{{{{arch}}}}/{{{{current_version}}}}").parse().map_err(|e: url::ParseError| e.to_string())?;
+            let endpoint = env!("AFUY_UPDATE_ENDPOINT").parse().map_err(|e: url::ParseError| e.to_string())?;
             let update = app.updater_builder().pubkey(env!("AFUY_UPDATE_PUBLIC_KEY")).endpoints(vec![endpoint]).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
             let Some(update) = update else {
                 if manual { app.dialog().message("Afuy Labs sudah versi terbaru.").title("Pembaruan").blocking_show(); }

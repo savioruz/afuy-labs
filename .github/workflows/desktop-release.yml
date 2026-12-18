@@ -40,7 +40,7 @@ jobs:
       RELEASE_ARCH: ${{ matrix.arch }}
       RELEASE_TAG: ${{ github.event.release.tag_name }}
       RELEASE_NOTES: ${{ github.event.release.body }}
-      AFUY_DESKTOP_RUNTIME: ${{ vars[format('AFUY_DESKTOP_RUNTIME_{0}_{1}', matrix.platform, matrix.arch)] }}
+      AFUY_DESKTOP_RUNTIME: ${{ github.workspace }}/.desktop-runtime
       AFUY_UPDATE_ENDPOINT: ${{ vars.AFUY_UPDATE_ENDPOINT }}
       AFUY_UPDATE_PUBLIC_KEY: ${{ vars.AFUY_UPDATE_PUBLIC_KEY }}
     steps:
@@ -66,13 +66,37 @@ jobs:
             throw 'Release tag version must exactly match package.json, src-tauri/tauri.conf.json and the package version in src-tauri/Cargo.toml'
           }
           "RELEASE_VERSION=$releaseVersion" >> $env:GITHUB_ENV
-          if (-not [IO.Path]::IsPathRooted($env:AFUY_DESKTOP_RUNTIME) -or -not (Test-Path -LiteralPath $env:AFUY_DESKTOP_RUNTIME -PathType Container)) {
-            throw 'Configure the target-specific AFUY_DESKTOP_RUNTIME repository variable as an existing absolute directory'
-          }
           $platform = switch ($env:RUNNER_OS) { 'macOS' { 'darwin' } 'Windows' { 'windows' } 'Linux' { 'linux' } default { throw 'Unsupported runner OS' } }
           $arch = switch ($env:RUNNER_ARCH) { 'ARM64' { 'aarch64' } 'X64' { 'x86_64' } default { throw 'Unsupported runner architecture' } }
           if ($platform -cne $env:RELEASE_PLATFORM -or $arch -cne $env:RELEASE_ARCH) { throw 'Runner OS or architecture does not match the requested target' }
           if (-not $env:AFUY_UPDATE_ENDPOINT -or -not $env:AFUY_UPDATE_PUBLIC_KEY) { throw 'Configure AFUY_UPDATE_ENDPOINT and AFUY_UPDATE_PUBLIC_KEY repository variables' }
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - name: Install Linux desktop build dependencies
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
       - name: Install pinned dependencies
         run: |
@@ -93,6 +117,12 @@ jobs:
           npm ci --prefix services/update-broker
           if ($LASTEXITCODE -ne 0) { throw 'Publisher dependency installation failed' }
 
+      - name: Build portable desktop runtime
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node scripts/desktop-runtime.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop runtime build failed' }
+
       - name: Build signed desktop bundle
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -108,7 +138,7 @@ jobs:
           bun run desktop:build --target $triple
           if ($LASTEXITCODE -ne 0) { throw 'Desktop build failed' }
 
-      - name: Publish updater artifact to private RustFS
+      - name: Publish updater artifact and manifest to RustFS
         env:
           S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
           S3_REGION: ${{ vars.S3_REGION }}
@@ -116,8 +146,10 @@ jobs:
           S3_MANIFEST_KEY: ${{ vars.S3_MANIFEST_KEY }}
           S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_PUBLIC_BASE_URL: ${{ vars.S3_PUBLIC_BASE_URL }}
         run: |
           $ErrorActionPreference = 'Stop'
+          if (-not $env:S3_PUBLIC_BASE_URL) { throw 'Configure S3_PUBLIC_BASE_URL repository variable' }
           $triple = switch ($env:RELEASE_PLATFORM) {
             'darwin' { "$env:RELEASE_ARCH-apple-darwin" }
             'windows' { "$env:RELEASE_ARCH-pc-windows-msvc" }

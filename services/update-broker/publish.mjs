@@ -13,6 +13,10 @@ Usage: node publish.mjs --artifact PATH --signature PATH --version VERSION --tar
 
 Required environment: S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID,
 S3_SECRET_ACCESS_KEY, S3_MANIFEST_KEY. S3_SESSION_TOKEN is optional.
+S3_PUBLIC_BASE_URL is optional and must be an HTTP(S) URL without credentials,
+query, or fragment; trailing slashes are ignored. When set, each published
+platform entry also gets an absolute url for public static Tauri updater
+manifests, while retaining key and signature for private broker use.
 The endpoint must be reachable from this machine. The credentials must allow
 GetObject and conditional PutObject on the private release bucket.
 Targets: linux, windows, darwin. Architectures: x86_64, i686, aarch64, armv7.
@@ -83,6 +87,32 @@ function validDate(value) {
     && (zone === 'Z' || (Number(zone.slice(1, 3)) <= 23 && Number(zone.slice(4, 6)) <= 59));
 }
 
+function parseAbsoluteUrl(value) {
+  if (typeof value !== 'string' || !value || value.length > 4096 || value !== value.trim()
+    || /[\x00-\x20\x7f?#\\]/.test(value) || !/^https?:\/\//i.test(value)) return null;
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  const authority = value.slice(value.indexOf('://') + 3).split('/', 1)[0];
+  if (!authority || authority.includes('@') || !['http:', 'https:'].includes(url.protocol)
+    || url.username || url.password || url.search || url.hash) return null;
+  return url;
+}
+
+function normalizePublicBaseUrl(value) {
+  if (value === undefined) return undefined;
+  const url = parseAbsoluteUrl(value);
+  if (!url || value.length > 2048) throw new Error('Invalid S3_PUBLIC_BASE_URL');
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+}
+
+function validUrl(value) {
+  return !!parseAbsoluteUrl(value);
+}
+
 function validateManifest(manifest) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest) || !validVersion(manifest.version)
     || typeof manifest.notes !== 'string' || manifest.notes.length > 65536 || !validDate(manifest.pub_date)
@@ -90,7 +120,8 @@ function validateManifest(manifest) {
   for (const [platform, entry] of Object.entries(manifest.platforms)) {
     const separator = platform.indexOf('-');
     if (!targets.has(platform.slice(0, separator)) || !architectures.has(platform.slice(separator + 1))
-      || !entry || typeof entry !== 'object' || Array.isArray(entry) || !validKey(entry.key) || !validSignature(entry.signature)) throw new Error('Invalid manifest');
+      || !entry || typeof entry !== 'object' || Array.isArray(entry) || !validKey(entry.key) || !validSignature(entry.signature)
+      || (entry.url !== undefined && !validUrl(entry.url))) throw new Error('Invalid manifest');
   }
   return manifest;
 }
@@ -114,7 +145,8 @@ async function readManifest(client, bucket, manifestKey) {
   return { value: validateManifest(JSON.parse(Buffer.concat(chunks).toString('utf8'))), etag: response.ETag };
 }
 
-export async function publishRelease({ client, bucket, manifestKey, artifact, signaturePath, version, target, arch, notes }) {
+export async function publishRelease({ client, bucket, manifestKey, artifact, signaturePath, version, target, arch, notes, publicBaseUrl }) {
+  const baseUrl = normalizePublicBaseUrl(publicBaseUrl !== undefined ? publicBaseUrl : (process.env.S3_PUBLIC_BASE_URL || undefined));
   if (!bucket || !validKey(manifestKey) || !validVersion(version) || !targets.has(target) || !architectures.has(arch)
     || typeof artifact !== 'string' || !artifact || typeof signaturePath !== 'string' || !signaturePath
     || (notes !== undefined && (typeof notes !== 'string' || notes.length > 65536))) throw new Error('Invalid release input');
@@ -135,11 +167,13 @@ export async function publishRelease({ client, bucket, manifestKey, artifact, si
     const platform = `${target}-${arch}`;
     const key = `releases/${version}/${platform}/${randomUUID()}/${name}`;
     if (!validKey(key) || key === manifestKey || `${key}.sig` === manifestKey) throw new Error('Invalid artifact path');
+    const entry = { key, signature: signatureFile.trim() };
+    if (baseUrl) entry.url = `${baseUrl}/${key.split('/').map(encodeURIComponent).join('/')}`;
     const manifest = validateManifest({
       version,
       notes: notes ?? (sameVersion ? existing.value.notes : ''),
       pub_date: sameVersion ? existing.value.pub_date : new Date().toISOString(),
-      platforms: { ...(sameVersion ? existing.value.platforms : {}), [platform]: { key, signature: signatureFile.trim() } }
+      platforms: { ...(sameVersion ? existing.value.platforms : {}), [platform]: entry }
     });
     const manifestBody = JSON.stringify(manifest);
     if (Buffer.byteLength(manifestBody) > 1048576) throw new Error('Invalid manifest');
@@ -185,7 +219,7 @@ async function main() {
   if (process.env.S3_SESSION_TOKEN) credentials.sessionToken = process.env.S3_SESSION_TOKEN;
   const client = new S3Client({ endpoint: endpoint.toString(), region: required('S3_REGION'), credentials, forcePathStyle: true, maxAttempts: 1 });
   try {
-    await publishRelease({ client, bucket: required('S3_BUCKET'), manifestKey: required('S3_MANIFEST_KEY'), ...options });
+    await publishRelease({ client, bucket: required('S3_BUCKET'), manifestKey: required('S3_MANIFEST_KEY'), publicBaseUrl: process.env.S3_PUBLIC_BASE_URL || undefined, ...options });
     console.log('Release published');
   } finally {
     client.destroy();
@@ -194,7 +228,7 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {
-    if (error instanceof Error && /^(Missing (S3_ENDPOINT|S3_REGION|S3_BUCKET|S3_ACCESS_KEY_ID|S3_SECRET_ACCESS_KEY|S3_MANIFEST_KEY|arguments)|Invalid (S3_ENDPOINT|arguments|release input|artifact path|signature|manifest))$/.test(error.message)) console.error(error.message);
+    if (error instanceof Error && /^(Missing (S3_ENDPOINT|S3_REGION|S3_BUCKET|S3_ACCESS_KEY_ID|S3_SECRET_ACCESS_KEY|S3_MANIFEST_KEY|arguments)|Invalid (S3_ENDPOINT|S3_PUBLIC_BASE_URL|arguments|release input|artifact path|signature|manifest))$/.test(error.message)) console.error(error.message);
     else console.error('Release publication failed; check inputs, storage access, and concurrent updates');
     process.exitCode = 1;
   });
