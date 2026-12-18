@@ -115,6 +115,55 @@ test('new version cannot inherit platforms signed for a different version', asyn
   assert.ok(manifest.platforms['darwin-aarch64']);
 });
 
+test('older releases are rejected before uploading any objects', async (t) => {
+  const options = await fixture(t);
+  for (const [current, candidate] of [
+    ['2.0.0', '1.99.99'],
+    ['1.10.0', '1.9.99'],
+    ['1.2.4', '1.2.3'],
+    ['1.2.3', '1.2.3-rc.1'],
+    ['1.2.3-rc.10', '1.2.3-rc.2'],
+    ['1.2.3-alpha', '1.2.3-9'],
+    ['1.2.3-alpha.1', '1.2.3-alpha'],
+    ['1.2.3-999999999999999999999999999999', '1.2.3-999999999999999999999999999998'],
+    ['999999999999999999999999999999.0.0', '999999999999999999999999999998.0.0']
+  ]) {
+    const initial = JSON.stringify({ version: current, notes: '', pub_date: '2026-01-01T00:00:00Z', platforms: {} });
+    const s3 = storage({ [config.manifestKey]: initial });
+    await assert.rejects(publishRelease({ client: s3, ...config, ...options, version: candidate }), /older/i, `${candidate} < ${current}`);
+    assert.equal(s3.objects.size, 1);
+    assert.equal(s3.objects.get(config.manifestKey).toString(), initial);
+  }
+});
+
+test('semver equality retains existing platforms across build metadata and v prefix', async (t) => {
+  const options = await fixture(t);
+  const old = { version: 'v1.2.3-rc.1+first', notes: 'old', pub_date: '2026-01-01T00:00:00Z', platforms: { 'linux-x86_64': { key: 'old/linux.tar.gz', signature } } };
+  const s3 = storage({ [config.manifestKey]: JSON.stringify(old) });
+  const manifest = await publishRelease({ client: s3, ...config, ...options, version: '1.2.3-rc.1+second', notes: undefined });
+  assert.deepEqual(manifest.platforms['linux-x86_64'], old.platforms['linux-x86_64']);
+  assert.ok(manifest.platforms['darwin-aarch64']);
+  assert.equal(manifest.notes, old.notes);
+  assert.equal(manifest.pub_date, old.pub_date);
+});
+
+test('newer prereleases replace platforms from older releases', async (t) => {
+  const options = await fixture(t);
+  for (const [current, candidate] of [
+    ['1.2.3-alpha.9', '1.2.3-alpha.10'],
+    ['1.2.3-rc.1', '1.2.3'],
+    ['1.2.3-9', '1.2.3-alpha'],
+    ['1.2.3-alpha', '1.2.3-alpha.1']
+  ]) {
+    const old = { version: current, notes: '', pub_date: '2026-01-01T00:00:00Z', platforms: { 'linux-x86_64': { key: 'old/linux.tar.gz', signature } } };
+    const s3 = storage({ [config.manifestKey]: JSON.stringify(old) });
+    const manifest = await publishRelease({ client: s3, ...config, ...options, version: candidate });
+    assert.equal(manifest.version, candidate);
+    assert.equal(manifest.platforms['linux-x86_64'], undefined);
+    assert.ok(manifest.platforms['darwin-aarch64']);
+  }
+});
+
 test('a concurrent manifest update is not overwritten', async (t) => {
   const options = await fixture(t);
   const old = { version: '1.2.3', notes: '', pub_date: '2026-01-01T00:00:00Z', platforms: {} };

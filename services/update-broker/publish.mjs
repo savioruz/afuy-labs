@@ -18,7 +18,7 @@ GetObject and conditional PutObject on the private release bucket.
 Targets: linux, windows, darwin. Architectures: x86_64, i686, aarch64, armv7.
 Each invocation makes one platform available. A new version starts a new
 platform list; publish every platform for that version. Existing entries for
-the same version are retained. Publish versions in the intended release order.
+the same version are retained. Older versions cannot replace the manifest.
 Concurrent manifest updates use ETag preconditions: on conflict, retry the
 command. The S3 service must enforce conditional PutObject requests.
 Failed uploads or conflicts can leave unreferenced objects in the bucket.
@@ -28,6 +28,30 @@ function validVersion(value) {
   if (typeof value !== 'string' || value.length > 128) return false;
   const match = versionPattern.exec(value);
   return !!match && !(match[4]?.split('.').some((part) => /^\d+$/.test(part) && part.length > 1 && part[0] === '0'));
+}
+
+function compareVersions(left, right) {
+  const a = versionPattern.exec(left);
+  const b = versionPattern.exec(right);
+  const compareNumbers = (x, y) => x.length === y.length ? (x < y ? -1 : x > y ? 1 : 0) : (x.length < y.length ? -1 : 1);
+  for (let i = 1; i <= 3; i++) {
+    const order = compareNumbers(a[i], b[i]);
+    if (order) return order;
+  }
+  if (!a[4] || !b[4]) return a[4] ? -1 : b[4] ? 1 : 0;
+  const aParts = a[4].split('.');
+  const bParts = b[4].split('.');
+  for (let i = 0; i < Math.min(aParts.length, bParts.length); i++) {
+    const x = aParts[i];
+    const y = bParts[i];
+    const xNumeric = /^\d+$/.test(x);
+    const yNumeric = /^\d+$/.test(y);
+    const order = xNumeric && yNumeric ? compareNumbers(x, y)
+      : xNumeric !== yNumeric ? (xNumeric ? -1 : 1)
+        : x < y ? -1 : x > y ? 1 : 0;
+    if (order) return order;
+  }
+  return aParts.length < bParts.length ? -1 : aParts.length > bParts.length ? 1 : 0;
 }
 
 function validKey(value) {
@@ -105,7 +129,9 @@ export async function publishRelease({ client, bucket, manifestKey, artifact, si
     const stat = await file.stat();
     if (!stat.isFile() || stat.size === 0) throw new Error('Invalid artifact path');
     const existing = await readManifest(client, bucket, manifestKey);
-    const sameVersion = existing?.value.version === version;
+    const order = existing ? compareVersions(version, existing.value.version) : 1;
+    if (order < 0) throw new Error('Cannot publish an older version than the current manifest');
+    const sameVersion = order === 0;
     const platform = `${target}-${arch}`;
     const key = `releases/${version}/${platform}/${randomUUID()}/${name}`;
     if (!validKey(key) || key === manifestKey || `${key}.sig` === manifestKey) throw new Error('Invalid artifact path');

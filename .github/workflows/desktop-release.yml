@@ -1,26 +1,8 @@
 name: Desktop release
 
 on:
-  workflow_dispatch:
-    inputs:
-      platform:
-        description: Target platform
-        type: choice
-        required: true
-        options: [darwin, windows, linux]
-      arch:
-        description: Target architecture
-        type: choice
-        required: true
-        options: [aarch64, x86_64]
-      version:
-        description: Version matching package.json and Tauri configuration
-        type: string
-        required: true
-      notes:
-        description: Release notes (leave empty to preserve notes for an existing version)
-        type: string
-        required: false
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -28,36 +10,62 @@ permissions:
 # The publisher updates one shared manifest; avoid concurrent changes from this workflow.
 concurrency:
   group: desktop-release
+  queue: max
   cancel-in-progress: false
 
 jobs:
   publish:
-    runs-on: [self-hosted, "${{ inputs.platform }}", "${{ inputs.arch }}", desktop-release]
+    # Prereleases do not update the stable desktop manifest.
+    if: ${{ !github.event.release.prerelease }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - platform: darwin
+            arch: aarch64
+            runner: macos-latest
+          - platform: windows
+            arch: x86_64
+            runner: windows-latest
+          - platform: linux
+            arch: x86_64
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     defaults:
       run:
         shell: pwsh
     env:
-      RELEASE_PLATFORM: ${{ inputs.platform }}
-      RELEASE_ARCH: ${{ inputs.arch }}
-      RELEASE_VERSION: ${{ inputs.version }}
-      RELEASE_NOTES: ${{ inputs.notes }}
-      AFUY_DESKTOP_RUNTIME: ${{ vars[format('AFUY_DESKTOP_RUNTIME_{0}_{1}', inputs.platform, inputs.arch)] }}
+      RELEASE_PLATFORM: ${{ matrix.platform }}
+      RELEASE_ARCH: ${{ matrix.arch }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+      RELEASE_NOTES: ${{ github.event.release.body }}
+      AFUY_DESKTOP_RUNTIME: ${{ vars[format('AFUY_DESKTOP_RUNTIME_{0}_{1}', matrix.platform, matrix.arch)] }}
       AFUY_UPDATE_ENDPOINT: ${{ vars.AFUY_UPDATE_ENDPOINT }}
       AFUY_UPDATE_PUBLIC_KEY: ${{ vars.AFUY_UPDATE_PUBLIC_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: ${{ github.event.release.tag_name }}
           persist-credentials: false
 
       - name: Validate target and version
         run: |
           $ErrorActionPreference = 'Stop'
+          if ($env:RELEASE_TAG -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw 'Release tag must be vX.Y.Z with no leading zeroes'
+          }
+          $releaseVersion = $env:RELEASE_TAG.Substring(1)
           $packageVersion = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $tauriVersion = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
-          if ($env:RELEASE_VERSION -cne $packageVersion -or $env:RELEASE_VERSION -cne $tauriVersion) {
-            throw 'Release version must exactly match package.json and src-tauri/tauri.conf.json'
+          $cargo = Get-Content -Raw src-tauri/Cargo.toml
+          $packageSection = [regex]::Match($cargo, '(?ms)^\[package\][^\S\r\n]*\r?$(.*?)(?=^\[|\z)')
+          $cargoVersions = [regex]::Matches($packageSection.Groups[1].Value, '(?m)^\s*version\s*=\s*"([^"]+)"\s*$')
+          if (-not $packageSection.Success -or $cargoVersions.Count -ne 1 -or $releaseVersion -cne $packageVersion -or $releaseVersion -cne $tauriVersion -or $releaseVersion -cne $cargoVersions[0].Groups[1].Value) {
+            throw 'Release tag version must exactly match package.json, src-tauri/tauri.conf.json and the package version in src-tauri/Cargo.toml'
           }
+          "RELEASE_VERSION=$releaseVersion" >> $env:GITHUB_ENV
           if (-not [IO.Path]::IsPathRooted($env:AFUY_DESKTOP_RUNTIME) -or -not (Test-Path -LiteralPath $env:AFUY_DESKTOP_RUNTIME -PathType Container)) {
             throw 'Configure the target-specific AFUY_DESKTOP_RUNTIME repository variable as an existing absolute directory'
           }
@@ -108,7 +116,6 @@ jobs:
           S3_MANIFEST_KEY: ${{ vars.S3_MANIFEST_KEY }}
           S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
-          S3_SESSION_TOKEN: ${{ secrets.S3_SESSION_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
           $triple = switch ($env:RELEASE_PLATFORM) {
