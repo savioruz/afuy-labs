@@ -15,6 +15,8 @@ export interface Niche {
   /** Keyword for the daily TikTok trend query; empty means skipped. */
   trend_keyword: string | null;
   default_character_id: number | null;
+  /** This channel is full 2D illustration: no uploaded or web photos. */
+  illustration_only: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -36,6 +38,7 @@ export interface ChannelBrief {
   about: string | null;
   audience: string | null;
   platforms: string[];
+  illustrationOnly: boolean;
 }
 
 /** Topics shown: every topic, those without a channel, or those of one channel. */

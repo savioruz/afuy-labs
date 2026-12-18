@@ -14,7 +14,7 @@ import { readCharacter, readPlan, snapshotCharacter } from '../authoring/reposit
 import { authorMusic } from '../authoring/music.ts';
 import type { AuthorInput, MusicPlan } from '../authoring/model.ts';
 import { authorFilm, startProject } from '../authoring/service.ts';
-import { scheduleScenes } from '../authoring/runtime/schedule.js';
+import { creditsStart, scheduleScenes } from '../authoring/runtime/schedule.js';
 import { writeCaptions } from '../captions/service.ts';
 import { findCharacterVersion } from '../characters/service.ts';
 import type { Job } from '../jobs/model.ts';
@@ -126,14 +126,17 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
   },
 
   async author({ job, video, settings, workspace, size, channel, log, hooks }) {
+    const illustrationOnly = Boolean(channel?.illustrationOnly);
     const agent = requireProviderFor('agent');
-    const web = { search: webProviderFor('web_search'), fetch: webProviderFor('web_fetch') };
-    const images = { search: webProviderFor('image_search'), generator: providerFor('image_gen') };
+    const web = illustrationOnly ? { search: null, fetch: null } : { search: webProviderFor('web_search'), fetch: webProviderFor('web_fetch') };
+    const images = { search: illustrationOnly ? null : webProviderFor('image_search'), generator: providerFor('image_gen') };
     log(t('logs.agent', { label: agent.label, model: agent.model, search: images.search?.label ?? t('logs.webPages'), generator: images.generator?.label ?? t('logs.none') }));
     const started = Date.now();
     const spentBefore = webUsage.usd;
     const total = { in: 0, out: 0 };
-    const photos = listVideoPhotos(video.id).map((photo) => ({ file: path.join(config.dataDir, photo.path), caption: photo.caption ?? '' }));
+    const photos: { file: string; caption: string }[] = illustrationOnly
+      ? []
+      : listVideoPhotos(video.id).map((photo) => ({ file: path.join(config.dataDir, photo.path), caption: photo.caption ?? '' }));
     const character = video.character_version_id ? readCharacter(workspace) : null;
     if (video.character_version_id && !character) throw new AppError('errors.video.invalid');
     const shared = {
@@ -148,7 +151,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
       channel,
       watermark: video.settings.watermark,
       photos,
-      photoSource: video.settings.photo_source ?? 'web' as const,
+      photoSource: (illustrationOnly ? 'user' : video.settings.photo_source ?? 'web') as 'user' | 'web',
       agent,
       web,
       images,
@@ -278,8 +281,11 @@ function previewTimes(workspace: string, hintSeconds: number, credits: boolean):
   const plan = readPlan(workspace);
   if (!plan) throw new AppError('errors.authoring.noPlan');
   const { lines, duration }: Timeline = estimateTimeline(plan.narration, hintSeconds, tailSeconds(credits));
-  const settled = scheduleScenes(plan.scenes, lines, duration).map(({ start, end }) => start + (end - start) * 0.65);
-  return [0.5, ...settled.filter((t) => t > 1), ...(credits ? [duration - 0.4] : [])];
+  const endFrom = credits ? creditsStart(lines, duration) : null;
+  const settled = scheduleScenes(plan.scenes, lines, duration)
+    .map(({ start, end }) => start + (end - start) * 0.65)
+    .filter((t) => t > 1 && (endFrom === null || t < endFrom));
+  return [...new Set([0.5, ...settled, ...(credits ? [duration - 0.4] : [])])];
 }
 
 /** Author for a music short: the song decides the beat grid, the planner fills the mood. */
@@ -318,7 +324,9 @@ function previewTimesMusic(workspace: string, videoId: number, credits: boolean)
     cursor += scene.beats * grid.unitS;
     return start + (cursor - start) * 0.65;
   });
-  return [0.5, ...settled.filter((t) => t > 1), ...(credits ? [song.duration_s - 0.4] : [])];
+  // The music end card starts 3.35 s before the end; keep settled scene previews clear of it.
+  const sceneTimes = settled.filter((t) => t > 1 && (!credits || t <= song.duration_s - 3.4));
+  return [...new Set([0.5, ...sceneTimes, ...(credits ? [song.duration_s - 0.4] : [])])];
 }
 
 /** The uploaded score, a generated one, or none. */

@@ -330,6 +330,9 @@
           </Select>
         </div>
         <div class="full">
+          <Checkbox name="illustrationOnly" checked={editing?.illustration_only ?? false} labelText={t('niches.field.illustrationOnly')} helperText={t('niches.field.illustrationOnlyHint')} />
+        </div>
+        <div class="full">
           <TextArea id="channel-about" name="description" rows={4} required minlength={20} maxlength={600} bind:value={aboutDraft} labelText={t('niches.field.about')} placeholder={t('niches.field.aboutPlaceholder')} helperText={t('niches.field.aboutHint', { n: aboutDraft.length })} />
         </div>
         <div class="full">

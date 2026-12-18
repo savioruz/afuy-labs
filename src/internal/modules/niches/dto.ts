@@ -6,6 +6,7 @@ export interface NicheInput {
   description: string;
   audience: string | null;
   presetIds: number[];
+  illustration_only: boolean;
 }
 
 /** What a classifier decides about one topic. */
@@ -41,7 +42,7 @@ export function parseNiche(form: FormData): NicheInput {
   if (description.length < ABOUT_MIN || description.length > ABOUT_MAX) throw new AppError('errors.niche.aboutLength');
   const presetIds = [...new Set(form.getAll('platforms').map(Number))].filter((id) => Number.isInteger(id) && id > 0);
   if (!presetIds.length) throw new AppError('errors.niche.platforms');
-  return { name, handle: handle ? `@${handle}` : null, description, audience: text('audience').slice(0, 200) || null, presetIds };
+  return { name, handle: handle ? `@${handle}` : null, description, audience: text('audience').slice(0, 200) || null, presetIds, illustration_only: form.get('illustrationOnly') === 'on' };
 }
 
 /** A new logo replaces the old one; SVG is refused because it can carry script. */

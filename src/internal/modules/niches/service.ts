@@ -110,7 +110,8 @@ export function channelBrief(id: number): ChannelBrief | null {
     logo: logo && fs.existsSync(logo) ? logo : null,
     about: niche.description,
     audience: niche.audience,
-    platforms: listPlatformNames(id)
+    platforms: listPlatformNames(id),
+    illustrationOnly: Boolean(niche.illustration_only)
   };
 }
 

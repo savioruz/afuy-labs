@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Afuy Labs",
+  "version": "0.2.0",
+  "identifier": "id.afuy.labs",
+  "build": {
+    "beforeBuildCommand": "bun scripts/desktop-prepare.mjs",
+    "frontendDist": "../desktop-stage/empty"
+  },
+  "app": { "windows": [], "security": { "csp": null } },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "resources": { "../desktop-stage/resources/": "" }
+  },
+  "plugins": { "updater": { "pubkey": "", "dangerousInsecureTransportProtocol": true } }
+}

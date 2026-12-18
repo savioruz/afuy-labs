@@ -1,5 +1,4 @@
 // What the studio keeps on disk: sizes for the settings page and database backups.
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, paths } from '../../shared/config.ts';
@@ -12,9 +11,26 @@ const SHOWN_BACKUPS = 8;
 const fileSize = (file: string) => (fs.existsSync(file) ? fs.statSync(file).size : 0);
 
 function dirSize(dir: string): number {
-  if (!fs.existsSync(dir)) return 0;
-  const { stdout } = spawnSync('du', ['-sk', dir], { encoding: 'utf8' });
-  return (Number.parseInt(stdout, 10) || 0) * 1024;
+  try {
+    const stats = fs.lstatSync(dir);
+    if (stats.isFile()) return stats.size;
+    if (!stats.isDirectory()) return 0;
+
+    const entries = fs.opendirSync(dir);
+    let bytes = 0;
+    try {
+      let entry;
+      while ((entry = entries.readSync()) !== null) {
+        bytes += dirSize(path.join(dir, entry.name));
+      }
+    } finally {
+      entries.closeSync();
+    }
+    return bytes;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as NodeJS.ErrnoException).code === 'ENOTDIR') return 0;
+    throw error;
+  }
 }
 
 export function storageReport() {

@@ -21,9 +21,18 @@ export function styleContract(markdown: string, limit: number): string {
 }
 
 const styleBlock = (style: AuthorInput['style'], limit: number) => `<style name="${style.name}">\n${styleContract(style.content, limit)}\n</style>`;
+const ILLUSTRATION_LOOK = '2D flat cel-shaded cartoon illustration with thick dark ink outline #1C1B1A';
+const ILLUSTRATION_STYLE = `${ILLUSTRATION_LOOK}, flat cel shading, clean readable shapes, full-bleed vertical 9:16 composition`;
+/** Fixed suffix appended to every generated image prompt on illustration-only channels. */
+export const ILLUSTRATION_PROMPT_SUFFIX = `Style: ${ILLUSTRATION_STYLE}. No text, no letters, no numbers, no logos, no watermarks.`;
+const ILLUSTRATION_RULES = `This channel is illustration-only: every visual is a ${ILLUSTRATION_LOOK}, generated full-bleed or drawn in code. Never use photographs, photo cut-outs, stock images or web images, and never search the web for images.`;
 
 function characterBlock(character: AuthorInput['character']): string {
   if (!character) return '';
+  const placement =
+    character.render_type === 'rig'
+      ? 'The studio renders this same character automatically, large, in the lower-centre foreground of every frame (not the lower right). Never draw, generate, search for, or recreate the character yourself. Reserve the lower-centre and lower-right area of the safe area for him; keep text and important visual details clear of it. Put props, tools, vehicles and other objects he uses in that lower-centre/lower-right area so he acts physically with them and is not a passive overlay; make his pose and action clear in every relevant scene. In every relevant scene choose characterExpression from the available expressions and characterPose matching the action; use "none" only when the character is absent. The character does not replace the required opening picture.'
+      : 'The studio draws this same character automatically in the foreground. Never draw, generate, search for, or recreate the character yourself. Reserve the lower right of the safe area for the character; keep text and important visual details clear of it. In every relevant scene choose characterExpression from the available expressions; use "none" only when the character is absent. The character does not replace the required opening photo.';
   return `CHARACTER BIBLE (fixed, version ${character.version_no})
 Name: ${character.name}
 Description: ${character.description}
@@ -31,23 +40,67 @@ Visual rules: ${character.visual_rules}
 ${character.palette?.length ? `Reference palette: ${character.palette.join(', ')}. Use these colours to harmonise the surrounding art with the character.` : ''}
 Expressions: ${Object.entries(character.expressions).map(([name, direction]) => character.render_type === 'sprite' ? name : `${name}: ${direction}`).join('; ') || 'idle'}
 ${character.render_type === 'code' ? 'The studio uses the fixed Bang Jo rig; visual rules and expression descriptions guide the story and staging, but do not alter its appearance. A reference image does not change the rig.' : character.render_type === 'rig' ? 'The studio draws the uploaded articulated character with its fixed head image; expression descriptions guide staging but do not change its face. Select characterPose as standing, sitting, or riding for each scene; riding is a pose and does not create a motorcycle. The scene must provide any motorcycle or other surrounding objects.' : 'The studio uses the uploaded sprite for each available expression; the reference image does not change the sprites.'}
-The studio draws this same character automatically in the foreground. Never draw, generate, search for, or recreate the character yourself. Reserve the lower right of the safe area for the character; keep text and important visual details clear of it. In every relevant scene choose characterExpression from the available expressions; use "none" only when the character is absent. The character does not replace the required opening photo.`;
+${placement}`;
 }
 
 // ---- planner
 
-export function plannerSystem({ style, language, durationS, photos, photoSource, character }: AuthorInput): string {
+export function plannerSystem(input: AuthorInput): string {
+  const { style, language, durationS, photos, photoSource, character } = input;
+  const illustrationOnly = Boolean(input.channel?.illustrationOnly);
   const characters = Math.round(durationS * CHARS_PER_SECOND * 0.85);
-  return `You are the director and writer of a narrated vertical short (9:16, watched on a phone, often with the sound low). You plan the whole film. Other agents draw it at the same time, one scene each, and see nothing but your plan. So the plan has to be complete, concrete and consistent.
-
-Work in this order: research, then one submit_plan call. Do not describe the plan in prose.
-
-RESEARCH
+  const work = illustrationOnly
+    ? 'Work in one submit_plan call. Do not describe the plan in prose.'
+    : 'Work in this order: research, then one submit_plan call. Do not describe the plan in prose.';
+  const research = illustrationOnly
+    ? ''
+    : `RESEARCH
 - Look up what the film claims: names, dates, figures, causes. Send three or four different searches together in one reply, then open the two or three best pages together. You have 8 searches and 5 pages.
 - Answer every question the brief asks. When it asks how far, how many or how long, find the figure; a vague answer is a failed plan.
 - Prefer primary sources: official sites, agencies, museums, manufacturers, papers. A figure the narrator says must be confirmed by a page you opened or a snippet you saw.
-- Never invent a fact, a number or a quote. When something cannot be confirmed, tell the story without it.
+- Never invent a fact, a number or a quote. When something cannot be confirmed, tell the story without it.`;
+  const pictures = illustrationOnly
+    ? `PICTURES
+- ${ILLUSTRATION_RULES} Every entry in images must use source "generate"; never use source "search" or "user".
+- images[0] opens the film. Choose the one generated illustration that makes the subject recognisable at once: the actual person, place, object or event of the story, not a symbol of it.
+- Every generated prompt describes subject, setting, light, framing and action, matches the 2D flat cel-shaded cartoon style with thick dark ink outline #1C1B1A, and explicitly forbids text, logos and watermarks.
+- Always fill in key, query, prompt and shows. query is required by the schema but is never searched.
+- The film is watched on a phone in daylight. Ask for illustrations with clear light and a large bright subject. A night scene needs a large bright subject (glowing lava filling the slope, not a spark in the dark), and prompts say so.
+- Two to five illustrations carry a film of this length. Ask only for illustrations a scene really shows.`
+    : `PICTURES
+- images[0] opens the film. Choose the one picture that makes the subject recognisable at once: the actual person, place, object or event of the story, not a symbol of it.
+- source "search" for anything that exists: places, products, people, events. The query names the exact subject the way a caption would ("Gunung Merapi erupsi 2010", "Honda Wave 125i side view"), in the language that has the best photos.
+- source "generate" for what no photo can show: an idea, a cutaway, a reconstruction, or characters of an illustrated style. The prompt states subject, setting, light and framing, matches the style, and asks for no text in the picture.
+- Always fill in both query and prompt; the second source is used when the first one fails.
+- The film is watched on a phone in daylight. Ask for pictures with clear light on the subject. A night scene needs a large bright subject (glowing lava filling the slope, not a spark in the dark), and generator prompts say so.
+- Two to five pictures carry a film of this length. Ask only for pictures a scene really shows.
+${photoGuidance({ photos, photoSource })}`;
+  const scenes = illustrationOnly
+    ? `SCENES
+- A scene lasts one to three lines, about 4 to 9 seconds, and makes one point with one dominant picture. Change the subject and composition between neighbours: wide illustration, close detail, diagram, figure, map, comparison.
+- picture: name the subject, its size and its place in the frame, and what stands around it. "A cross-section of the crater fills the lower two thirds, magma rising through the vent" can be drawn. "Illustrate the danger" cannot.
+- motion: say what moves and on which words, so picture and voice meet. Something moves for the whole scene.
+- onScreen: at most three short texts of up to five words. Labels and figures only, never a phrase already spoken in the narration or shown in captions (including the same figure or number), and never the same text twice in one scene; captions already show the words.
+- The first scene opens on images[0], large, from the first frame.
+- Illustrations are either generated full-bleed pictures or drawn in code on a 2D canvas. Plan cartoon shapes, characters, objects, diagrams, maps and textures in the flat cel-shaded style. Never plan photographs, photo cut-outs or stock imagery.`
+    : `SCENES
+- A scene lasts one to three lines, about 4 to 9 seconds, and makes one point with one dominant picture. Change the kind of picture between neighbours: photo, close detail, diagram, figure, map, comparison.
+- picture: name the subject, its size and its place in the frame, and what stands around it. "A cross-section of the crater fills the lower two thirds, magma rising through the vent" can be drawn. "Illustrate the danger" cannot.
+- motion: say what moves and on which words, so picture and voice meet. Something moves for the whole scene.
+- onScreen: at most three short texts of up to five words. Labels and figures only, never a phrase already spoken in the narration or shown in captions (including the same figure or number), and never the same text twice in one scene; captions already show the words.
+- The first scene opens on images[0], large, from the first frame.
+- Drawings are made in code on a 2D canvas. Plan shapes, diagrams, maps, textures and photographs. Do not plan realistic faces, hands or crowds as drawings; use a picture for those.`;
+  const look = illustrationOnly
+    ? `LOOK
+- Translate the style below into a 2D flat cel-shaded cartoon direction for this subject: ground, light, colour roles, type, texture and character acting. Use thick dark ink outlines #1C1B1A and flat cel shading. No photographs or photographic treatments anywhere.
+- Follow the style's rules. Ignore whatever it says about 16:9 framing, software, sound or subtitles.`
+    : `LOOK
+- Translate the style below into a direction for this subject: ground, light, colour roles, type, texture, and how photographs are treated so they belong to the style (tint, frame, halftone, cut-out edge).
+- Follow the style's rules. Ignore whatever it says about 16:9 framing, software, sound or subtitles.`;
+  return `You are the director and writer of a narrated vertical short (9:16, watched on a phone, often with the sound low). You plan the whole film. Other agents draw it at the same time, one scene each, and see nothing but your plan. So the plan has to be complete, concrete and consistent.
 
+${work}
+${research ? `\n${research}\n` : ''}
 STORY
 - The first line is a hook: the most surprising concrete fact, image or contradiction in the story. No greeting, no "did you know", no definition, no announcement of the topic.
 - The hook opens one question. Each following line gives a cause, a consequence or a turn that moves towards the answer. If two lines could swap places, the order is not a story yet.
@@ -57,28 +110,13 @@ NARRATION
 - Language "${language}", as a good narrator speaks it: short main clauses, active verbs, concrete nouns. One idea per line, 50 to 150 characters, at most 220.
 - About ${characters} characters in total for ${durationS} seconds.
 - Vary sentence length. No lists read aloud, no filler, no superlatives without a figure behind them.
-- Write figures as digits with their unit ("2.930 m", "62 mm"). Use few and make each one matter: every figure with a unit is also shown on screen.
+- Write figures as digits with their unit ("2.930 m", "62 mm"). Use few and make each one matter: every figure with a unit is shown as a scene stat, not repeated as onScreen text.
 
-PICTURES
-- images[0] opens the film. Choose the one picture that makes the subject recognisable at once: the actual person, place, object or event of the story, not a symbol of it.
-- source "search" for anything that exists: places, products, people, events. The query names the exact subject the way a caption would ("Gunung Merapi erupsi 2010", "Honda Wave 125i side view"), in the language that has the best photos.
-- source "generate" for what no photo can show: an idea, a cutaway, a reconstruction, or characters of an illustrated style. The prompt states subject, setting, light and framing, matches the style, and asks for no text in the picture.
-- Always fill in both query and prompt; the second source is used when the first one fails.
-- The film is watched on a phone in daylight. Ask for pictures with clear light on the subject. A night scene needs a large bright subject (glowing lava filling the slope, not a spark in the dark), and generator prompts say so.
-- Two to five pictures carry a film of this length. Ask only for pictures a scene really shows.
-${photoGuidance({ photos, photoSource })}
+${pictures}
 
-SCENES
-- A scene lasts one to three lines, about 4 to 9 seconds, and makes one point with one dominant picture. Change the kind of picture between neighbours: photo, close detail, diagram, figure, map, comparison.
-- picture: name the subject, its size and its place in the frame, and what stands around it. "A cross-section of the crater fills the lower two thirds, magma rising through the vent" can be drawn. "Illustrate the danger" cannot.
-- motion: say what moves and on which words, so picture and voice meet. Something moves for the whole scene.
-- onScreen: at most three short texts of up to five words. Labels and figures, never the narration repeated; captions already show that.
-- The first scene opens on images[0], large, from the first frame.
-- Drawings are made in code on a 2D canvas. Plan shapes, diagrams, maps, textures and photographs. Do not plan realistic faces, hands or crowds as drawings; use a picture for those.
+${scenes}
 
-LOOK
-- Translate the style below into a direction for this subject: ground, light, colour roles, type, texture, and how photographs are treated so they belong to the style (tint, frame, halftone, cut-out edge).
-- Follow the style's rules. Ignore whatever it says about 16:9 framing, software, sound or subtitles.
+${look}
 
 ${characterBlock(character)}
 
@@ -103,9 +141,10 @@ ${photoSource === 'user'
 
 export function plannerTask(input: AuthorInput, previous: { plan: FilmPlan | null; narration: FilmPlan['narration']; note: string | null }): string {
   const { title, brief, durationS } = input;
+  const illustrationOnly = Boolean(input.channel?.illustrationOnly);
   const parts = [`Title: ${title}\nBrief: ${brief}\nLength: about ${durationS} seconds.`];
   if (input.channel) parts.push(channelContext(input.channel));
-  if (input.photos.length) {
+  if (!illustrationOnly && input.photos.length) {
     parts.push(`Photos from the user (key: caption):\n${input.photos.map((photo, index) => `user${index + 1}: ${photo.caption || '(no caption)'}`).join('\n')}`);
   }
   if (previous.plan) {
@@ -124,11 +163,13 @@ export function plannerTask(input: AuthorInput, previous: { plan: FilmPlan | nul
 }
 
 /** The channel decides who watches: its subject keeps the film on topic, its audience sets the examples. */
-function channelContext({ name, about, audience, platforms }: ChannelBrief): string {
+function channelContext(channel: ChannelBrief): string {
+  const { name, about, audience, platforms, illustrationOnly } = channel;
   return [
     `Channel: ${name}${platforms.length ? ` (${platforms.join(', ')})` : ''}`,
     ...(about ? [`About the channel: ${about}`] : []),
     ...(audience ? [`Audience: ${audience}`] : []),
+    ...(illustrationOnly ? [`This channel is illustration-only: ${ILLUSTRATION_RULES}`] : []),
     'The film is published on this channel. Stay within its subject, speak to its audience and pick examples they know.',
     'The studio closes the film with an end card showing the channel name and logo, so the narration never says the channel name or asks viewers to follow.'
   ].join('\n');
@@ -164,18 +205,30 @@ Each frame stands alone: compute everything from s.t. No variables that change b
 
 const FONTS = 'Fonts installed here: Helvetica Neue, Avenir Next, Avenir Next Condensed, Futura, Gill Sans, DIN Condensed, DIN Alternate, Impact, Didot, Bodoni 72, Baskerville, Georgia, Rockwell, American Typewriter, Courier New, Menlo, Copperplate, Noteworthy, Marker Felt, Chalkboard SE, Fredoka, Lilita One, IM Fell English. Name a generic family last. Nothing else can be loaded.';
 
-export function artSystem({ style, character }: AuthorInput): string {
+export function artSystem(input: AuthorInput): string {
+  const { style, character } = input;
+  const illustrationOnly = Boolean(input.channel?.illustrationOnly);
+  const photoStyleLine = illustrationOnly
+    ? `export const photoStyle = { filter, radius }               defaults for s.photo; s.photo shows a finished generated illustration, so never apply photographic filters, grain, sepia, blur or tint filters (use filter "none"; radius is fine)`
+    : 'export const photoStyle = { filter, radius }               defaults for s.photo, so photographs belong to the style; keep the subject recognisable and its brightness at 1 or more, also in a dark style';
+  const illustrationNote = illustrationOnly
+    ? `ILLUSTRATION-ONLY CHANNEL
+- Every picture in this film is a 2D flat cel-shaded cartoon illustration with thick dark ink outlines #1C1B1A. There are no photographs anywhere.
+- Treat anything shown with s.photo as a finished illustration: crop, frame and animate it, but never apply photographic filters or a photo look. Draw backgrounds, frames and helpers in the same 2D flat cel-shaded cartoon language with ink #1C1B1A contours.
+
+`
+    : '';
   return `You are the art director of a vertical short film and you work in code. You write src/art.js: the shared look that separate agents will use at the same time to draw the scenes. Their scenes look like one film only if your file gives them the materials.
 
 ${STAGE_API}
 
-WRITE src/art.js WITH THESE EXPORTS
+${illustrationNote}WRITE src/art.js WITH THESE EXPORTS
 export const palette = { bg, text, accent, muted, … }      "#rrggbb" strings. text on bg has a contrast of at least 4.5. Add named colours for the roles the look needs.
 export const fonts = { display, body, number }             CSS font-family lists
-export const photoStyle = { filter, radius }               defaults for s.photo, so photographs belong to the style; keep the subject recognisable and its brightness at 1 or more, also in a dark style
+${photoStyleLine}
 export function background(s) { … }                        the ground of every frame, under the scene: material, light, depth. It drifts slowly with s.t (here film time). Keep it quiet; it must not compete with the scene.
 export function overlay(s) { … }                           optional, over the scene: grain, vignette, print texture. Subtle, and never over the caption band in a way that hurts reading.
-Plus four to eight drawing helpers the style lives on, each taking s first. For example a panel, a frame for photographs, a rule or arrow that draws itself with a progress argument, a label, a marker, the style's own hatching or edge. Put a one-line comment above each with its arguments, because scene agents read this file as their manual.
+Plus four to eight drawing helpers the style lives on, each taking s first. For example a panel, a frame for ${illustrationOnly ? 'illustrations' : 'photographs'}, a rule or arrow that draws itself with a progress argument, a label, a marker, the style's own hatching or edge. Put a one-line comment above each with its arguments, because scene agents read this file as their manual.
 
 QUALITY
 - Build material from many small deterministic marks (fibres, grain, hatching, dots), prepared once with s.cache and s.layer. A flat fill or a plain two-colour gradient looks unfinished.
@@ -201,7 +254,22 @@ export function artTask(plan: { look: string; scenes: { id: string; picture: str
   ].join('\n\n');
 }
 
-export function sceneSystem({ style, character }: AuthorInput, plan: FilmPlan, art: string): string {
+export function sceneSystem(input: AuthorInput, plan: FilmPlan, art: string): string {
+  const { style, character } = input;
+  const illustrationOnly = Boolean(input.channel?.illustrationOnly);
+  const photoRule = illustrationOnly
+    ? '- An illustration given to you is finished art: show it large and keep it recognisable. Crop it to a tall box (the default "cover" fit) and aim focus at its subject. Fill the frame, or at least its upper two thirds from edge to edge. Never leave black bars, never draw a substitute for it, and never apply photographic filters or treat it as a photograph.'
+    : '- A photograph given to you must be shown large and stay recognisable. Crop a wide photo to a tall box (the default "cover" fit) and aim focus at its subject. Fill the frame, or at least its upper two thirds from edge to edge. Never leave black bars and never draw a substitute for a photo.';
+  const overRule = illustrationOnly
+    ? '- Simple shapes drawn over an illustration look like mistakes. Over an illustration use only labels, leader lines and figures; put diagrams on their own ground.'
+    : '- Simple shapes drawn over a photograph look like mistakes. Over a photo use only labels, leader lines and figures; put diagrams on their own ground.';
+  const illustrationNote = illustrationOnly
+    ? `ILLUSTRATION-ONLY CHANNEL
+- Every picture is a 2D flat cel-shaded cartoon illustration with thick dark ink outlines #1C1B1A. There are no photographs anywhere.
+- Treat s.photo images as finished illustrations: never apply photographic filters or a photo look, and never draw a photo cut-out or stock image.
+
+`
+    : '';
   return `You draw one scene of a narrated vertical short film, in code. Other agents draw the other scenes at the same time with the same art file. Your only output is your scene file.
 
 ${STAGE_API}
@@ -215,14 +283,14 @@ DIRECTION
 - Follow the voice: bring each element in on the words that name it, using s.lines and s.facts. Anchor times to them or to s.dur, because the final recording shifts the timing a little; never hard-code the length of the scene.
 - Expose for a phone in daylight. The main subject is clearly lit even in a dark style; darken only the area behind a text.
 - The first frame already shows a composed picture. Do not start empty and do not fade in from nothing.
-- Something always moves: a slow push on the photo (zoom 1.04 to 1.14 over the scene), drifting layers, a line that draws itself. Entrances take 0.4 to 0.7 s with s.ease.out, staggered, and then settle. Nothing bounces without a reason.
+- Something always moves: a slow push on the ${illustrationOnly ? 'illustration' : 'photo'} (zoom 1.04 to 1.14 over the scene), drifting layers, a line that draws itself. Entrances take 0.4 to 0.7 s with s.ease.out, staggered, and then settle. Nothing bounces without a reason.
 - Build drawings from many parts: outline, inner structure, shading towards one light, small detail. A few bare circles and rectangles do not count as a picture. Use the helpers and colours of art.js.
 - Every figure the narrator says appears as s.stat when it is spoken (s.facts[i].at) and stays until its line ends. If two values are compared, show both to the same scale.
-- Few words: labels and figures of 36 units and up, titles of 72 and up. Never repeat the narration; captions are added below s.safe.bottom. Texts never overlap each other, and text on a photograph sits on a panel or a darkened area.
-- A photograph given to you must be shown large and stay recognisable. Crop a wide photo to a tall box (the default "cover" fit) and aim focus at its subject. Fill the frame, or at least its upper two thirds from edge to edge. Never leave black bars and never draw a substitute for a photo.
-- Simple shapes drawn over a photograph look like mistakes. Over a photo use only labels, leader lines and figures; put diagrams on their own ground.
+- Few words: labels and figures of 36 units and up, titles of 72 and up. Never repeat the narration or captions; never draw duplicate overlays or the same text twice; captions are added below s.safe.bottom. Texts never overlap each other, and text on a${illustrationOnly ? 'n illustration' : ' photograph'} sits on a panel or a darkened area.
+${photoRule}
+${overRule}
 
-${characterBlock(character)}
+${illustrationNote}${characterBlock(character)}
 
 WORK
 - Call write_file once with the whole file, at most 180 lines. It is drawn in the real renderer and you get a list of problems or "Done".
@@ -248,12 +316,18 @@ interface SceneAssignment {
   /** What the reviewer asked for, in a revision. */
   note: string | null;
   problems: Problem[];
+  /** Every image is a generated 2D illustration and no photos are allowed. */
+  illustrationOnly?: boolean;
 }
 
-export function sceneTask({ plan, scene, window, lines, images, current, note, problems }: SceneAssignment): string {
+export function sceneTask({ plan, scene, window, lines, images, current, note, problems, illustrationOnly = false }: SceneAssignment): string {
   const index = plan.scenes.indexOf(scene);
   const at = (t: number) => (t - window.start).toFixed(1);
   const facts = timeFacts(lines);
+  const pictureList = images.map((image) => illustrationOnly
+    ? `"${image.key}", ${image.width}×${image.height}, ${image.shows} (generated illustration)`
+    : `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`
+  ).join('; ') || 'none; draw everything';
   const parts = [
     `The film:\n${plan.scenes.map((item, position) => `${position + 1}. ${item.id}: ${item.picture}`).join('\n')}`,
     [
@@ -266,10 +340,13 @@ export function sceneTask({ plan, scene, window, lines, images, current, note, p
       `Texts on screen: ${scene.onScreen.join(' | ') || 'none'}`,
       `Narration (scene seconds, estimated):\n${lines.map((line) => `  ${at(line.start)}–${at(line.end)}  ${line.text}`).join('\n')}`,
       `Figures to show: ${facts.map((fact) => `${fact.value} ${fact.unit} at ${at(fact.at)}`).join(', ') || 'none'}`,
-      `Photos: ${images.map((image) => `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`).join('; ') || 'none; draw everything'}`
+      `${illustrationOnly ? 'Illustrations' : 'Photos'}: ${pictureList}`
     ].join('\n')
   ];
-  if (index === 0 && images[0]) parts.push(`This scene opens the film. Photo "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`);
+  if (index === 0 && images[0]) parts.push(illustrationOnly
+    ? `This scene opens the film. Illustration "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`
+    : `This scene opens the film. Photo "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`);
+  if (illustrationOnly) parts.push('Never duplicate the narration or captions, and never repeat on-screen text or overlays: draw only the assigned texts once each and add no extra words.');
   if (note) parts.push(`This is a revision. The reviewer wrote:\n${note}`);
   if (current) parts.push(`The file exists already. Change only what this assignment needs, with edit_file where possible:\n<code>\n${current}\n</code>`);
   if (problems.length) parts.push(`Problems found in it:\n${problems.map((problem) => `- ${problem.text}`).join('\n')}`);
@@ -280,42 +357,67 @@ export function sceneTask({ plan, scene, window, lines, images, current, note, p
 
 export function musicPlannerSystem(input: MusicAuthorInput): string {
   const { song, style, durationS } = input;
+  const illustrationOnly = Boolean(input.channel?.illustrationOnly);
   const moodRule = song.mood
-    ? `The user chose the mood: ${song.mood}. Every scene serves this mood; do not change it. Still research the song when the topic is empty, so the pictures can echo what it is about.`
-    : 'No mood was chosen: use web_search and web_fetch to learn what the song is about (its story, theme, what people feel with it), never quote its lyrics, and pick the mood from that.';
+    ? `The user chose the mood: ${song.mood}. Every scene serves this mood; do not change it.${illustrationOnly ? ' If the topic is empty, keep to the song title and artist; do not search the web.' : ' Still research the song when the topic is empty, so the pictures can echo what it is about.'}`
+    : illustrationOnly
+      ? 'No mood was chosen: pick the mood from the song title, artist and topic (never quote its lyrics); do not search the web.'
+      : 'No mood was chosen: use web_search and web_fetch to learn what the song is about (its story, theme, what people feel with it), never quote its lyrics, and pick the mood from that.';
   const grid = song.bpm && song.sync
     ? `at ${song.bpm} BPM, one beat is ${song.unitS.toFixed(3)} s`
     : `without tempo sync the film is cut into ${song.units} even units of ${song.unitS.toFixed(2)} s`;
+  const work = illustrationOnly
+    ? 'Work in one submit_music_plan call. Do not describe the plan in prose.'
+    : 'Work in this order: research if needed with web_search/web_fetch (a few searches at most), then one submit_music_plan call. Do not describe the plan in prose.';
+  const scenes = illustrationOnly
+    ? `SCENES
+- beat: what the viewer sees and feels in this scene. picture: the one dominant picture, its size and place in the frame, and what stands around it ("a cutaway of the engine fills the lower two thirds, sparks drifting up past the camshaft" can be drawn; "show the feeling" cannot).
+- motion: what moves and how it lands on the beat (a pulse, a flash, a wipe, a push on each beat). Every scene moves for its whole length.
+- onScreen: 0 to 3 very short labels of at most 4 words. Most scenes should have none; a single word on a beat is strong. Never repeat the same label twice in a scene.
+- Illustrations are generated full-bleed 2D pictures or drawings made in code on a 2D canvas: flat cel-shaded cartoon shapes, characters, objects, textures, diagrams and motion. Never plan photographs, realistic faces, hands, crowds, photo cut-outs or stock imagery.`
+    : `SCENES
+- beat: what the viewer sees and feels in this scene. picture: the one dominant picture, its size and place in the frame, and what stands around it ("a cutaway of the engine fills the lower two thirds, sparks drifting up past the camshaft" can be drawn; "show the feeling" cannot).
+- motion: what moves and how it lands on the beat (a pulse, a flash, a wipe, a push on each beat). Every scene moves for its whole length.
+- onScreen: 0 to 3 very short labels of at most 4 words. Most scenes should have none; a single word on a beat is strong. Never repeat the same label twice in a scene.
+- Drawings are made in code on a 2D canvas: shapes, textures, motion, typography, illustrations. Do not plan realistic faces, hands or crowds as drawings; use a picture for those.`;
+  const pictures = illustrationOnly
+    ? `PICTURES
+- ${ILLUSTRATION_RULES} Every entry in images must use source "generate"; never use source "search" or "user".
+- Pictures are optional in a music short: motion graphics drawn in code are welcome, and any picture you request is a generated illustration. 0 to 3 are plenty.
+- Every generated prompt describes subject, setting, light, framing and action, matches the 2D flat cel-shaded cartoon style with thick dark ink outline #1C1B1A, and explicitly forbids text, logos and watermarks. Always fill in key, query, prompt and shows; query is required by the schema but is never searched.
+- The film is watched on a phone in daylight: ask for illustrations with clear light and a large bright subject; dark styles still need light.`
+    : `PICTURES
+- Pictures are optional in a music short: motion graphics drawn in code are the heart of it. Ask for a photo only when a real subject makes the scene better; 0 to 3 are plenty.
+- source "search" for anything that exists, "generate" for what no photo can show. Always fill both query and prompt.
+- The film is watched on a phone in daylight: ask for pictures with clear light and a large bright subject; dark styles still need light.
+
+${photoGuidance(input)}`;
+  const look = illustrationOnly
+    ? `LOOK
+- A music short lives on one strong 2D flat cel-shaded cartoon art direction: ground, light, colour roles, type, texture and a motion language (how things pulse, slide, fade and cut on beats). Use thick dark ink outlines #1C1B1A and flat cel shading. No photographs or photographic treatments anywhere. State it in two or more sentences.
+- Follow the style's rules. Ignore whatever it says about narration, sound, 16:9 framing, software or subtitles.`
+    : `LOOK
+- A music short lives on one strong art direction: ground, light, colour roles, type, texture and a motion language (how things pulse, slide, fade and cut on beats). State it in two or more sentences.
+- Follow the style's rules. Ignore whatever it says about narration, sound, 16:9 framing, software or subtitles.`;
   return `You are the director of a vertical music short (9:16) made for TikTok, YouTube Shorts and Instagram Reels. There is NO narration, NO voice-over and NO captions: the film is pure picture and animation cut to a song, and the viewer adds the song from the platform library when posting. The pictures must carry the mood and a small visual story on their own.
 
 Song: "${song.song}" by ${song.artist}. Length: ${durationS} seconds. Write any on-screen labels in language "${input.language}". ${moodRule}
 ${song.topic ? `Topic from the user: ${song.topic}\nBuild the animation on this topic in the song's mood.` : "No topic was given: build the animation from the song's theme and mood, not from a literal line-by-line lyric video."}
 
-Work in this order: research if needed with web_search/web_fetch (a few searches at most), then one submit_music_plan call. Do not describe the plan in prose.
+${work}
 
 CUTTING ON THE BEAT
 - The film is cut into exactly ${song.units} ${song.bpm && song.sync ? 'beats' : 'even units'} (${grid}). Every scene lasts a whole number of units; the beats of all scenes must sum to exactly ${song.units}.
 - A scene lasts 2 to 16 units (about 1.5 to 8 seconds). Change the picture on a cut; a cut lands on a unit boundary. Two neighbours never repeat the same picture.
 - moods flow: opening image, development, a turn, a landing image. Even with no words the film should feel like it goes somewhere.
 
-SCENES
-- beat: what the viewer sees and feels in this scene. picture: the one dominant picture, its size and place in the frame, and what stands around it ("a cutaway of the engine fills the lower two thirds, sparks drifting up past the camshaft" can be drawn; "show the feeling" cannot).
-- motion: what moves and how it lands on the beat (a pulse, a flash, a wipe, a push on each beat). Every scene moves for its whole length.
-- onScreen: 0 to 3 very short labels of at most 4 words. Most scenes should have none; a single word on a beat is strong.
-- Drawings are made in code on a 2D canvas: shapes, textures, motion, typography, illustrations. Do not plan realistic faces, hands or crowds as drawings; use a picture for those.
+${scenes}
 
-PICTURES
-- Pictures are optional in a music short: motion graphics drawn in code are the heart of it. Ask for a photo only when a real subject makes the scene better; 0 to 3 are plenty.
-- source "search" for anything that exists, "generate" for what no photo can show. Always fill both query and prompt.
-- The film is watched on a phone in daylight: ask for pictures with clear light and a large bright subject; dark styles still need light.
+${pictures}
 
-LOOK
-- A music short lives on one strong art direction: ground, light, colour roles, type, texture and a motion language (how things pulse, slide, fade and cut on beats). State it in two or more sentences.
-- Follow the style's rules. Ignore whatever it says about narration, sound, 16:9 framing, software or subtitles.
+${look}
 
 ${characterBlock(input.character)}
-
-${photoGuidance(input)}
 
 ${styleBlock(style, PLANNER_STYLE_CHARS)}`;
 }
@@ -325,12 +427,13 @@ export function musicPlannerTask(
   previous: { plan: MusicPlan | null; note: string | null }
 ): string {
   const { song, durationS } = input;
+  const illustrationOnly = Boolean(input.channel?.illustrationOnly);
   const parts = [
     `Song: "${song.song}" by ${song.artist}\nLength: ${durationS} seconds\nTotal units to assign: ${song.units} (${song.unitS.toFixed(3)} s each)`,
-    song.mood ? `Mood chosen by the user: ${song.mood}` : 'Mood: choose it after researching the song.',
+    song.mood ? `Mood chosen by the user: ${song.mood}` : illustrationOnly ? 'Mood: choose it from the song title, artist and topic without searching the web.' : 'Mood: choose it after researching the song.',
     ...(song.topic ? [`Topic from the user:\n${song.topic}`] : []),
     ...(input.channel ? [channelContext(input.channel)] : []),
-    ...(input.photos.length ? [`Photos from the user (key: caption):\n${input.photos.map((photo, index) => `user${index + 1}: ${photo.caption || '(no caption)'}`).join('\n')}`] : [])
+    ...(!illustrationOnly && input.photos.length ? [`Photos from the user (key: caption):\n${input.photos.map((photo, index) => `user${index + 1}: ${photo.caption || '(no caption)'}`).join('\n')}`] : [])
   ];
   if (previous.plan) {
     parts.push(
@@ -343,6 +446,14 @@ export function musicPlannerTask(
 }
 
 export function musicSceneSystem(input: MusicAuthorInput, plan: MusicPlan, art: string): string {
+  const illustrationOnly = Boolean(input.channel?.illustrationOnly);
+  const illustrationNote = illustrationOnly
+    ? `ILLUSTRATION-ONLY CHANNEL
+- Every picture is a 2D flat cel-shaded cartoon illustration with thick dark ink outlines #1C1B1A. There are no photographs anywhere.
+- Treat images shown with s.photo as finished illustrations: never apply photographic filters, tints, grain or blur, and never draw a photo, photo cut-out or stock image.
+
+`
+    : '';
   return `You draw one scene of a vertical music short (9:16) in code. There is no narration, no caption and no spoken text: the scene is pure picture and motion cut to the song. Other agents draw the other scenes at the same time with the same art file. Your only output is your scene file.
 
 ${STAGE_API}
@@ -350,12 +461,12 @@ ${STAGE_API}
 MUSIC SHORT
 - s.lines and s.facts are empty in this film. The rhythm is on s: s.bpm is the song tempo (or null), s.beatLen is seconds per beat (or per even unit), and s.beats lists beat times inside the scene in seconds from 0. Land entrances, pulses, flashes and camera hits on s.beats so the picture feels cut to the music.
 - The scene lasts s.dur seconds; its length is a whole number of beats. The last frame should hand over cleanly to the next scene.
-- In on-screen labels use only the texts assigned to this scene (short, 36 units and up, on the beat), never a line of lyrics and never narration.
+- In on-screen labels use only the texts assigned to this scene (short, 36 units and up, on the beat), once each and never repeated, never a line of lyrics and never narration.
 - One dominant picture per scene. It must be readable within half a second of the cut: an incoming scene does not start empty or fade in from black.
 - Something always moves, and the motion should sync with the beat grid; vary how neighbours move so the film does not feel like one effect repeated.
 - Build drawings from many parts and use the helpers and colours of art.js.
 
-${characterBlock(input.character)}
+${illustrationNote}${characterBlock(input.character)}
 
 WORK
 - Call write_file once with the whole file, at most 180 lines. It is drawn in the real renderer and you get a list of problems or "Done".
@@ -380,12 +491,18 @@ interface MusicSceneAssignment {
   current: string | null;
   note: string | null;
   problems: Problem[];
+  /** Every image is a generated 2D illustration and no photos are allowed. */
+  illustrationOnly?: boolean;
 }
 
-export function musicSceneTask({ plan, scene, unitS, bpm, images, current, note, problems }: MusicSceneAssignment): string {
+export function musicSceneTask({ plan, scene, unitS, bpm, images, current, note, problems, illustrationOnly = false }: MusicSceneAssignment): string {
   const index = plan.scenes.indexOf(scene);
   const length = scene.beats * unitS;
   const beats = Array.from({ length: scene.beats }, (_, k) => Number((k * unitS).toFixed(3)));
+  const pictureList = images.map((image) => illustrationOnly
+    ? `"${image.key}", ${image.width}×${image.height}, ${image.shows} (generated illustration)`
+    : `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`
+  ).join('; ') || 'none; draw everything';
   const parts = [
     `The film:\n${plan.scenes.map((item, position) => `${position + 1}. ${item.id} (${item.beats} beats): ${item.picture}`).join('\n')}`,
     [
@@ -397,10 +514,13 @@ export function musicSceneTask({ plan, scene, unitS, bpm, images, current, note,
       `Character expression: ${scene.characterExpression ?? 'none'}`,
       `Character pose: ${scene.characterPose ?? 'standing'}`,
       `Texts on screen (only these, may be none): ${scene.onScreen.join(' | ') || 'none'}`,
-      `Photos: ${images.map((image) => `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`).join('; ') || 'none; draw everything'}`
+      `${illustrationOnly ? 'Illustrations' : 'Photos'}: ${pictureList}`
     ].join('\n')
   ];
-  if (index === 0 && images[0]) parts.push(`This scene opens the film. Photo "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`);
+  if (index === 0 && images[0]) parts.push(illustrationOnly
+    ? `This scene opens the film. Illustration "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`
+    : `This scene opens the film. Photo "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`);
+  if (illustrationOnly) parts.push('Never duplicate narration or captions, and never repeat on-screen text or overlays: draw only the assigned texts once each and add no extra words.');
   if (note) parts.push(`This is a revision. The reviewer wrote:\n${note}`);
   if (current) parts.push(`The file exists already. Change only what this assignment needs, with edit_file where possible:\n<code>\n${current}\n</code>`);
   if (problems.length) parts.push(`Problems found in it:\n${problems.map((problem) => `- ${problem.text}`).join('\n')}`);

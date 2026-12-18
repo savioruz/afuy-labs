@@ -20,7 +20,7 @@ import type { Timeline } from '../timeline/model.ts';
 import { estimateTimeline, readNarration, tailSeconds, writeTiming } from '../timeline/service.ts';
 import { runAgent } from './agent.ts';
 import type { AuthorInput, AuthorState, FilmPlan, PlannedScene, Problem, Redraw } from './model.ts';
-import { artSystem, artTask, plannerSystem, plannerTask, sceneSystem, sceneTask } from './prompt.ts';
+import { artSystem, artTask, ILLUSTRATION_PROMPT_SUFFIX, plannerSystem, plannerTask, sceneSystem, sceneTask } from './prompt.ts';
 import { ART_FILE, carryOver, readImages, readPlan, readProjectFile, readState, saveImages, savePlan, saveState, sceneFile, writeStage } from './repository.ts';
 import { scheduleScenes } from './runtime/schedule.js';
 import { fileTools, researchTools, submitPlanTool } from './tools.ts';
@@ -99,6 +99,7 @@ export function meteredClient({ agent, log, onUsage, shouldAbort }: AuthorInput)
 
 async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPlan | null, state: AuthorState): Promise<FilmPlan> {
   const { projectDir, durationS, language, web, log, shouldAbort } = input;
+  const illustrationOnly = Boolean(input.channel?.illustrationOnly);
   log(previous ? t('logs.authoring.planningRevision') : t('logs.authoring.planningNew'));
   const research = { found: 0, opened: 0 };
   let accepted: { plan: FilmPlan; redraw: Redraw } | null = null;
@@ -108,11 +109,16 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
     system: plannerSystem(input),
     task: plannerTask(input, { plan: previous, narration: readNarration(projectDir), note: state.pending }),
     tools: [
-      ...researchTools({ ...web, language, research, log }),
+      ...(illustrationOnly ? [] : researchTools({ ...web, language, research, log })),
       submitPlanTool(
         durationS,
-        previous ? null : research,
-        { userKeys: input.photos.map((_, index) => `user${index + 1}`), allowWeb: input.photoSource === 'web', characterExpressions: input.character ? (input.character.render_type === 'rig' && !Object.keys(input.character.expressions).length ? ['idle'] : Object.keys(input.character.expressions)) : undefined },
+        illustrationOnly || previous ? null : research,
+        {
+          userKeys: illustrationOnly ? [] : input.photos.map((_, index) => `user${index + 1}`),
+          allowWeb: illustrationOnly ? false : input.photoSource === 'web',
+          illustrationOnly,
+          characterExpressions: input.character ? (input.character.render_type === 'rig' && !Object.keys(input.character.expressions).length ? ['idle'] : Object.keys(input.character.expressions)) : undefined
+        },
         (plan, redraw) => (accepted = { plan, redraw })
       )
     ],
@@ -144,19 +150,22 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
   return plan;
 }
 
-export async function fetchImages({ projectDir, language, images: routes, photos, log }: AuthorInput, plan: { images: ImageRequest[]; sources: FilmPlan['sources'] }): Promise<ProjectImage[]> {
+export async function fetchImages({ projectDir, language, images: routes, photos, log, channel }: AuthorInput, plan: { images: ImageRequest[]; sources: FilmPlan['sources'] }): Promise<ProjectImage[]> {
+  const illustrationOnly = Boolean(channel?.illustrationOnly);
   const ready = readImages(projectDir);
   const missing = plan.images.filter((request) => !ready.some((image) => image.key === request.key));
   if (!missing.length) return ready;
-  const user = missing.filter((request) => request.source === 'user');
-  const web = missing.filter((request) => request.source !== 'user');
+  const user = illustrationOnly ? [] : missing.filter((request) => request.source === 'user');
+  const web = missing
+    .filter((request) => request.source !== 'user')
+    .map((request) => illustrationOnly ? { ...request, prompt: request.prompt.includes(ILLUSTRATION_PROMPT_SUFFIX) ? request.prompt : `${request.prompt} ${ILLUSTRATION_PROMPT_SUFFIX}` } : request);
   const copied = user.flatMap((request) => {
     const index = Number(request.key.slice(4)) - 1;
     const source = photos[index];
     const image = source && copyUserPhoto(projectDir, request, source, index, log);
     return image ? [image] : [];
   });
-  const acquired = web.length ? await acquireImages(web, { projectDir, language, routes, log }) : [];
+  const acquired = web.length ? await acquireImages(web, { projectDir, language, routes, log, allowSearch: !illustrationOnly }) : [];
   const images = [...ready, ...copied, ...acquired];
   saveImages(projectDir, images, plan);
   return images;
@@ -259,7 +268,8 @@ async function drawScene({ input, client, plan, timeline, images, note }: Studio
         images: scene.images.flatMap((key) => images.find((image) => image.key === key) ?? []),
         current: readProjectFile(projectDir, file),
         note,
-        problems: problems ?? known
+        problems: problems ?? known,
+        illustrationOnly: Boolean(input.channel?.illustrationOnly)
       }),
       tools: fileTools({
         projectDir,

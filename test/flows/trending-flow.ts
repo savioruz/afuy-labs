@@ -91,9 +91,9 @@ try {
   const llmUrl = await listen(llmServer);
 
   saveSettings({ ...getSettings(), trending_auto: true, trending_hour: 0, trending_region: 'id', serpapi_budget: 250 });
-  nicheMotorId = insertNiche({ name: 'Otomotif', handle: null, description: 'Channel otomotif dan modifikasi motor untuk penonton Indonesia.', audience: null, presetIds: [1] });
+  nicheMotorId = insertNiche({ name: 'Otomotif', handle: null, description: 'Channel otomotif dan modifikasi motor untuk penonton Indonesia.', audience: null, presetIds: [1], illustration_only: false });
   saveTrendKeyword(nicheMotorId, 'modifikasi motor');
-  const nicheEmpty = insertNiche({ name: 'Sains', handle: null, description: 'Channel sains sederhana sehari-hari.', audience: null, presetIds: [1] });
+  const nicheEmpty = insertNiche({ name: 'Sains', handle: null, description: 'Channel sains sederhana sehari-hari.', audience: null, presetIds: [1], illustration_only: false });
   saveTrendKeyword(nicheEmpty, null);
 
   const serpForm = new FormData();

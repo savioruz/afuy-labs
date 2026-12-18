@@ -21,6 +21,8 @@ interface AcquireInput {
   language: string;
   routes: ImageRoutes;
   log: (line: string) => void;
+  /** False when this film may only use generated 2D illustrations; never search the web. */
+  allowSearch?: boolean;
 }
 
 /** Fetch every requested picture in parallel. Requests no source could satisfy are left out. */
@@ -32,7 +34,12 @@ export async function acquireImages(requests: ImageRequest[], input: AcquireInpu
 }
 
 async function acquire(request: ImageRequest, input: AcquireInput, used: Set<string>): Promise<ProjectImage | null> {
-  const sources = request.source === 'generate' ? ([fromGenerator, fromSearch] as const) : ([fromSearch, fromGenerator] as const);
+  const allowSearch = input.allowSearch !== false;
+  const sources = !allowSearch
+    ? ([fromGenerator] as const)
+    : request.source === 'generate'
+      ? ([fromGenerator, fromSearch] as const)
+      : ([fromSearch, fromGenerator] as const);
   for (const source of sources) {
     const image = await source(request, input, used);
     if (image) {

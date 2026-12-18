@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-const root = process.cwd();
+const root = path.resolve(process.env.STUDIO_ROOT ?? process.cwd());
 const abs = (p: string) => (path.isAbsolute(p) ? p : path.resolve(root, p));
 
 export const config = {

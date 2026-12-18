@@ -76,6 +76,7 @@ interface MusicStudio {
 
 async function makeMusicPlan(input: MusicAuthorInput, client: LlmClient, previous: MusicPlan | null, state: AuthorState): Promise<MusicPlan> {
   const { projectDir, log, shouldAbort, song } = input;
+  const illustrationOnly = Boolean(input.channel?.illustrationOnly);
   log(previous ? t('logs.authoring.planningRevision') : t('logs.authoring.planningNew'));
   const research = { found: 0, opened: 0 };
   let accepted: { plan: MusicPlan; redraw: Redraw } | null = null;
@@ -85,11 +86,16 @@ async function makeMusicPlan(input: MusicAuthorInput, client: LlmClient, previou
     system: musicPlannerSystem(input),
     task: musicPlannerTask(input, { plan: previous, note: state.pending }),
     tools: [
-      ...researchTools({ ...input.web, language: input.language, research, log }),
+      ...(illustrationOnly ? [] : researchTools({ ...input.web, language: input.language, research, log })),
       submitMusicPlanTool(
         song.units,
-        research,
-        { userKeys: input.photos.map((_, index) => `user${index + 1}`), allowWeb: input.photoSource === 'web', characterExpressions: input.character ? (input.character.render_type === 'rig' && !Object.keys(input.character.expressions).length ? ['idle'] : Object.keys(input.character.expressions)) : undefined },
+        illustrationOnly ? null : research,
+        {
+          userKeys: illustrationOnly ? [] : input.photos.map((_, index) => `user${index + 1}`),
+          allowWeb: illustrationOnly ? false : input.photoSource === 'web',
+          illustrationOnly,
+          characterExpressions: input.character ? (input.character.render_type === 'rig' && !Object.keys(input.character.expressions).length ? ['idle'] : Object.keys(input.character.expressions)) : undefined
+        },
         (plan, redraw) => (accepted = { plan, redraw })
       )
     ],
@@ -171,7 +177,8 @@ async function drawMusicScene(studio: MusicStudio, system: string, scene: MusicS
         images: scene.images.flatMap((key) => images.find((image) => image.key === key) ?? []),
         current: readProjectFile(projectDir, file),
         note,
-        problems: problems ?? known
+        problems: problems ?? known,
+        illustrationOnly: Boolean(input.channel?.illustrationOnly)
       }),
       tools: fileTools({
         projectDir,

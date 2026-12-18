@@ -253,7 +253,11 @@
       </div>
 
       <div class="full">
-        <PhotoInput initialSource={v.photoSource} initialPhotos={v.photos} />
+        {#if channel?.illustration_only}
+          <InlineNotification kind="info" lowContrast hideCloseButton title={t('videoNew.illustrationOnlyNote')} />
+        {:else}
+          <PhotoInput initialSource={v.photoSource} initialPhotos={v.photos} />
+        {/if}
       </div>
 
       <div class="full">

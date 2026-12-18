@@ -88,18 +88,49 @@ async function exerciseRenderer() {
     assert.ok(fs.existsSync(path.join(project, frozenRig.rig!.parts.torso!.image)));
     assert.ok(fs.existsSync(path.join(project, frozenRig.rig!.parts.upperLegLeft!.image)));
     await browser.close(); browser = null;
-    const poseScenes = scenes.map((scene, index) => ({ ...scene, characterExpression: 'idle' as const, characterPose: (index === 1 ? 'sitting' : 'standing') as 'standing' | 'sitting' }));
+    const poseScenes = [
+      { ...scenes[0], characterExpression: 'idle' as const, characterPose: 'standing' as const },
+      { ...scenes[1], characterExpression: 'idle' as const, characterPose: 'sitting' as const },
+      { ...scenes[2], characterExpression: 'shocked' as const, characterPose: 'standing' as const }
+    ];
     writeMusicStage(project, { ...plan, scenes: poseScenes }, poseScenes, [], null, false, frozenRig);
     const rigOpened = await openDemo(project, { w: 270, h: 480, gl: false });
     browser = rigOpened.browser;
     const poseFrame = async (time: number) => rigOpened.page.evaluate((t: number) => {
       (window as unknown as Window & { render: (time: number) => void }).render(t);
-      return Array.from((document.querySelector('canvas') as HTMLCanvasElement).getContext('2d')!.getImageData(177, 298, 75, 105).data);
+      return Array.from((document.querySelector('canvas') as HTMLCanvasElement).getContext('2d')!.getImageData(45, 223, 180, 180).data);
     }, time) as Promise<number[]>;
     const standing = await poseFrame(0.5);
     const sitting = await poseFrame(2.5);
-    assert.notDeepEqual(standing, absent, 'the copied rig assets render after their source is deleted');
+    const startled = await poseFrame(4.5);
+    const startledLater = await poseFrame(4.9);
+    const rigBox = await rigOpened.page.evaluate((t: number) => {
+      (window as unknown as Window & { render: (time: number) => void }).render(t);
+      const canvas = document.querySelector('canvas') as HTMLCanvasElement;
+      const g = canvas.getContext('2d')!;
+      const { data } = g.getImageData(0, 0, canvas.width, canvas.height);
+      let minX = canvas.width, minY = canvas.height, maxX = -1, maxY = -1;
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+          const offset = (y * canvas.width + x) * 4;
+          if (data[offset] > 180 && data[offset + 1] < 120 && data[offset + 2] < 120) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      return { width: canvas.width, height: canvas.height, minX, minY, maxX, maxY };
+    }, 0.5);
+    assert.ok(rigBox.maxX >= 0, 'the copied rig assets render after their source is deleted');
+    const centerX = (rigBox.minX + rigBox.maxX) / 2;
+    assert.ok(Math.abs(centerX - rigBox.width / 2) < rigBox.width * 0.12, 'the articulated rig is centred horizontally');
+    assert.ok(rigBox.maxY - rigBox.minY > rigBox.height * 0.16, 'the articulated rig is drawn large');
+    assert.ok(rigBox.maxY > rigBox.height * 0.5, 'the articulated rig sits in the lower foreground');
     assert.notDeepEqual(standing, sitting, 'sitting changes the articulated character pose');
+    assert.notDeepEqual(standing, startled, 'shocked changes the articulated character expression');
+    assert.notDeepEqual(startled, startledLater, 'the articulated character expression animates over time');
     await browser.close(); browser = null;
     const source = path.join(data, 'sprite.png');
     fs.writeFileSync(source, Buffer.from(png, 'base64'));

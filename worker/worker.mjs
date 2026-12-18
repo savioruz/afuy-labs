@@ -49,6 +49,7 @@ const check = preflight();
 console.log(t('logs.worker.up', { db: config.dbPath, lemo: config.lemoDir, requeued: n ? t('logs.worker.requeued', { n }) : '' }));
 for (const c of check.checks) console.log(`${c.ok ? '✓' : '✗'} ${c.label}: ${c.detail}`);
 if (!check.ok) console.log(t('logs.worker.incomplete'));
+if (process.env.AFUY_DESKTOP_READY_FILE) fs.writeFileSync(process.env.AFUY_DESKTOP_READY_FILE, 'ready');
 
 let blind = 0;
 let trendCheckedAt = 0;

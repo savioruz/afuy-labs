@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { config } from '../../shared/config.ts';
+import { config, envWithFfmpeg } from '../../shared/config.ts';
 import { AppError } from '../../shared/errors.ts';
 import { serverLocale, t } from '../../shared/i18n.ts';
 import { libraryInfo } from '../styles/service.ts';
@@ -12,7 +12,7 @@ const CACHE_MS = 30_000;
 let cached: { at: number; locale: string; result: PreflightReport } | null = null;
 
 function cmd(bin: string, args: string[], cwd = config.root, timeout = 15_000) {
-  const r = spawnSync(bin, args, { cwd, encoding: 'utf8', timeout, env: process.env });
+  const r = spawnSync(bin, args, { cwd, encoding: 'utf8', timeout, env: envWithFfmpeg() });
   return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim(), code: r.status };
 }
 
@@ -30,14 +30,14 @@ function atLeast(tuple: number[] | null, minimum: number[]): boolean {
 }
 
 function pythonBin() {
-  const venv = path.join(config.lemoDir, '.venv', 'bin', 'python');
+  const venv = process.platform === 'win32' ? path.join(config.lemoDir, '.venv', 'Scripts', 'python.exe') : path.join(config.lemoDir, '.venv', 'bin', 'python');
   return fs.existsSync(venv) ? venv : config.pythonBin;
 }
 
 function chromeCheck() {
   // The renderer launches chromium-headless-shell; checking a path is brittle, so launch once.
   const script = `import('playwright-core').then(async (m) => {
-    const browser = await m.chromium.launch({ headless: true });
+    const browser = await m.chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROME || undefined });
     console.log('ready ' + browser.version());
     await browser.close();
   }).catch((e) => { console.error(e.message); process.exit(3) })`;

@@ -262,7 +262,11 @@ function drawScene(index, t, onBackground) {
   paint(() => scenes[index]?.draw?.(s));
   if (character && film.scenes[index].characterExpression !== 'none') {
     const expression = film.scenes[index].characterExpression || 'idle';
-    paint(() => character.draw(g, expression, safe.right - 300, safe.bottom - 420, 300, 420, local, film.scenes[index].characterPose ?? 'standing'));
+    const pose = film.scenes[index].characterPose ?? 'standing';
+    const rig = film.character?.render_type === 'rig';
+    paint(() => rig
+      ? character.draw(g, expression, (W - 720) / 2, safe.bottom - 720, 720, 720, local, pose)
+      : character.draw(g, expression, safe.right - 300, safe.bottom - 420, 300, 420, local, pose));
   }
   paint(() => art.overlay?.({ ...s, t, cache: artCache }));
 }

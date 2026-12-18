@@ -37,6 +37,93 @@ const RIG_POSES = {
   riding: { torso: 0.15, head: -0.15, upperArmLeft: -0.85, lowerArmLeft: 0.35, upperArmRight: -0.85, lowerArmRight: 0.35, upperLegLeft: -0.9, lowerLegLeft: 1.25, upperLegRight: -0.9, lowerLegRight: 1.25 }
 };
 
+const RIG_MOTION = {
+  idle(t) {
+    const breath = Math.sin(t * 1.7);
+    return {
+      offsetY: breath * 0.004,
+      rotations: {
+        torso: breath * 0.012,
+        head: -breath * 0.012,
+        upperArmLeft: breath * 0.02,
+        upperArmRight: -breath * 0.02,
+        lowerArmLeft: breath * 0.025,
+        lowerArmRight: -breath * 0.025
+      }
+    };
+  },
+  talking(t) {
+    const nod = Math.sin(t * 7.5);
+    const gesture = Math.sin(t * 5.2);
+    return {
+      offsetY: Math.abs(nod) * 0.004,
+      rotations: {
+        head: nod * 0.11,
+        torso: nod * 0.02,
+        upperArmLeft: gesture * 0.06,
+        lowerArmLeft: Math.sin(t * 5.2 + 0.6) * 0.08,
+        upperArmRight: -0.22 - gesture * 0.16,
+        lowerArmRight: -0.18 - Math.sin(t * 5.2 + 0.6) * 0.2
+      }
+    };
+  },
+  explaining(t) {
+    const beat = Math.sin(t * 3);
+    const follow = Math.sin(t * 3 + 0.5);
+    return {
+      offsetY: Math.abs(beat) * 0.004,
+      rotations: {
+        torso: beat * 0.03,
+        head: Math.sin(t * 3 + 0.8) * 0.06,
+        upperArmLeft: 0.16 + beat * 0.38,
+        lowerArmLeft: 0.12 + follow * 0.34,
+        upperArmRight: -0.16 + beat * 0.38,
+        lowerArmRight: -0.12 + follow * 0.34
+      }
+    };
+  },
+  confused(t) {
+    return {
+      offsetY: Math.sin(t * 1.6) * 0.003,
+      rotations: {
+        torso: 0.05,
+        head: 0.22 + Math.sin(t * 1.4) * 0.04 + Math.sin(t * 2.1) * 0.04,
+        upperArmLeft: Math.sin(t * 1.5) * 0.06,
+        upperArmRight: -0.9 + Math.sin(t * 1.8) * 0.04,
+        lowerArmRight: -1.55 + Math.sin(t * 2.2) * 0.08
+      }
+    };
+  },
+  smug(t) {
+    return {
+      offsetY: Math.sin(t * 1.2) * 0.004,
+      rotations: {
+        torso: 0.05 + Math.sin(t * 0.9) * 0.035,
+        head: -0.04 + Math.sin(t * 1.6) * 0.12,
+        upperArmLeft: 0.08,
+        lowerArmLeft: 0.16,
+        upperArmRight: -0.08,
+        lowerArmRight: -0.16
+      }
+    };
+  },
+  shocked(t) {
+    const flail = Math.sin(t * 11);
+    const follow = Math.sin(t * 11 + 1.2);
+    return {
+      offsetY: -(0.006 + Math.abs(Math.sin(t * 3.2)) * 0.014),
+      rotations: {
+        torso: -0.07 + Math.sin(t * 8) * 0.025,
+        head: -0.12 + Math.sin(t * 9) * 0.05,
+        upperArmLeft: 1.35 + flail * 0.22,
+        lowerArmLeft: 0.3 + follow * 0.32,
+        upperArmRight: -1.35 - flail * 0.22,
+        lowerArmRight: -0.3 - follow * 0.32
+      }
+    };
+  }
+};
+
 async function loadRig(rig) {
   const parts = new Map();
   await Promise.all(Object.entries(rig.parts).map(async ([name, part]) => {
@@ -47,22 +134,25 @@ async function loadRig(rig) {
   }));
   return {
     draw(g, expression, x, y, w, h, t, pose) {
+      const time = Number.isFinite(t) ? t : 0;
       const rotations = RIG_POSES[pose] ?? RIG_POSES.standing;
-      const sway = Math.sin(t * 1.5) * 0.018;
+      const motion = (RIG_MOTION[expression] ?? RIG_MOTION.idle)(time);
+      const sway = Math.sin(time * 1.5) * 0.018;
       const drawPart = (name, parentX, parentY) => {
         const part = parts.get(name);
         if (!part) return;
         const jointX = (part.x + part.width * part.pivotX) * w;
         const jointY = (part.y + part.height * part.pivotY) * h;
+        const idleSway = name === 'torso' ? sway : name === 'head' ? -sway * 0.7 : 0;
         g.save();
         g.translate(jointX - parentX, jointY - parentY);
-        g.rotate((rotations[name] ?? 0) + (name === 'torso' ? sway : name === 'head' ? -sway * 0.7 : 0));
+        g.rotate((rotations[name] ?? 0) + (motion.rotations[name] ?? 0) + idleSway);
         g.drawImage(part.image, -part.width * part.pivotX * w, -part.height * part.pivotY * h, part.width * w, part.height * h);
         for (const child of RIG_CHILDREN[name] ?? []) drawPart(child, jointX, jointY);
         g.restore();
       };
       g.save();
-      g.translate(x, y);
+      g.translate(x, y + motion.offsetY * h);
       drawPart('torso', 0, 0);
       g.restore();
     }

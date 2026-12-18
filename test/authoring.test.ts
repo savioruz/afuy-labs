@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parsePlan } from '../src/internal/modules/authoring/dto.ts';
+import { parseMusicPlan, parsePlan } from '../src/internal/modules/authoring/dto.ts';
 import { inspectScene } from '../src/internal/modules/authoring/runtime/inspect.js';
 import { creditsStart, scheduleScenes } from '../src/internal/modules/authoring/runtime/schedule.js';
 import { sourceProblems } from '../src/internal/modules/authoring/validator.ts';
@@ -101,6 +101,52 @@ test('the end card follows the last word and is left out when the film has no ro
 });
 
 const userPhoto = (key: string) => ({ key, source: 'user', query: '', prompt: '', shows: `foto ${key}` });
+const illustration = (key: string) => ({ key, source: 'generate', query: 'Gunung Merapi', prompt: 'flat cel-shaded cartoon of a volcano', shows: 'Merapi' });
+
+test('an illustration-only channel accepts generated illustrations and rejects search or user photos', () => {
+  const rules = { illustrationOnly: true, allowWeb: false, userKeys: [] };
+  assert.deepEqual(parsePlan(plan({ images: [illustration('hero')] }), 15, rules).problems, []);
+
+  const searched = parsePlan(plan(), 15, rules).problems;
+  assert.ok(searched.some((p) => p.includes('illustration-only') && p.includes('source "generate"')));
+
+  const userScenes = [scene('open', ['l1'], ['user1']), scene('rest', ['l2', 'l3'])];
+  const user = parsePlan(plan({ images: [userPhoto('user1')], scenes: userScenes }), 15, rules).problems;
+  assert.ok(user.some((p) => p.includes('illustration-only')));
+
+  const incomplete = parsePlan(plan({ images: [{ ...illustration('hero'), query: '', prompt: '' }] }), 15, rules).problems;
+  assert.ok(incomplete.some((p) => p.includes('key, query, prompt and shows')));
+});
+
+test('a music plan for an illustration-only channel accepts generated illustrations and rejects search', () => {
+  const musicPlan = (images: object[]) => ({
+    look: 'Warm paper with flat cel-shaded cartoon shapes and thick dark ink outlines.',
+    transition: 'dissolve',
+    mood: 'Bright and playful.',
+    images,
+    scenes: [{ id: 'open', beats: 4, beat: 'b', picture: 'p', motion: 'm', onScreen: [], images: ['hero'] }],
+    sources: []
+  });
+  const rules = { units: 4, illustrationOnly: true, allowWeb: false, userKeys: [] };
+  assert.deepEqual(parseMusicPlan(musicPlan([illustration('hero')]), rules).problems, []);
+  assert.ok(parseMusicPlan(musicPlan([image('hero')]), rules).problems.some((p) => p.includes('illustration-only')));
+});
+
+test('onScreen text cannot repeat narration or repeat within a scene', () => {
+  const narration = [
+    { id: 'l1', text: 'Ketinggian gunung ini 2.930 m di atas permukaan laut.' },
+    line('l2'),
+    line('l3')
+  ];
+  const custom = (onScreen: string[]) => plan({
+    narration,
+    scenes: [{ ...scene('open', ['l1'], ['hero']), onScreen }, scene('rest', ['l2', 'l3'])]
+  });
+  assert.ok(parsePlan(custom(['2.930 m']), 15).problems.some((p) => p.includes('repeats the narration')));
+  assert.ok(parsePlan(custom(['2930 m']), 15).problems.some((p) => p.includes('repeats the narration')));
+  assert.ok(parsePlan(custom(['Kabut', 'Kabut']), 15).problems.some((p) => p.includes('is repeated')));
+  assert.deepEqual(parsePlan(custom(['Kabut', 'Kawah']), 15).problems, []);
+});
 
 test('a plan for user photos must open on user1 and use every one, with no web pictures when asked', () => {
   const images = [userPhoto('user1'), userPhoto('user2')];

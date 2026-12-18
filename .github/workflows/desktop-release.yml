@@ -1,0 +1,133 @@
+name: Desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Target platform
+        type: choice
+        required: true
+        options: [darwin, windows, linux]
+      arch:
+        description: Target architecture
+        type: choice
+        required: true
+        options: [aarch64, x86_64]
+      version:
+        description: Version matching package.json and Tauri configuration
+        type: string
+        required: true
+      notes:
+        description: Release notes (leave empty to preserve notes for an existing version)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# The publisher updates one shared manifest; avoid concurrent changes from this workflow.
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: [self-hosted, "${{ inputs.platform }}", "${{ inputs.arch }}", desktop-release]
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      RELEASE_PLATFORM: ${{ inputs.platform }}
+      RELEASE_ARCH: ${{ inputs.arch }}
+      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_NOTES: ${{ inputs.notes }}
+      AFUY_DESKTOP_RUNTIME: ${{ vars[format('AFUY_DESKTOP_RUNTIME_{0}_{1}', inputs.platform, inputs.arch)] }}
+      AFUY_UPDATE_ENDPOINT: ${{ vars.AFUY_UPDATE_ENDPOINT }}
+      AFUY_UPDATE_PUBLIC_KEY: ${{ vars.AFUY_UPDATE_PUBLIC_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Validate target and version
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $packageVersion = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $tauriVersion = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          if ($env:RELEASE_VERSION -cne $packageVersion -or $env:RELEASE_VERSION -cne $tauriVersion) {
+            throw 'Release version must exactly match package.json and src-tauri/tauri.conf.json'
+          }
+          if (-not [IO.Path]::IsPathRooted($env:AFUY_DESKTOP_RUNTIME) -or -not (Test-Path -LiteralPath $env:AFUY_DESKTOP_RUNTIME -PathType Container)) {
+            throw 'Configure the target-specific AFUY_DESKTOP_RUNTIME repository variable as an existing absolute directory'
+          }
+          $platform = switch ($env:RUNNER_OS) { 'macOS' { 'darwin' } 'Windows' { 'windows' } 'Linux' { 'linux' } default { throw 'Unsupported runner OS' } }
+          $arch = switch ($env:RUNNER_ARCH) { 'ARM64' { 'aarch64' } 'X64' { 'x86_64' } default { throw 'Unsupported runner architecture' } }
+          if ($platform -cne $env:RELEASE_PLATFORM -or $arch -cne $env:RELEASE_ARCH) { throw 'Runner OS or architecture does not match the requested target' }
+          if (-not $env:AFUY_UPDATE_ENDPOINT -or -not $env:AFUY_UPDATE_PUBLIC_KEY) { throw 'Configure AFUY_UPDATE_ENDPOINT and AFUY_UPDATE_PUBLIC_KEY repository variables' }
+
+      - name: Install pinned dependencies
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $settings = @{}
+          Get-Content scripts/lemo.env | ForEach-Object {
+            if ($_ -match '^(REPO|PIN)=(.+)$') { $settings[$Matches[1]] = $Matches[2] }
+          }
+          if (-not $settings.REPO -or $settings.PIN -notmatch '^[0-9a-f]{40}$') { throw 'Invalid scripts/lemo.env' }
+          git clone --filter=blob:none --no-checkout $settings.REPO vendor/lemo-opuscar
+          if ($LASTEXITCODE -ne 0) { throw 'Vendor clone failed' }
+          git -C vendor/lemo-opuscar checkout --detach $settings.PIN
+          if ($LASTEXITCODE -ne 0) { throw 'Vendor checkout failed' }
+          bun install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'Application dependency installation failed' }
+          npm ci --prefix vendor/lemo-opuscar
+          if ($LASTEXITCODE -ne 0) { throw 'Vendor dependency installation failed' }
+          npm ci --prefix services/update-broker
+          if ($LASTEXITCODE -ne 0) { throw 'Publisher dependency installation failed' }
+
+      - name: Build signed desktop bundle
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'TAURI_SIGNING_PRIVATE_KEY secret is required' }
+          $triple = switch ($env:RELEASE_PLATFORM) {
+            'darwin' { "$env:RELEASE_ARCH-apple-darwin" }
+            'windows' { "$env:RELEASE_ARCH-pc-windows-msvc" }
+            'linux' { "$env:RELEASE_ARCH-unknown-linux-gnu" }
+          }
+          bun run desktop:build --target $triple
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop build failed' }
+
+      - name: Publish updater artifact to private RustFS
+        env:
+          S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+          S3_REGION: ${{ vars.S3_REGION }}
+          S3_BUCKET: ${{ vars.S3_BUCKET }}
+          S3_MANIFEST_KEY: ${{ vars.S3_MANIFEST_KEY }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_SESSION_TOKEN: ${{ secrets.S3_SESSION_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $triple = switch ($env:RELEASE_PLATFORM) {
+            'darwin' { "$env:RELEASE_ARCH-apple-darwin" }
+            'windows' { "$env:RELEASE_ARCH-pc-windows-msvc" }
+            'linux' { "$env:RELEASE_ARCH-unknown-linux-gnu" }
+          }
+          $bundle = Join-Path 'src-tauri/target' "$triple/release/bundle"
+          $pattern = switch ($env:RELEASE_PLATFORM) {
+            'darwin' { '*.app.tar.gz.sig' }
+            'windows' { '*.exe.sig' }
+            'linux' { '*.AppImage.sig' }
+          }
+          $signatures = @(Get-ChildItem -LiteralPath $bundle -Filter $pattern -File -Recurse)
+          if ($signatures.Count -ne 1) { throw "Expected exactly one updater signature in $bundle; found $($signatures.Count)" }
+          $signature = $signatures[0].FullName
+          $artifact = $signature.Substring(0, $signature.Length - 4)
+          if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) { throw 'Updater artifact is missing' }
+          $arguments = @('services/update-broker/publish.mjs', '--artifact', $artifact, '--signature', $signature, '--version', $env:RELEASE_VERSION, '--target', $env:RELEASE_PLATFORM, '--arch', $env:RELEASE_ARCH)
+          if ($env:RELEASE_NOTES) { $arguments += @('--notes', $env:RELEASE_NOTES) }
+          node @arguments
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

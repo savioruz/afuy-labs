@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { config } from './config.ts';
 import { t } from './i18n.ts';
 
@@ -10,7 +11,7 @@ import { t } from './i18n.ts';
 // database's PRAGMA user_version counts how many files have been applied, so a file is
 // never re-run. Add a new file with the next number; never edit an applied one.
 const MIGRATIONS_DIR_CANDIDATES = [
-  path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'migrations'),
+  path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'migrations'),
   path.join(config.root, 'src', 'migrations')
 ];
 

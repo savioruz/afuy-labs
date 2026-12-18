@@ -12,21 +12,23 @@ interface NicheRow extends Omit<NicheWithCounts, 'platform_ids'> {
 
 export function listNiches(): NicheWithCounts[] {
   return all<NicheRow>(
-    `SELECT n.id, n.name, n.description, n.created_at, n.updated_at, n.handle, n.audience, n.logo_path, n.trend_keyword, n.default_character_id,
+    `SELECT n.id, n.name, n.description, n.created_at, n.updated_at, n.handle, n.audience, n.logo_path, n.trend_keyword, n.default_character_id, n.illustration_only,
        (SELECT GROUP_CONCAT(p.preset_id) FROM niche_platforms p WHERE p.niche_id = n.id) AS platform_ids,
        (SELECT COUNT(*) FROM niche_topics t WHERE t.niche_id = n.id) AS topic_count,
        (SELECT COUNT(*) FROM niche_topics t WHERE t.niche_id = n.id AND t.status = 'inbox') AS inbox_count,
        (SELECT COUNT(*) FROM videos v WHERE v.niche_id = n.id) AS video_count
      FROM niches n ORDER BY n.name COLLATE NOCASE`
-  ).map((row) => ({ ...row, platform_ids: row.platform_ids ? row.platform_ids.split(',').map(Number).sort((a, b) => a - b) : [] }));
+  ).map((row) => ({ ...row, illustration_only: Boolean(row.illustration_only), platform_ids: row.platform_ids ? row.platform_ids.split(',').map(Number).sort((a, b) => a - b) : [] }));
 }
 
 export function findNiche(id: number) {
-  return get<Niche>('SELECT id, name, description, created_at, updated_at, handle, audience, logo_path, trend_keyword, default_character_id FROM niches WHERE id = ?', id);
+  const row = get<Omit<Niche, 'illustration_only'> & { illustration_only: number }>('SELECT id, name, description, created_at, updated_at, handle, audience, logo_path, trend_keyword, default_character_id, illustration_only FROM niches WHERE id = ?', id);
+  return row && { ...row, illustration_only: Boolean(row.illustration_only) };
 }
 
 export function findNicheByName(name: string) {
-  return get<Niche>('SELECT id, name, description, created_at, updated_at, handle, audience, logo_path, trend_keyword, default_character_id FROM niches WHERE lower(name) = lower(?)', name);
+  const row = get<Omit<Niche, 'illustration_only'> & { illustration_only: number }>('SELECT id, name, description, created_at, updated_at, handle, audience, logo_path, trend_keyword, default_character_id, illustration_only FROM niches WHERE lower(name) = lower(?)', name);
+  return row && { ...row, illustration_only: Boolean(row.illustration_only) };
 }
 
 export function listPlatformNames(nicheId: number): string[] {
@@ -36,12 +38,12 @@ export function listPlatformNames(nicheId: number): string[] {
   ).map((row) => row.name);
 }
 
-export function insertNiche({ name, handle, description, audience }: NicheInput): number {
-  return Number(run('INSERT INTO niches (name, handle, description, audience) VALUES (?, ?, ?, ?)', name, handle, description, audience).lastInsertRowid);
+export function insertNiche({ name, handle, description, audience, illustration_only }: NicheInput): number {
+  return Number(run('INSERT INTO niches (name, handle, description, audience, illustration_only) VALUES (?, ?, ?, ?, ?)', name, handle, description, audience, illustration_only ? 1 : 0).lastInsertRowid);
 }
 
-export function saveNiche(id: number, { name, handle, description, audience }: NicheInput) {
-  run(`UPDATE niches SET name = ?, handle = ?, description = ?, audience = ?, updated_at = datetime('now') WHERE id = ?`, name, handle, description, audience, id);
+export function saveNiche(id: number, { name, handle, description, audience, illustration_only }: NicheInput) {
+  run(`UPDATE niches SET name = ?, handle = ?, description = ?, audience = ?, illustration_only = ?, updated_at = datetime('now') WHERE id = ?`, name, handle, description, audience, illustration_only ? 1 : 0, id);
 }
 
 export function saveTrendKeyword(id: number, keyword: string | null) {

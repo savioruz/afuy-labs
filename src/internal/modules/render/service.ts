@@ -6,6 +6,7 @@ import { config, envWithFfmpeg } from '../../shared/config.ts';
 import { AppError } from '../../shared/errors.ts';
 import { t } from '../../shared/i18n.ts';
 import type { FrameSize, ToolHooks, ToolRun } from './model.ts';
+import { muxWindows } from './mux.ts';
 
 const TIMEOUT_MS = 45 * 60_000;
 const GPU_NOISE = /GPU stall|WebGL runs on software|gl_display|gl_ozone|viz_main|vaapi|sandbox_linux/;
@@ -21,11 +22,15 @@ interface ToolCommand extends ToolHooks {
 export function runTool({ cmd, args, cwd = config.lemoDir, timeoutMs = TIMEOUT_MS, onLine = () => {}, shouldAbort = () => false }: ToolCommand): Promise<ToolRun> {
   return new Promise((resolve, reject) => {
     const started = Date.now();
-    const child = spawn(cmd, args, { cwd, env: envWithFfmpeg() });
+    const windows = process.platform === 'win32';
+    const child = spawn(cmd, args, { cwd, env: envWithFfmpeg(), detached: !windows });
     const cpu: number[] = [];
     let out = '';
     let aborted = false;
     let maxMem = 0;
+    let terminating = false;
+    let closed = false;
+    let killTimer: NodeJS.Timeout | undefined;
 
     const feed = (chunk: Buffer) => {
       const text = chunk.toString();
@@ -38,27 +43,49 @@ export function runTool({ cmd, args, cwd = config.lemoDir, timeoutMs = TIMEOUT_M
     child.stdout.on('data', feed);
     child.stderr.on('data', feed);
 
-    const sampler = setInterval(() => {
+    const sampler = windows ? undefined : setInterval(() => {
       const sample = spawnSync('ps', ['-o', '%cpu=,rss=', '-p', String(child.pid)], { encoding: 'utf8' });
       const [percent, rss] = (sample.stdout ?? '').trim().split(/\s+/).map(Number);
       if (Number.isFinite(percent)) cpu.push(percent);
       if (Number.isFinite(rss)) maxMem = Math.max(maxMem, rss / 1024);
     }, 1000);
+    const terminate = () => {
+      if (terminating || closed || !child.pid) return;
+      terminating = true;
+      if (windows) {
+        const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+        killer.on('error', () => { if (!closed) child.kill(); });
+        killer.on('close', (code) => { if (code !== 0 && !closed) child.kill(); });
+        return;
+      }
+      const signalGroup = (signal: NodeJS.Signals) => {
+        if (closed || !child.pid) return;
+        try {
+          process.kill(-child.pid, signal);
+        } catch {
+          child.kill(signal);
+        }
+      };
+      signalGroup('SIGTERM');
+      killTimer = setTimeout(() => signalGroup('SIGKILL'), 5000);
+      killTimer.unref();
+    };
     const guard = setInterval(() => {
       if (aborted || !shouldAbort()) return;
       aborted = true;
       onLine(t('logs.render.cancel'));
-      child.kill('SIGTERM');
-      setTimeout(() => child.kill('SIGKILL'), 5000).unref();
+      terminate();
     }, 700);
     const timeout = setTimeout(() => {
       onLine(t('logs.render.timeout', { seconds: Math.round(timeoutMs / 1000) }));
-      child.kill('SIGKILL');
+      terminate();
     }, timeoutMs);
     const stop = () => {
+      closed = true;
       clearInterval(sampler);
       clearInterval(guard);
       clearTimeout(timeout);
+      clearTimeout(killTimer);
     };
 
     child.on('close', (code) => {
@@ -104,7 +131,10 @@ export async function renderStills({ projectDir, times, outDir, width, height, .
 /** Join picture and sound into the final MP4. `grain` is the film grain strength, 0 for flat styles. */
 export async function mux({ video, mix, out, fps, grain, ...hooks }: ToolHooks & { video: string; mix: string; out: string; fps: number; grain: number }) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  const run = await runTool({ cmd: 'sh', args: ['core/render/mux.sh', path.resolve(video), path.resolve(mix), path.resolve(out), String(fps), String(grain)], ...hooks });
+  const input = { video: path.resolve(video), mix: path.resolve(mix), out: path.resolve(out), fps, grain, ...hooks };
+  const run = process.platform === 'win32'
+    ? await muxWindows(input)
+    : await runTool({ cmd: 'sh', args: ['core/render/mux.sh', input.video, input.mix, input.out, String(fps), String(grain)], ...hooks });
   const label = t('errors.render.mux');
   assertExit(run, label);
   assertOutput(out, label);

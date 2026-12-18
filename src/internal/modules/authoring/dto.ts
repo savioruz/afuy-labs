@@ -17,6 +17,16 @@ const records = (value: unknown): Raw[] => (Array.isArray(value) ? value.filter(
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 const slug = (value: unknown) => text(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const duplicates = (values: string[]) => [...new Set(values.filter((value, index) => values.indexOf(value) !== index))];
+/** Compare labels and narration regardless of case, punctuation, or digit grouping ("2.930 m" vs "2930 m"). */
+const phrase = (value: string) =>
+  value
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/(\p{N}) (?=\p{N})/gu, '$1');
 
 export interface PlanRules {
   /** Keys of the photos the user gave (user1, user2, …); empty when there are none. */
@@ -24,9 +34,11 @@ export interface PlanRules {
   /** False when the user wants only their own photos. */
   characterExpressions?: string[];
   allowWeb?: boolean;
+  /** Every image must be a generated 2D illustration; no search or user photos. */
+  illustrationOnly?: boolean;
 }
 
-export function parsePlan(raw: Raw, durationS: number, { userKeys = [], allowWeb = true, characterExpressions }: PlanRules = {}): { plan: FilmPlan; redraw: Redraw; problems: string[] } {
+export function parsePlan(raw: Raw, durationS: number, { userKeys = [], allowWeb = true, illustrationOnly = false, characterExpressions }: PlanRules = {}): { plan: FilmPlan; redraw: Redraw; problems: string[] } {
   const narration = records(raw.narration).map((line): NarrationLine => ({ id: slug(line.id), text: text(line.text).replace(/\s+/g, ' ') }));
   const images = records(raw.images).map((image): ImageRequest => ({
     key: slug(image.key),
@@ -51,10 +63,10 @@ export function parsePlan(raw: Raw, durationS: number, { userKeys = [], allowWeb
     .filter((source) => /^https?:\/\//.test(source.url));
   const plan: FilmPlan = { look: text(raw.look), transition: TRANSITIONS.includes(raw.transition as Transition) ? (raw.transition as Transition) : 'dissolve', narration, images, scenes, sources };
   const changed = (raw.changed ?? {}) as Raw;
-  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: [...problemsOf(plan, durationS, userKeys, allowWeb), ...characterProblems(scenes, characterExpressions)] };
+  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: [...problemsOf(plan, durationS, userKeys, allowWeb, illustrationOnly), ...characterProblems(scenes, characterExpressions)] };
 }
 
-function problemsOf({ look, narration, images, scenes }: FilmPlan, durationS: number, userKeys: string[], allowWeb: boolean): string[] {
+function problemsOf({ look, narration, images, scenes }: FilmPlan, durationS: number, userKeys: string[], allowWeb: boolean, illustrationOnly: boolean): string[] {
   const problems: string[] = [];
   if (look.length < 40) problems.push('look: describe the art direction in two or more sentences.');
 
@@ -72,6 +84,10 @@ function problemsOf({ look, narration, images, scenes }: FilmPlan, durationS: nu
   if (!images.length) problems.push('images: the film opens on a picture, so images[0] is required.');
   if (images.length > MAX_IMAGES) problems.push(`images: at most ${MAX_IMAGES}.`);
   for (const image of images) {
+    if (illustrationOnly && image.source !== 'generate') {
+      problems.push(`images "${image.key}": this channel is illustration-only, so every image must use source "generate"; no search, web or user photos are allowed.`);
+      continue;
+    }
     if (image.source === 'user') {
       if (!image.key || !image.shows) problems.push(`images "${image.key}": a photo from the user needs its key and shows.`);
       else if (!userKeys.includes(image.key)) problems.push(`images "${image.key}": source "user" is only for the user's own photos (${userKeys.join(', ') || 'there are none'}).`);
@@ -92,6 +108,15 @@ function problemsOf({ look, narration, images, scenes }: FilmPlan, durationS: nu
     if (!scene.id || !scene.beat || !scene.picture || !scene.motion) problems.push(`scenes "${scene.id}": id, beat, picture and motion are required.`);
     if (!scene.lines.length) problems.push(`scenes "${scene.id}": assign at least one narration line.`);
     for (const key of scene.images) if (!images.some((image) => image.key === key)) problems.push(`scenes "${scene.id}": image "${key}" is not in images.`);
+    const spoken = phrase(scene.lines.map((id) => narration.find((line) => line.id === id)?.text ?? '').join(' '));
+    const labels = new Set<string>();
+    for (const label of scene.onScreen) {
+      const needle = phrase(label);
+      if (!needle) continue;
+      if (` ${spoken} `.includes(` ${needle} `)) problems.push(`scenes "${scene.id}": onScreen "${label}" repeats the narration; captions already show it.`);
+      if (labels.has(needle)) problems.push(`scenes "${scene.id}": onScreen "${label}" is repeated; list each text once.`);
+      labels.add(needle);
+    }
   }
   for (const [name, ids] of [['narration', narration.map((line) => line.id)], ['images', images.map((image) => image.key)], ['scenes', scenes.map((scene) => scene.id)]] as const) {
     for (const id of duplicates(ids)) problems.push(`${name}: "${id}" is used twice.`);
@@ -111,13 +136,14 @@ export interface MusicPlanRules {
   units: number;
   userKeys?: string[];
   allowWeb?: boolean;
+  illustrationOnly?: boolean;
   characterExpressions?: string[];
 }
 
 /** Normalise a music-short plan (no narration) and list every problem at once. */
 export function parseMusicPlan(
   raw: Raw,
-  { units, userKeys = [], allowWeb = true, characterExpressions }: MusicPlanRules
+  { units, userKeys = [], allowWeb = true, illustrationOnly = false, characterExpressions }: MusicPlanRules
 ): { plan: MusicPlan; redraw: Redraw; problems: string[] } {
   const images = records(raw.images).map((image): ImageRequest => ({
     key: slug(image.key),
@@ -149,10 +175,10 @@ export function parseMusicPlan(
     sources
   };
   const changed = (raw.changed ?? {}) as Raw;
-  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: [...musicProblems(plan, units, userKeys, allowWeb), ...characterProblems(scenes, characterExpressions)] };
+  return { plan, redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) }, problems: [...musicProblems(plan, units, userKeys, allowWeb, illustrationOnly), ...characterProblems(scenes, characterExpressions)] };
 }
 
-function musicProblems({ look, mood, images, scenes }: MusicPlan, units: number, userKeys: string[], allowWeb: boolean): string[] {
+function musicProblems({ look, mood, images, scenes }: MusicPlan, units: number, userKeys: string[], allowWeb: boolean, illustrationOnly: boolean): string[] {
   const problems: string[] = [];
   if (look.length < 40) problems.push('look: describe the art direction in two or more sentences.');
   if (!mood) problems.push('mood: name the emotional direction of the film in one or two sentences.');
@@ -169,6 +195,10 @@ function musicProblems({ look, mood, images, scenes }: MusicPlan, units: number,
 
   if (images.length > MAX_IMAGES) problems.push(`images: at most ${MAX_IMAGES}.`);
   for (const image of images) {
+    if (illustrationOnly && image.source !== 'generate') {
+      problems.push(`images "${image.key}": this channel is illustration-only, so every image must use source "generate"; no search, web or user photos are allowed.`);
+      continue;
+    }
     if (image.source === 'user') {
       if (!image.key || !image.shows) problems.push(`images "${image.key}": a photo from the user needs its key and shows.`);
       else if (!userKeys.includes(image.key)) problems.push(`images "${image.key}": source "user" is only for the user's own photos (${userKeys.join(', ') || 'there are none'}).`);

@@ -20,7 +20,8 @@
     "check:js": "bun scripts/check-js.mjs",
     "audit": "bun audit",
     "test": "bun test test",
-    "reset-password": "bun scripts/reset-password.mjs"
+    "reset-password": "bun scripts/reset-password.mjs",
+    "desktop:build": "bun scripts/desktop-build.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.2.6",
@@ -32,6 +33,7 @@
     "@sveltejs/adapter-node": "^6.0.7",
     "@sveltejs/kit": "^3.5.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2",
     "@types/node": "^26.6.12",
     "carbon-preprocess-svelte": "^0.15.1",
     "svelte": "^5.60.2",

@@ -229,7 +229,13 @@
         {/each}
       </Select>
 
-      <PhotoInput initialSource={v.photoSource} initialPhotos={v.photos} />
+      <div class="full">
+        {#if channel?.illustration_only}
+          <InlineNotification kind="info" lowContrast hideCloseButton title={t('videoNew.illustrationOnlyNote')} />
+        {:else}
+          <PhotoInput initialSource={v.photoSource} initialPhotos={v.photos} />
+        {/if}
+      </div>
 
       <div class="full">
         <Checkbox name="watermark" labelText={t('videoNew.watermark')} checked={v.watermark ?? true} disabled={!nicheIdText}

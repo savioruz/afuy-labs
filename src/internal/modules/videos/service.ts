@@ -32,7 +32,9 @@ export async function createVideo(input: CreateVideoInput): Promise<number> {
   if (!preset?.enabled) throw new AppError('errors.video.presetInvalid');
   const version = findActiveVersion(input.styleId);
   if (!version) throw new AppError('errors.video.styleInvalid');
-  if (input.nicheId && !findNiche(input.nicheId)) throw new AppError('errors.niche.notFound');
+  const niche = input.nicheId ? findNiche(input.nicheId) : null;
+  if (input.nicheId && !niche) throw new AppError('errors.niche.notFound');
+  if (niche?.illustration_only && input.photos.length) throw new AppError('errors.video.illustrationOnlyPhotos');
   const characterVersion = characterVersionId(input.characterId);
   const music = input.music ? await storeMusic(input.music) : null;
   let photos: StoredPhoto[];
@@ -119,7 +121,9 @@ export async function createMusicVideo(input: CreateMusicInput): Promise<number>
   if (!preset?.enabled) throw new AppError('errors.video.presetInvalid');
   const version = findActiveVersion(input.styleId);
   if (!version) throw new AppError('errors.video.styleInvalid');
-  if (input.nicheId && !findNiche(input.nicheId)) throw new AppError('errors.niche.notFound');
+  const niche = input.nicheId ? findNiche(input.nicheId) : null;
+  if (input.nicheId && !niche) throw new AppError('errors.niche.notFound');
+  if (niche?.illustration_only && input.photos.length) throw new AppError('errors.video.illustrationOnlyPhotos');
   const characterVersion = characterVersionId(input.characterId);
   const settings = getSettings();
 

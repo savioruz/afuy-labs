@@ -5,3 +5,6 @@ build/
 data/*
 !data/.gitkeep
 vendor/
+desktop-stage/
+src-tauri/target/
+src-tauri/icons/
