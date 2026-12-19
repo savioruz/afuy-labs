@@ -50,6 +50,15 @@ fs.writeFileSync(path.join(stage, 'empty', 'index.html'), '<!doctype html><title
 const resources = path.join(stage, 'resources');
 fs.mkdirSync(resources, { recursive: true });
 for (const source of ['build', 'src', 'worker', 'node_modules', 'package.json', 'vendor/lemo-opuscar']) {
-  fs.cpSync(path.join(root, source), path.join(resources, source), { recursive: true, dereference: true, filter: (file) => !file.split(path.sep).some((part) => part === '.git' || part === '.venv') });
+  fs.cpSync(path.join(root, source), path.join(resources, source), {
+    recursive: true,
+    dereference: true,
+    filter: (file) => {
+      const parts = file.split(path.sep);
+      return !parts.some((part) => part === '.git' || part === '.venv')
+        && !(platform === 'linux' && parts.includes('node_modules')
+          && parts.some((part) => /-linux-(?:x64|arm64)-musl(?:@.*)?$/.test(part)));
+    }
+  });
 }
 fs.cpSync(runtime, path.join(resources, 'runtime'), { recursive: true, dereference: true });
