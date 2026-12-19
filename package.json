@@ -1,6 +1,6 @@
 {
   "name": "afuy-labs",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "Afuy Labs: local studio for Lemo-Opuscar shorts (SvelteKit on Bun, SQLite, single user).",
