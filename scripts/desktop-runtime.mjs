@@ -81,12 +81,8 @@ copyExecutable(process.execPath, 'node');
 
 console.log('runtime: python');
 const python = platform === 'windows' ? 'python' : 'python3';
-const prefix = execFileSync(python, ['-c', 'import sys; print(sys.prefix)'], { encoding: 'utf8' }).trim();
-if (platform === 'windows') {
-  fs.cpSync(prefix, bin, { recursive: true, dereference: true });
-} else {
-  fs.cpSync(prefix, runtime, { recursive: true, dereference: true });
-}
+const prefix = fs.realpathSync(execFileSync(python, ['-c', 'import sys; print(sys.prefix)'], { encoding: 'utf8' }).trim());
+fs.cpSync(prefix, platform === 'windows' ? bin : runtime, { recursive: true, verbatimSymlinks: true });
 const runtimeReal = fs.realpathSync(runtime);
 function isWithinRuntime(targetPath, allowRoot = false) {
   const resolved = realpathOrResolve(targetPath);
@@ -94,6 +90,27 @@ function isWithinRuntime(targetPath, allowRoot = false) {
   if (rel === '') return allowRoot;
   return !rel.startsWith('..') && !path.isAbsolute(rel);
 }
+function sanitizeSymlinks(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isSymbolicLink()) {
+      const target = fs.realpathSync(full);
+      if (!isWithinRuntime(target)) {
+        const stat = fs.statSync(target);
+        fs.unlinkSync(full);
+        if (stat.isDirectory()) {
+          fs.cpSync(target, full, { recursive: true, dereference: true });
+        } else {
+          fs.copyFileSync(target, full);
+          fs.chmodSync(full, stat.mode & 0o777);
+        }
+      }
+    } else if (entry.isDirectory()) {
+      sanitizeSymlinks(full);
+    }
+  }
+}
+sanitizeSymlinks(platform === 'windows' ? fs.realpathSync(bin) : runtimeReal);
 if (platform !== 'windows') {
   const pythonBin = path.join(bin, 'python');
   if (fs.existsSync(pythonBin) && fs.lstatSync(pythonBin).isSymbolicLink()) {
@@ -225,6 +242,12 @@ if (isWithinRuntime(prefixReal, true)) {
       if (read === 2 && header[0] === 0x23 && header[1] === 0x21) {
         rmIfInside(full);
       }
+    }
+    for (const entry of fs.readdirSync(bin, { withFileTypes: true })) {
+      if (!entry.isSymbolicLink()) continue;
+      if (keepBin.has(entry.name) || /^python3(\.\d+)?$/.test(entry.name)) continue;
+      const full = path.join(bin, entry.name);
+      if (!fs.existsSync(full)) fs.unlinkSync(full);
     }
   }
 }
