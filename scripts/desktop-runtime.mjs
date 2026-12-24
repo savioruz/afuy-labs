@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = process.env.AFUY_DESKTOP_RUNTIME
   ? path.resolve(process.env.AFUY_DESKTOP_RUNTIME)
   : path.join(root, '.desktop-runtime');
-if (!path.isAbsolute(runtime)) throw new Error('AFUY_DESKTOP_RUNTIME harus berupa path absolut');
+if (!path.isAbsolute(runtime)) throw new Error('AFUY_DESKTOP_RUNTIME must be an absolute path');
 const platform = process.platform === 'win32' ? 'windows' : process.platform;
 const arch = { arm64: 'aarch64', x64: 'x86_64' }[process.arch];
 const target = `${platform}-${arch}`;
@@ -18,7 +18,7 @@ const ffmpegAssets = {
   'darwin-aarch64': ['ffmpeg-osx-arm64', 'ffprobe-osx-arm64'],
   'windows-x86_64': ['ffmpeg-win-x64.exe', 'ffprobe-win-x64.exe'],
 }[target];
-if (!ffmpegAssets) throw new Error(`Runtime desktop belum mendukung target ${target}`);
+if (!ffmpegAssets) throw new Error(`Desktop runtime does not yet support target ${target}`);
 const exe = platform === 'windows' ? '.exe' : '';
 const bin = path.join(runtime, 'bin');
 const browsers = path.join(runtime, 'browsers');
@@ -36,7 +36,7 @@ function copyExecutable(source, name) {
 
 async function download(url, destination) {
   const response = await fetch(url, { redirect: 'follow' });
-  if (!response.ok || !response.body) throw new Error(`Gagal mengunduh ${url}: HTTP ${response.status}`);
+  if (!response.ok || !response.body) throw new Error(`Failed to download ${url}: HTTP ${response.status}`);
   await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(destination));
 }
 
@@ -116,20 +116,20 @@ if (platform !== 'windows') {
   if (fs.existsSync(pythonBin) && fs.lstatSync(pythonBin).isSymbolicLink()) {
     const target = fs.realpathSync(pythonBin);
     if (!isWithinRuntime(target)) {
-      throw new Error(`Symlink Python menunjuk ke luar runtime: ${target}`);
+      throw new Error(`Python symlink points outside runtime: ${target}`);
     }
     fs.unlinkSync(pythonBin);
     fs.copyFileSync(target, pythonBin);
     fs.chmodSync(pythonBin, 0o755);
   } else if (!fs.existsSync(pythonBin)) {
     const candidate = fs.readdirSync(bin).find((name) => /^python3\.\d+$/.test(name));
-    if (!candidate) throw new Error(`Executable Python tidak ditemukan di ${bin}`);
+    if (!candidate) throw new Error(`Python executable not found in ${bin}`);
     fs.copyFileSync(path.join(bin, candidate), pythonBin);
     fs.chmodSync(pythonBin, 0o755);
   }
 }
 const runtimePython = path.join(bin, `python${exe}`);
-if (!fs.existsSync(runtimePython)) throw new Error(`Executable Python tidak ditemukan: ${runtimePython}`);
+if (!fs.existsSync(runtimePython)) throw new Error(`Python executable not found: ${runtimePython}`);
 const pyInfo = JSON.parse(execFileSync(runtimePython, [
   '-c',
   'import json, sys, sysconfig; p = sysconfig.get_paths(); print(json.dumps({"prefix": sys.prefix, "stdlib": p["stdlib"], "purelib": p["purelib"], "platlib": p["platlib"]}))',
@@ -137,7 +137,7 @@ const pyInfo = JSON.parse(execFileSync(runtimePython, [
 for (const [label, allowRoot] of [['prefix', true], ['stdlib', false], ['purelib', false], ['platlib', false]]) {
   const p = pyInfo[label];
   if (!p || !isWithinRuntime(p, allowRoot)) {
-    throw new Error(`Python runtime tidak relocatable (${label}: ${p} di luar ${runtimeReal})`);
+    throw new Error(`Python runtime is not relocatable (${label}: ${p} is outside ${runtimeReal})`);
   }
 }
 execFileSync(runtimePython, ['-m', 'pip', 'install', '--break-system-packages', '--disable-pip-version-check', '--no-cache-dir', '--quiet', '-r', path.join(root, 'vendor/lemo-opuscar/requirements.txt')], { stdio: 'inherit' });
@@ -260,7 +260,7 @@ if (isWithinRuntime(browsersReal)) {
   }
 }
 const removedFiles = beforePrune - countFiles(runtimeReal);
-console.log(`runtime: pangkas ${removedFiles} file tidak terpakai`);
+console.log(`runtime: pruned ${removedFiles} unused files`);
 
 console.log('runtime: verify');
 for (const [name, args] of [
@@ -272,5 +272,5 @@ for (const [name, args] of [
 ]) {
   execFileSync(path.join(bin, `${name}${exe}`), args, { stdio: 'ignore' });
 }
-if (!hasBrowser(browsers)) throw new Error('browsers tidak berisi Chromium headless shell Playwright');
-console.log(`runtime siap: ${runtime}`);
+if (!hasBrowser(browsers)) throw new Error('browsers does not contain Playwright Chromium headless shell');
+console.log(`runtime ready: ${runtime}`);

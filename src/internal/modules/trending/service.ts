@@ -65,7 +65,7 @@ export async function fetchTrending({ force = false } = {}): Promise<FetchSummar
     const region = settings.trending_region;
     const channels = listNiches().filter((channel) => (channel.trend_keyword ?? '').trim());
 
-    // 1. TikTok general (classified afterwards in one call)
+    // TikTok general, classified afterwards in one call.
     if (budget > 0) {
       budget -= 1;
       try {
@@ -104,7 +104,6 @@ export async function fetchTrending({ force = false } = {}): Promise<FetchSummar
       }
     }
 
-    // 2. YouTube Shorts songs
     if (budget > 0) {
       budget -= 1;
       try {
@@ -132,7 +131,6 @@ export async function fetchTrending({ force = false } = {}): Promise<FetchSummar
       }
     }
 
-    // 3. One TikTok query per channel keyword
     for (const channel of channels) {
       const query = (channel.trend_keyword ?? '').trim().replace(/\s+/g, ' ').slice(0, 100);
       if (!query) continue;

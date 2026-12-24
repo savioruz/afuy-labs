@@ -71,18 +71,16 @@ is_oxlint_supported() {
   esac
 }
 
-# 1. Tolak berkas rahasia atau data yang ikut ter-stage
 git diff --cached --name-only --diff-filter=ACMR > "$tmp_dir/all_staged.txt"
 while IFS= read -r file; do
   [ -z "$file" ] && continue
   if is_secret_or_data "$file"; then
-    echo "Gagal: berkas rahasia atau data tidak boleh di-commit ($file)." >&2
-    echo "Keluarkan dari staging dengan: git reset HEAD -- \"$file\"" >&2
+    echo "Error: secret or data files cannot be committed ($file)." >&2
+    echo "Unstage it with: git reset HEAD -- \"$file\"" >&2
     exit 1
   fi
 done < "$tmp_dir/all_staged.txt"
 
-# 2. Tolak perubahan package.json tanpa bun.lock
 has_pkg=0
 has_lock=0
 while IFS= read -r file; do
@@ -91,12 +89,12 @@ while IFS= read -r file; do
 done < "$tmp_dir/all_staged.txt"
 
 if [ "$has_pkg" -eq 1 ] && [ "$has_lock" -eq 0 ]; then
-  echo "Gagal: package.json diubah tanpa menyertakan bun.lock." >&2
-  echo "Jalankan 'bun install' lalu stage bun.lock sebelum commit." >&2
+  echo "Error: package.json was modified without including bun.lock." >&2
+  echo "Run 'bun install' and stage bun.lock before committing." >&2
   exit 1
 fi
 
-# 3. Format dan lint berkas yang ter-stage
+# Partially staged files are only checked; fully staged ones are fixed and re-staged.
 git diff --cached --name-only --diff-filter=ACM > "$tmp_dir/staged.txt"
 : > "$tmp_dir/lint_files.txt"
 
@@ -110,28 +108,26 @@ while IFS= read -r file; do
   is_oxlint_supported "$file" && lint_ok=1
   [ "$fmt_ok" -eq 0 ] && [ "$lint_ok" -eq 0 ] && continue
 
-  # Jika berkas hanya ter-stage sebagian, jangan auto-fix agar hunk lain tidak ikut ter-stage
   if ! git diff --quiet -- "$file"; then
     mkdir -p "$tmp_dir/stage/$(dirname "$file")"
     git show ":$file" > "$tmp_dir/stage/$file"
     if [ "$fmt_ok" -eq 1 ]; then
       if ! $OXFMT --check "$tmp_dir/stage/$file"; then
-        echo "Gagal: $file hanya ter-stage sebagian dan formatnya belum rapi." >&2
-        echo "Auto-fix dilewati agar perubahan lain tidak ikut ter-stage. Stage seluruh berkas atau rapikan dulu sebelum commit." >&2
+        echo "Error: $file is only partially staged and not properly formatted." >&2
+        echo "Auto-fix skipped so other changes are not staged. Stage the entire file or format it first before committing." >&2
         exit 1
       fi
     fi
     if [ "$lint_ok" -eq 1 ]; then
       if ! $OXLINT "$tmp_dir/stage/$file"; then
-        echo "Gagal: $file hanya ter-stage sebagian dan masih memiliki error lint." >&2
-        echo "Stage seluruh berkas atau perbaiki error lint sebelum commit." >&2
+        echo "Error: $file is only partially staged and still has lint errors." >&2
+        echo "Stage the entire file or fix lint errors before committing." >&2
         exit 1
       fi
     fi
     continue
   fi
 
-  # Berkas ter-stage penuh: auto-fix lalu stage ulang
   if [ "$fmt_ok" -eq 1 ]; then
     $OXFMT "$file"
   fi
@@ -150,34 +146,31 @@ if [ -s "$tmp_dir/lint_files.txt" ]; then
   done < "$tmp_dir/lint_files.txt"
   if [ "$#" -gt 0 ]; then
     if ! $OXLINT "$@"; then
-      echo "Gagal: oxlint menemukan error pada berkas yang akan di-commit." >&2
+      echo "Error: oxlint found errors in files to be committed." >&2
       exit 1
     fi
   fi
 fi
 
-# 4. Pemeriksaan tipe (svelte-check + check-js)
 if [ ! -e vendor/lemo-opuscar/core/render/page.mjs ]; then
-  echo "Gagal: vendor/lemo-opuscar belum ada sehingga pemeriksaan tipe tidak bisa dijalankan." >&2
-  echo "Jalankan 'bun run setup' terlebih dahulu untuk mengunduh bundle dan memasang dependensi." >&2
+  echo "Error: vendor/lemo-opuscar is missing, so type checking cannot run." >&2
+  echo "Run 'bun run setup' first to download the bundle and install dependencies." >&2
   exit 1
 fi
-echo "Menjalankan pemeriksa tipe (bun run check)..."
+echo "Running type checker (bun run check)..."
 if ! bun run check; then
-  echo "Gagal: pemeriksaan tipe (bun run check) gagal." >&2
+  echo "Error: type check (bun run check) failed." >&2
   exit 1
 fi
 
-# 5. Audit dependensi
-echo "Menjalankan audit dependensi (bun run audit)..."
+echo "Running dependency audit (bun run audit)..."
 if ! bun run audit; then
-  echo "Gagal: audit dependensi menemukan kerentanan." >&2
+  echo "Error: dependency audit found vulnerabilities." >&2
   exit 1
 fi
 
-# 6. Unit test
-echo "Menjalankan unit test (bun run test:unit)..."
+echo "Running unit tests (bun run test:unit)..."
 if ! bun run test:unit; then
-  echo "Gagal: ada unit test yang gagal." >&2
+  echo "Error: unit tests failed." >&2
   exit 1
 fi

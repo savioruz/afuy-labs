@@ -42,14 +42,14 @@ impl Processes {
             if let Err(error) = child.wait() { failure = Some(error.to_string()); }
         }
         children.clear();
-        match failure { Some(error) => Err(format!("Gagal menunggu proses studio berhenti: {error}")), None => Ok(()) }
+        match failure { Some(error) => Err(format!("Failed to wait for studio process to stop: {error}")), None => Ok(()) }
     }
 
     fn running(&self) -> Result<(), String> {
-        if self.stopping.load(Ordering::SeqCst) { return Err("Aplikasi sedang ditutup".into()); }
+        if self.stopping.load(Ordering::SeqCst) { return Err("Application is shutting down".into()); }
         for child in self.children.lock().unwrap().iter_mut() {
             if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-                return Err(format!("Proses studio berhenti: {status}. Lihat desktop.log di direktori data."));
+                return Err(format!("Studio process stopped: {status}. See desktop.log in the data directory."));
             }
         }
         Ok(())
@@ -81,8 +81,8 @@ fn spawn_process(state: &Processes, root: &Path, data: &Path, program: &Path, ar
     #[cfg(windows)]
     { use std::os::windows::process::CommandExt; command.creation_flags(0x08000000); }
     let mut children = state.children.lock().unwrap();
-    if state.stopping.load(Ordering::SeqCst) { return Err("Aplikasi sedang ditutup".into()); }
-    children.push(command.spawn().map_err(|e| format!("Gagal menjalankan {}: {e}", program.display()))?);
+    if state.stopping.load(Ordering::SeqCst) { return Err("Application is shutting down".into()); }
+    children.push(command.spawn().map_err(|e| format!("Failed to start {}: {e}", program.display()))?);
     Ok(())
 }
 
@@ -107,14 +107,14 @@ fn start(app: &tauri::AppHandle, state: &Arc<Processes>) -> Result<(), String> {
                 if stream.read(&mut response).map_or(false, |n| n >= 9 && response.starts_with(b"HTTP/1.")) { break; }
             }
         }
-        if Instant::now() >= deadline { return Err("Server studio tidak siap; lihat desktop.log di direktori data.".into()); }
+        if Instant::now() >= deadline { return Err("Studio server is not ready; see desktop.log in the data directory.".into()); }
         thread::sleep(Duration::from_millis(100));
     }
     spawn_process(state, &root, &data, &bun, &["./worker/worker.mjs"], port, &ready)?;
     let deadline = Instant::now() + Duration::from_secs(150);
     while !ready.exists() {
         state.running()?;
-        if Instant::now() >= deadline { return Err("Worker tidak siap; lihat desktop.log di direktori data.".into()); }
+        if Instant::now() >= deadline { return Err("Worker is not ready; see desktop.log in the data directory.".into()); }
         thread::sleep(Duration::from_millis(200));
     }
     let url = format!("http://127.0.0.1:{port}/").parse().map_err(|e: url::ParseError| e.to_string())?;
@@ -150,13 +150,13 @@ fn check_updates(app: tauri::AppHandle, state: Arc<Processes>, manual: bool) {
             let endpoint = env!("AFUY_UPDATE_ENDPOINT").parse().map_err(|e: url::ParseError| e.to_string())?;
             let update = app.updater_builder().pubkey(env!("AFUY_UPDATE_PUBLIC_KEY")).endpoints(vec![endpoint]).map_err(|e| e.to_string())?.build().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
             let Some(update) = update else {
-                if manual { app.dialog().message("Afuy Labs sudah versi terbaru.").title("Pembaruan").blocking_show(); }
+                if manual { app.dialog().message("Afuy Labs is up to date.").title("Update").blocking_show(); }
                 return Ok(());
             };
             if state.stopping.load(Ordering::SeqCst) { return Ok(()); }
-            approved = app.dialog().message(format!("Versi {} tersedia. Pasang sekarang? Studio akan dimulai ulang setelah pemasangan.\n\n{}", update.version, update.body.as_deref().unwrap_or("")))
-                .title("Pembaruan tersedia")
-                .buttons(MessageDialogButtons::OkCancelCustom("Pasang".into(), "Nanti".into()))
+            approved = app.dialog().message(format!("Version {} is available. Install now? The studio restarts after installing.\n\n{}", update.version, update.body.as_deref().unwrap_or("")))
+                .title("Update available")
+                .buttons(MessageDialogButtons::OkCancelCustom("Install".into(), "Later".into()))
                 .blocking_show();
             if !approved || state.stopping.load(Ordering::SeqCst) { return Ok(()); }
             let bytes = update.download(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
@@ -168,8 +168,8 @@ fn check_updates(app: tauri::AppHandle, state: Arc<Processes>, manual: bool) {
             let running: bool = transaction.query_row("SELECT EXISTS(SELECT 1 FROM jobs WHERE status = 'running')", [], |row| row.get(0)).map_err(|e| e.to_string())?;
             if running {
                 transaction.rollback().map_err(|e| e.to_string())?;
-                app.dialog().message("Pekerjaan sedang berjalan. Tunggu hingga selesai, lalu pilih Periksa pembaruan untuk memasang versi baru.")
-                    .title("Pembaruan ditunda").blocking_show();
+                app.dialog().message("A job is running. Wait until it finishes, then choose Check for updates to install the new version.")
+                    .title("Update postponed").blocking_show();
                 return Ok(());
             }
             if state.stopping.load(Ordering::SeqCst) { return Ok(()); }
@@ -182,8 +182,8 @@ fn check_updates(app: tauri::AppHandle, state: Arc<Processes>, manual: bool) {
         }.await;
         if let Err(error) = result {
             if (manual || approved) && (!state.stopping.load(Ordering::SeqCst) || stopped_for_update) {
-                let message = if stopped_for_update { format!("Pembaruan gagal: {error}\n\nSilakan buka kembali Afuy Labs.") } else { format!("Pembaruan gagal: {error}") };
-                app.dialog().message(message).title("Pembaruan").kind(MessageDialogKind::Error).blocking_show();
+                let message = if stopped_for_update { format!("Update failed: {error}\n\nPlease reopen Afuy Labs.") } else { format!("Update failed: {error}") };
+                app.dialog().message(message).title("Update").kind(MessageDialogKind::Error).blocking_show();
             }
         }
         if stopped_for_update { app.exit(1); }
@@ -201,7 +201,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
-            let menu = SubmenuBuilder::new(app, "Afuy Labs").text("update", "Periksa pembaruan").quit().build()?;
+            let menu = SubmenuBuilder::new(app, "Afuy Labs").text("update", "Check for updates").quit().build()?;
             app.set_menu(MenuBuilder::new(app).item(&menu).build()?)?;
             let update_state = setup_state.clone();
             app.on_menu_event(move |app, event| { if event.id().0 == "update" { check_updates(app.clone(), update_state.clone(), true); } });
@@ -211,7 +211,7 @@ fn main() {
                 if let Err(error) = start(&handle, &state) {
                     if !state.stopping.load(Ordering::SeqCst) {
                         let _ = state.stop();
-                        handle.dialog().message(error).title("Afuy Labs gagal dimulai").kind(MessageDialogKind::Error).blocking_show();
+                        handle.dialog().message(error).title("Afuy Labs failed to start").kind(MessageDialogKind::Error).blocking_show();
                         handle.exit(1);
                     }
                     return;
@@ -220,7 +220,7 @@ fn main() {
                     if let Err(error) = state.running() {
                         if !state.stopping.load(Ordering::SeqCst) {
                             let _ = state.stop();
-                            handle.dialog().message(error).title("Afuy Labs berhenti").kind(MessageDialogKind::Error).blocking_show();
+                            handle.dialog().message(error).title("Afuy Labs stopped").kind(MessageDialogKind::Error).blocking_show();
                             handle.exit(1);
                         }
                         break;
@@ -230,6 +230,6 @@ fn main() {
             });
             Ok(())
         })
-        .build(tauri::generate_context!()).expect("Gagal membuat aplikasi desktop");
+        .build(tauri::generate_context!()).expect("Failed to create desktop application");
     app.run(move |_app, event| { if matches!(event, tauri::RunEvent::Exit) { let _ = processes.stop(); } });
 }

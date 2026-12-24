@@ -9,7 +9,7 @@ import { createVideo } from '../modules/videos/service.ts';
 import { messageOf } from '../shared/errors.ts';
 
 export const load = (({ url }) => {
-  // Query params come from the channel page (topic → "Buat video").
+  // Query params come from the channel page's Create video action.
   const param = (name: string) => url.searchParams.get(name) ?? '';
   return {
     prefill: {

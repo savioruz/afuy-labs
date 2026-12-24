@@ -23,7 +23,7 @@ try {
   if (holder?.pid && holder.pid !== process.pid) {
     try {
       process.kill(holder.pid, 0);
-      console.error(t('logs.worker.lock', { pid: holder.pid, path: lockPath }));
+      console.error(`worker is already running (pid ${holder.pid}). Stop it first or remove ${lockPath}.`);
       process.exit(1);
     } catch {}
   }
@@ -46,9 +46,9 @@ process.on('exit', releaseLock);
 restoreProvidersIfEmpty();
 const n = requeueStale();
 const check = preflight();
-console.log(t('logs.worker.up', { db: config.dbPath, lemo: config.lemoDir, requeued: n ? t('logs.worker.requeued', { n }) : '' }));
+console.log(`worker up · db ${config.dbPath} · bundle ${config.lemoDir}${n ? ` · requeued ${n}` : ''}`);
 for (const c of check.checks) console.log(`${c.ok ? '✓' : '✗'} ${c.label}: ${c.detail}`);
-if (!check.ok) console.log(t('logs.worker.incomplete'));
+if (!check.ok) console.log('! toolchain is incomplete; jobs fail at preflight until fixed');
 if (process.env.AFUY_DESKTOP_READY_FILE) fs.writeFileSync(process.env.AFUY_DESKTOP_READY_FILE, 'ready');
 
 let blind = 0;
@@ -61,20 +61,20 @@ while (!stop) {
       trendCheckedAt = Date.now();
       try {
         const summary = await runDueTrending();
-        if (summary) console.log(t('logs.trending.fetched', { queries: summary.queries, items: summary.items, credits: summary.credits, notes: summary.notes.join(' · ') }));
+        if (summary) console.log(`trending: ${summary.queries} queries, ${summary.items} items, ${summary.credits} credits ${summary.notes.join(' · ')}`);
       } catch (e) {
-        console.error(t('logs.trending.failed', { reason: safeErrorText(e) }));
+        console.error(`trending failed: ${safeErrorText(e)}`);
       }
     }
     // A queued job that never gets claimed means this connection is not seeing the queue.
     if (countQueued() > 0) {
       blind += 1;
       if (blind === 2) {
-        console.log(t('logs.worker.reconnect'));
+        console.log('queue not claimed twice; reconnecting the database');
         try {
           reopenDb();
         } catch (e) {
-          console.error(t('logs.worker.reconnectFailed', { reason: e instanceof Error ? e.message : String(e) }));
+          console.error(`failed to reconnect the database: ${e instanceof Error ? e.message : String(e)}`);
         }
       }
     } else {
@@ -86,21 +86,21 @@ while (!stop) {
   blind = 0;
   // The studio locale can change between jobs; refresh it from the settings.
   setServerLocale(getSettings().ui_language);
-  console.log(t('logs.worker.jobStart', { id: job.id, kind: job.kind, payload: job.payload }));
+  console.log(`job ${job.id} ${job.kind} ${job.payload}`);
   try {
     if (job.kind !== 'produce') throw new Error(t('logs.worker.unknownKind', { kind: job.kind }));
     const outcome = await runPipeline(job);
     if (outcome === 'done') finishJob(job.id);
     if (outcome === 'cancelled') setVideoStatus(job.video_id, 'cancelled');
-    console.log(t({ done: 'logs.worker.done', paused: 'logs.worker.paused', cancelled: 'logs.worker.cancelled' }[outcome], { id: job.id }));
+    console.log(`job ${job.id} ${{ done: 'done', paused: 'waiting for review', cancelled: 'cancelled' }[outcome]}`);
   } catch (e) {
     const safe = safeErrorText(e);
     appendLog(job.id, t('logs.worker.error', { reason: safe }));
     const cancelled = isCancelled(job.id);
     if (!cancelled) finishJob(job.id, safe);
     if (job.video_id) setVideoStatus(job.video_id, cancelled ? 'cancelled' : 'failed', cancelled ? null : safe);
-    console.error(t('logs.worker.failed', { id: job.id, reason: safe }));
+    console.error(`job ${job.id} failed: ${safe}`);
   }
 }
 releaseLock();
-console.log(t('logs.worker.stopped'));
+console.log('worker stopped');
