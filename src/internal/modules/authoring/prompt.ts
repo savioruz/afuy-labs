@@ -20,7 +20,8 @@ export function styleContract(markdown: string, limit: number): string {
   return kept.length > limit ? `${kept.slice(0, kept.lastIndexOf('\n', limit))}\n[shortened]` : kept;
 }
 
-const styleBlock = (style: AuthorInput['style'], limit: number) => `<style name="${style.name}">\n${styleContract(style.content, limit)}\n</style>`;
+const styleBlock = (style: AuthorInput['style'], limit: number) =>
+  `<style name="${style.name}">\n${styleContract(style.content, limit)}\n</style>`;
 const ILLUSTRATION_LOOK = '2D flat cel-shaded cartoon illustration with thick dark ink outline #1C1B1A';
 const ILLUSTRATION_STYLE = `${ILLUSTRATION_LOOK}, flat cel shading, clean readable shapes, full-bleed vertical 9:16 composition`;
 /** Fixed suffix appended to every generated image prompt on illustration-only channels. */
@@ -38,7 +39,11 @@ Name: ${character.name}
 Description: ${character.description}
 Visual rules: ${character.visual_rules}
 ${character.palette?.length ? `Reference palette: ${character.palette.join(', ')}. Use these colours to harmonise the surrounding art with the character.` : ''}
-Expressions: ${Object.entries(character.expressions).map(([name, direction]) => character.render_type === 'sprite' ? name : `${name}: ${direction}`).join('; ') || 'idle'}
+Expressions: ${
+    Object.entries(character.expressions)
+      .map(([name, direction]) => (character.render_type === 'sprite' ? name : `${name}: ${direction}`))
+      .join('; ') || 'idle'
+  }
 ${character.render_type === 'code' ? 'The studio uses the fixed Bang Jo rig; visual rules and expression descriptions guide the story and staging, but do not alter its appearance. A reference image does not change the rig.' : character.render_type === 'rig' ? 'The studio draws the uploaded articulated character with its fixed head image; expression descriptions guide staging but do not change its face. Select characterPose as standing, sitting, or riding for each scene; riding is a pose and does not create a motorcycle. The scene must provide any motorcycle or other surrounding objects.' : 'The studio uses the uploaded sprite for each available expression; the reference image does not change the sprites.'}
 ${placement}`;
 }
@@ -134,18 +139,25 @@ function photoGuidance({ photos, photoSource }: Pick<AuthorInput, 'photos' | 'ph
 - The user supplied ${photos.length} photo(s) with keys ${keys}, listed in the task with their captions. They are already in the film: never search for them.
 - Put them first in images, in this order, each as {"key":"userN","source":"user","query":"","prompt":"","shows":"what the photo shows"}. images[0] is user1 and opens the film.
 - Show every user photo large in at least one scene. Use the captions to place each one where its subject fits best.
-${photoSource === 'user'
+${
+  photoSource === 'user'
     ? '- The user wants only their own photos in the film: list no search or generate pictures. Every other picture is drawn in code.'
-    : `- You may add at most ${spare} more picture(s) (source "search" or "generate"), only for subjects the user's photos do not cover, and at most ${MAX_PICTURES} pictures in total.`}`;
+    : `- You may add at most ${spare} more picture(s) (source "search" or "generate"), only for subjects the user's photos do not cover, and at most ${MAX_PICTURES} pictures in total.`
+}`;
 }
 
-export function plannerTask(input: AuthorInput, previous: { plan: FilmPlan | null; narration: FilmPlan['narration']; note: string | null }): string {
+export function plannerTask(
+  input: AuthorInput,
+  previous: { plan: FilmPlan | null; narration: FilmPlan['narration']; note: string | null }
+): string {
   const { title, brief, durationS } = input;
   const illustrationOnly = Boolean(input.channel?.illustrationOnly);
   const parts = [`Title: ${title}\nBrief: ${brief}\nLength: about ${durationS} seconds.`];
   if (input.channel) parts.push(channelContext(input.channel));
   if (!illustrationOnly && input.photos.length) {
-    parts.push(`Photos from the user (key: caption):\n${input.photos.map((photo, index) => `user${index + 1}: ${photo.caption || '(no caption)'}`).join('\n')}`);
+    parts.push(
+      `Photos from the user (key: caption):\n${input.photos.map((photo, index) => `user${index + 1}: ${photo.caption || '(no caption)'}`).join('\n')}`
+    );
   }
   if (previous.plan) {
     parts.push(
@@ -155,7 +167,9 @@ export function plannerTask(input: AuthorInput, previous: { plan: FilmPlan | nul
     );
   } else {
     if (previous.narration.length) {
-      parts.push(`An earlier version had this narration, already recorded. Keep the lines that still work word for word, with their ids:\n${JSON.stringify(previous.narration)}`);
+      parts.push(
+        `An earlier version had this narration, already recorded. Keep the lines that still work word for word, with their ids:\n${JSON.stringify(previous.narration)}`
+      );
     }
     if (previous.note) parts.push(`The reviewer asks for this, and it comes first:\n${previous.note}`);
   }
@@ -203,7 +217,8 @@ s.art        the exports of src/art.js
 
 Each frame stands alone: compute everything from s.t. No variables that change between frames, no clocks, no Math.random.`;
 
-const FONTS = 'Fonts installed here: Helvetica Neue, Avenir Next, Avenir Next Condensed, Futura, Gill Sans, DIN Condensed, DIN Alternate, Impact, Didot, Bodoni 72, Baskerville, Georgia, Rockwell, American Typewriter, Courier New, Menlo, Copperplate, Noteworthy, Marker Felt, Chalkboard SE, Fredoka, Lilita One, IM Fell English. Name a generic family last. Nothing else can be loaded.';
+const FONTS =
+  'Fonts installed here: Helvetica Neue, Avenir Next, Avenir Next Condensed, Futura, Gill Sans, DIN Condensed, DIN Alternate, Impact, Didot, Bodoni 72, Baskerville, Georgia, Rockwell, American Typewriter, Courier New, Menlo, Copperplate, Noteworthy, Marker Felt, Chalkboard SE, Fredoka, Lilita One, IM Fell English. Name a generic family last. Nothing else can be loaded.';
 
 export function artSystem(input: AuthorInput): string {
   const { style, character } = input;
@@ -250,7 +265,9 @@ export function artTask(plan: { look: string; scenes: { id: string; picture: str
   return [
     `Art direction:\n${plan.look}`,
     `The scenes that will be drawn with it:\n${plan.scenes.map((scene) => `- ${scene.id}: ${scene.picture}`).join('\n')}`,
-    ...(current ? [`The current src/art.js. Keep what still fits the direction, and keep the helper names:\n<code>\n${current}\n</code>`] : [])
+    ...(current
+      ? [`The current src/art.js. Keep what still fits the direction, and keep the helper names:\n<code>\n${current}\n</code>`]
+      : [])
   ].join('\n\n');
 }
 
@@ -320,14 +337,28 @@ interface SceneAssignment {
   illustrationOnly?: boolean;
 }
 
-export function sceneTask({ plan, scene, window, lines, images, current, note, problems, illustrationOnly = false }: SceneAssignment): string {
+export function sceneTask({
+  plan,
+  scene,
+  window,
+  lines,
+  images,
+  current,
+  note,
+  problems,
+  illustrationOnly = false
+}: SceneAssignment): string {
   const index = plan.scenes.indexOf(scene);
   const at = (t: number) => (t - window.start).toFixed(1);
   const facts = timeFacts(lines);
-  const pictureList = images.map((image) => illustrationOnly
-    ? `"${image.key}", ${image.width}×${image.height}, ${image.shows} (generated illustration)`
-    : `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`
-  ).join('; ') || 'none; draw everything';
+  const pictureList =
+    images
+      .map((image) =>
+        illustrationOnly
+          ? `"${image.key}", ${image.width}×${image.height}, ${image.shows} (generated illustration)`
+          : `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`
+      )
+      .join('; ') || 'none; draw everything';
   const parts = [
     `The film:\n${plan.scenes.map((item, position) => `${position + 1}. ${item.id}: ${item.picture}`).join('\n')}`,
     [
@@ -343,12 +374,21 @@ export function sceneTask({ plan, scene, window, lines, images, current, note, p
       `${illustrationOnly ? 'Illustrations' : 'Photos'}: ${pictureList}`
     ].join('\n')
   ];
-  if (index === 0 && images[0]) parts.push(illustrationOnly
-    ? `This scene opens the film. Illustration "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`
-    : `This scene opens the film. Photo "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`);
-  if (illustrationOnly) parts.push('Never duplicate the narration or captions, and never repeat on-screen text or overlays: draw only the assigned texts once each and add no extra words.');
+  if (index === 0 && images[0])
+    parts.push(
+      illustrationOnly
+        ? `This scene opens the film. Illustration "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`
+        : `This scene opens the film. Photo "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`
+    );
+  if (illustrationOnly)
+    parts.push(
+      'Never duplicate the narration or captions, and never repeat on-screen text or overlays: draw only the assigned texts once each and add no extra words.'
+    );
   if (note) parts.push(`This is a revision. The reviewer wrote:\n${note}`);
-  if (current) parts.push(`The file exists already. Change only what this assignment needs, with edit_file where possible:\n<code>\n${current}\n</code>`);
+  if (current)
+    parts.push(
+      `The file exists already. Change only what this assignment needs, with edit_file where possible:\n<code>\n${current}\n</code>`
+    );
   if (problems.length) parts.push(`Problems found in it:\n${problems.map((problem) => `- ${problem.text}`).join('\n')}`);
   return parts.join('\n\n');
 }
@@ -363,9 +403,10 @@ export function musicPlannerSystem(input: MusicAuthorInput): string {
     : illustrationOnly
       ? 'No mood was chosen: pick the mood from the song title, artist and topic (never quote its lyrics); do not search the web.'
       : 'No mood was chosen: use web_search and web_fetch to learn what the song is about (its story, theme, what people feel with it), never quote its lyrics, and pick the mood from that.';
-  const grid = song.bpm && song.sync
-    ? `at ${song.bpm} BPM, one beat is ${song.unitS.toFixed(3)} s`
-    : `without tempo sync the film is cut into ${song.units} even units of ${song.unitS.toFixed(2)} s`;
+  const grid =
+    song.bpm && song.sync
+      ? `at ${song.bpm} BPM, one beat is ${song.unitS.toFixed(3)} s`
+      : `without tempo sync the film is cut into ${song.units} even units of ${song.unitS.toFixed(2)} s`;
   const work = illustrationOnly
     ? 'Work in one submit_music_plan call. Do not describe the plan in prose.'
     : 'Work in this order: research if needed with web_search/web_fetch (a few searches at most), then one submit_music_plan call. Do not describe the plan in prose.';
@@ -422,18 +463,23 @@ ${characterBlock(input.character)}
 ${styleBlock(style, PLANNER_STYLE_CHARS)}`;
 }
 
-export function musicPlannerTask(
-  input: MusicAuthorInput,
-  previous: { plan: MusicPlan | null; note: string | null }
-): string {
+export function musicPlannerTask(input: MusicAuthorInput, previous: { plan: MusicPlan | null; note: string | null }): string {
   const { song, durationS } = input;
   const illustrationOnly = Boolean(input.channel?.illustrationOnly);
   const parts = [
     `Song: "${song.song}" by ${song.artist}\nLength: ${durationS} seconds\nTotal units to assign: ${song.units} (${song.unitS.toFixed(3)} s each)`,
-    song.mood ? `Mood chosen by the user: ${song.mood}` : illustrationOnly ? 'Mood: choose it from the song title, artist and topic without searching the web.' : 'Mood: choose it after researching the song.',
+    song.mood
+      ? `Mood chosen by the user: ${song.mood}`
+      : illustrationOnly
+        ? 'Mood: choose it from the song title, artist and topic without searching the web.'
+        : 'Mood: choose it after researching the song.',
     ...(song.topic ? [`Topic from the user:\n${song.topic}`] : []),
     ...(input.channel ? [channelContext(input.channel)] : []),
-    ...(!illustrationOnly && input.photos.length ? [`Photos from the user (key: caption):\n${input.photos.map((photo, index) => `user${index + 1}: ${photo.caption || '(no caption)'}`).join('\n')}`] : [])
+    ...(!illustrationOnly && input.photos.length
+      ? [
+          `Photos from the user (key: caption):\n${input.photos.map((photo, index) => `user${index + 1}: ${photo.caption || '(no caption)'}`).join('\n')}`
+        ]
+      : [])
   ];
   if (previous.plan) {
     parts.push(
@@ -495,14 +541,28 @@ interface MusicSceneAssignment {
   illustrationOnly?: boolean;
 }
 
-export function musicSceneTask({ plan, scene, unitS, bpm, images, current, note, problems, illustrationOnly = false }: MusicSceneAssignment): string {
+export function musicSceneTask({
+  plan,
+  scene,
+  unitS,
+  bpm,
+  images,
+  current,
+  note,
+  problems,
+  illustrationOnly = false
+}: MusicSceneAssignment): string {
   const index = plan.scenes.indexOf(scene);
   const length = scene.beats * unitS;
   const beats = Array.from({ length: scene.beats }, (_, k) => Number((k * unitS).toFixed(3)));
-  const pictureList = images.map((image) => illustrationOnly
-    ? `"${image.key}", ${image.width}×${image.height}, ${image.shows} (generated illustration)`
-    : `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`
-  ).join('; ') || 'none; draw everything';
+  const pictureList =
+    images
+      .map((image) =>
+        illustrationOnly
+          ? `"${image.key}", ${image.width}×${image.height}, ${image.shows} (generated illustration)`
+          : `"${image.key}", ${image.width}×${image.height}, ${image.shows}${image.origin === 'user' ? ' (photo from the user)' : image.title ? ` (found as "${image.title}")` : ''}`
+      )
+      .join('; ') || 'none; draw everything';
   const parts = [
     `The film:\n${plan.scenes.map((item, position) => `${position + 1}. ${item.id} (${item.beats} beats): ${item.picture}`).join('\n')}`,
     [
@@ -517,12 +577,21 @@ export function musicSceneTask({ plan, scene, unitS, bpm, images, current, note,
       `${illustrationOnly ? 'Illustrations' : 'Photos'}: ${pictureList}`
     ].join('\n')
   ];
-  if (index === 0 && images[0]) parts.push(illustrationOnly
-    ? `This scene opens the film. Illustration "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`
-    : `This scene opens the film. Photo "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`);
-  if (illustrationOnly) parts.push('Never duplicate narration or captions, and never repeat on-screen text or overlays: draw only the assigned texts once each and add no extra words.');
+  if (index === 0 && images[0])
+    parts.push(
+      illustrationOnly
+        ? `This scene opens the film. Illustration "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`
+        : `This scene opens the film. Photo "${images[0].key}" covers at least half of the frame, better all of it, from the very first frame.`
+    );
+  if (illustrationOnly)
+    parts.push(
+      'Never duplicate narration or captions, and never repeat on-screen text or overlays: draw only the assigned texts once each and add no extra words.'
+    );
   if (note) parts.push(`This is a revision. The reviewer wrote:\n${note}`);
-  if (current) parts.push(`The file exists already. Change only what this assignment needs, with edit_file where possible:\n<code>\n${current}\n</code>`);
+  if (current)
+    parts.push(
+      `The file exists already. Change only what this assignment needs, with edit_file where possible:\n<code>\n${current}\n</code>`
+    );
   if (problems.length) parts.push(`Problems found in it:\n${problems.map((problem) => `- ${problem.text}`).join('\n')}`);
   return parts.join('\n\n');
 }

@@ -23,7 +23,9 @@ export function retry(id: number): void {
 
 /** Delete the workspaces of finished jobs. Rows and final videos stay. */
 export function cleanupWorkspaces(): number {
-  const dirs = listFinishedIds().map(jobDir).filter((dir) => fs.existsSync(dir));
+  const dirs = listFinishedIds()
+    .map(jobDir)
+    .filter((dir) => fs.existsSync(dir));
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
   return dirs.length;
 }

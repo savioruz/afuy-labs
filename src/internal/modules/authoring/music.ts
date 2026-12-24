@@ -13,7 +13,18 @@ import { writeTiming } from '../timeline/service.ts';
 import { runAgent } from './agent.ts';
 import type { AuthorState, MusicAuthorInput, MusicPlan, MusicScene, Problem, Redraw } from './model.ts';
 import { musicPlannerSystem, musicPlannerTask, musicSceneSystem, musicSceneTask } from './prompt.ts';
-import { ART_FILE, readImages, readPlan, readProjectFile, readState, saveImages, saveMusicPlan, saveState, sceneFile, writeMusicStage } from './repository.ts';
+import {
+  ART_FILE,
+  readImages,
+  readPlan,
+  readProjectFile,
+  readState,
+  saveImages,
+  saveMusicPlan,
+  saveState,
+  sceneFile,
+  writeMusicStage
+} from './repository.ts';
 import { castImages, drawArt, fetchImages } from './service.ts';
 import { fileTools, researchTools, submitMusicPlanTool } from './tools.ts';
 import { probe } from './validator.ts';
@@ -50,7 +61,17 @@ export async function authorMusic(input: MusicAuthorInput): Promise<{ scenes: nu
     fetchImages(input, plan),
     state.art
       ? null
-      : drawArt(input, metered, plan, state, () => writeMusicStage(projectDir, plan!, plan!.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel, input.watermark, input.character ?? null))
+      : drawArt(input, metered, plan, state, () =>
+          writeMusicStage(
+            projectDir,
+            plan!,
+            plan!.scenes.map((scene) => ({ ...scene, images: [] })),
+            [],
+            input.channel,
+            input.watermark,
+            input.character ?? null
+          )
+        )
   ]);
   const scenes = castImages(plan, images);
   writeMusicStage(projectDir, plan, scenes, images, input.channel, input.watermark, input.character ?? null);
@@ -58,7 +79,13 @@ export async function authorMusic(input: MusicAuthorInput): Promise<{ scenes: nu
   const studio: MusicStudio = { input, client: metered, plan: { ...plan, scenes }, images, state, note };
   const open = scenes.filter((scene) => !state.scenes.includes(scene.id));
   if (open.length) {
-    log(t('logs.authoring.subagents', { open: open.length, parallel: Math.min(input.subagents, open.length), list: open.map((scene) => scene.id).join(', ') }));
+    log(
+      t('logs.authoring.subagents', {
+        open: open.length,
+        parallel: Math.min(input.subagents, open.length),
+        list: open.map((scene) => scene.id).join(', ')
+      })
+    );
     await drawMusicScenes(studio, open, {});
   }
   await checkMusicFilm(studio);
@@ -74,7 +101,12 @@ interface MusicStudio {
   note: string | null;
 }
 
-async function makeMusicPlan(input: MusicAuthorInput, client: LlmClient, previous: MusicPlan | null, state: AuthorState): Promise<MusicPlan> {
+async function makeMusicPlan(
+  input: MusicAuthorInput,
+  client: LlmClient,
+  previous: MusicPlan | null,
+  state: AuthorState
+): Promise<MusicPlan> {
   const { projectDir, log, shouldAbort, song } = input;
   const illustrationOnly = Boolean(input.channel?.illustrationOnly);
   log(previous ? t('logs.authoring.planningRevision') : t('logs.authoring.planningNew'));
@@ -94,7 +126,11 @@ async function makeMusicPlan(input: MusicAuthorInput, client: LlmClient, previou
           userKeys: illustrationOnly ? [] : input.photos.map((_, index) => `user${index + 1}`),
           allowWeb: illustrationOnly ? false : input.photoSource === 'web',
           illustrationOnly,
-          characterExpressions: input.character ? (input.character.render_type === 'rig' && !Object.keys(input.character.expressions).length ? ['idle'] : Object.keys(input.character.expressions)) : undefined
+          characterExpressions: input.character
+            ? input.character.render_type === 'rig' && !Object.keys(input.character.expressions).length
+              ? ['idle']
+              : Object.keys(input.character.expressions)
+            : undefined
         },
         (plan, redraw) => (accepted = { plan, redraw })
       )
@@ -116,10 +152,16 @@ async function makeMusicPlan(input: MusicAuthorInput, client: LlmClient, previou
     previous.scenes.some((old) => same(old, scene));
 
   state.art = state.art && !redraw.art && previous?.look === plan.look;
-  state.scenes = state.art ? plan.scenes.filter((scene) => state.scenes.includes(scene.id) && unchanged(scene)).map((scene) => scene.id) : [];
+  state.scenes = state.art
+    ? plan.scenes.filter((scene) => state.scenes.includes(scene.id) && unchanged(scene)).map((scene) => scene.id)
+    : [];
   state.pending = null;
   saveMusicPlan(projectDir, plan);
-  saveImages(projectDir, readImages(projectDir).filter((image) => keptImages.has(image.key)), plan);
+  saveImages(
+    projectDir,
+    readImages(projectDir).filter((image) => keptImages.has(image.key)),
+    plan
+  );
   saveState(projectDir, state);
   return plan;
 }
@@ -155,7 +197,8 @@ async function drawMusicScenes(studio: MusicStudio, scenes: MusicScene[], known:
     }
   });
   const failed = failures.filter((failure) => failure !== null);
-  if (failed.length) throw new AppError('errors.authoring.scenesFailed', { failed: failed.length, total: scenes.length, reason: failed[0] });
+  if (failed.length)
+    throw new AppError('errors.authoring.scenesFailed', { failed: failed.length, total: scenes.length, reason: failed[0] });
 }
 
 async function drawMusicScene(studio: MusicStudio, system: string, scene: MusicScene, unitS: number, known: Problem[]) {

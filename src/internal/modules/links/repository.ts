@@ -13,8 +13,9 @@ export async function readTikTokFromPage(link: ParsedLink): Promise<LinkDigest |
   link.url = normalizeTikTokUrl(finalUrl);
   link.author = /\/@([^/]+)\/video\/\d+/.exec(new URL(finalUrl).pathname)?.[1] ?? link.author;
   const item = findTikTokItem(page.body);
-  const meta = (property: string) => new RegExp(`<meta[^>]+(?:property|name)=["']${property}["'][^>]+content=["']([^"']*)["']`, 'i').exec(page.body)?.[1]
-    ?? new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${property}["']`, 'i').exec(page.body)?.[1];
+  const meta = (property: string) =>
+    new RegExp(`<meta[^>]+(?:property|name)=["']${property}["'][^>]+content=["']([^"']*)["']`, 'i').exec(page.body)?.[1] ??
+    new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${property}["']`, 'i').exec(page.body)?.[1];
   const caption = clean(item?.desc ?? meta('og:description') ?? meta('description'), 2000);
   const title = clean(item?.author?.nickname ?? meta('og:title'), 200);
   if (!caption && !item) return null;
@@ -116,7 +117,12 @@ export async function readFromSerpapi(link: ParsedLink): Promise<LinkDigest> {
       author: clean(data.channel?.name, 120) || null,
       title: clean(data.title, 200) || null,
       caption,
-      hashtags: [...new Set([...hashtagsOf(caption), ...(Array.isArray(data.keywords) ? data.keywords.slice(0, 8).map((k: unknown) => clean(k, 40)) : [])])],
+      hashtags: [
+        ...new Set([
+          ...hashtagsOf(caption),
+          ...(Array.isArray(data.keywords) ? data.keywords.slice(0, 8).map((k: unknown) => clean(k, 40)) : [])
+        ])
+      ],
       music: null,
       durationS: Number.isFinite(data.length_seconds) ? Number(data.length_seconds) : null,
       via: 'serpapi'

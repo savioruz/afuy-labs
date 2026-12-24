@@ -17,7 +17,15 @@ export function findProvider(id: number) {
 
 export function insertProvider(kind: ProviderKind, { protocol, label, base_url, model, voice }: ProviderInput): number {
   return Number(
-    run('INSERT INTO providers (kind, protocol, label, base_url, model, voice) VALUES (?, ?, ?, ?, ?, ?)', kind, protocol, label, base_url, model, voice).lastInsertRowid
+    run(
+      'INSERT INTO providers (kind, protocol, label, base_url, model, voice) VALUES (?, ?, ?, ?, ?, ?)',
+      kind,
+      protocol,
+      label,
+      base_url,
+      model,
+      voice
+    ).lastInsertRowid
   );
 }
 
@@ -42,7 +50,10 @@ export function deleteProvider(id: number) {
 }
 
 export function findCredential(providerId: number) {
-  return get<CredentialRow>('SELECT id, provider_id, secret_enc, key_id, last4, status, last_checked_at FROM credentials WHERE provider_id = ?', providerId);
+  return get<CredentialRow>(
+    'SELECT id, provider_id, secret_enc, key_id, last4, status, last_checked_at FROM credentials WHERE provider_id = ?',
+    providerId
+  );
 }
 
 export function saveCredential(credential: CredentialRow) {
@@ -85,8 +96,12 @@ export function saveRoute({ task, provider_id, fallback_provider_id }: TaskRoute
 
 export function dumpProviders() {
   return {
-    providers: all<ProviderRow>('SELECT id, kind, protocol, label, base_url, model, voice, price_in, price_out, price_unit, enabled, created_at FROM providers ORDER BY id'),
-    credentials: all<CredentialRow>('SELECT provider_id, secret_enc, key_id, last4, status, last_checked_at FROM credentials ORDER BY provider_id')
+    providers: all<ProviderRow>(
+      'SELECT id, kind, protocol, label, base_url, model, voice, price_in, price_out, price_unit, enabled, created_at FROM providers ORDER BY id'
+    ),
+    credentials: all<CredentialRow>(
+      'SELECT provider_id, secret_enc, key_id, last4, status, last_checked_at FROM credentials ORDER BY provider_id'
+    )
   };
 }
 

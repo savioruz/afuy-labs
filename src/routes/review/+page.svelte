@@ -8,7 +8,9 @@
   const t = useT();
 </script>
 
-<svelte:head><title>{t('review.pageTitle')}</title></svelte:head>
+<svelte:head>
+  <title>{t('review.pageTitle')}</title>
+</svelte:head>
 
 <div class="page-head">
   <div class="titles">
@@ -32,7 +34,12 @@
         <Tile class="review-tile">
           <a href="/videos/{video.id}" style="display:block;background:#161616">
             {#if video.poster_path}
-              <img class="video-still" style="border:0;aspect-ratio:9/16;object-fit:cover;max-height:360px" src="/files/{video.poster_path}" alt={t('review.posterAlt', { title: video.title })} />
+              <img
+                class="video-still"
+                style="border:0;aspect-ratio:9/16;object-fit:cover;max-height:360px"
+                src="/files/{video.poster_path}"
+                alt={t('review.posterAlt', { title: video.title })}
+              />
             {:else}
               <div style="aspect-ratio:9/16;max-height:360px;display:grid;place-items:center;color:#8d8d8d"><Video size={32} /></div>
             {/if}
@@ -40,7 +47,8 @@
           <div class="review-body">
             <h2 style="font-size:15px"><a href="/videos/{video.id}">{truncate(video.title, 64)}</a></h2>
             <p class="mute small" style="margin:4px 0 10px">
-              {video.style_name} <span class="mono">v{video.style_version_no}</span> · {video.width}×{video.height} · {video.settings.duration_s ?? '—'} s · {fmtDate(video.created_at, data.locale)}
+              {video.style_name} <span class="mono">v{video.style_version_no}</span> · {video.width}×{video.height} ·
+              {video.settings.duration_s ?? '—'} s · {fmtDate(video.created_at, data.locale)}
             </p>
             <div class="row" style="gap:8px">
               <form method="POST" action="?/approve">
@@ -53,8 +61,16 @@
               <AccordionItem title={t('review.requestRevision')}>
                 <form method="POST" action="?/requestChanges">
                   <input type="hidden" name="id" value={video.id} />
-                  <TextArea id="note-{video.id}" name="note" required labelText={t('review.note')} placeholder={t('review.notePlaceholder')} />
-                  <p style="margin:8px 0 0"><Button type="submit" kind="ghost" size="small" icon={Renew}>{t('review.requestAgain')}</Button></p>
+                  <TextArea
+                    id="note-{video.id}"
+                    name="note"
+                    required
+                    labelText={t('review.note')}
+                    placeholder={t('review.notePlaceholder')}
+                  />
+                  <p style="margin:8px 0 0">
+                    <Button type="submit" kind="ghost" size="small" icon={Renew}>{t('review.requestAgain')}</Button>
+                  </p>
                 </form>
               </AccordionItem>
             </Accordion>
@@ -66,7 +82,14 @@
 {/if}
 
 <style>
-  article :global(.review-tile) { padding: 0; height: 100%; }
-  .review-body { padding: 16px; }
-  .review-body :global(.review-revision) { margin-top: 10px; }
+  article :global(.review-tile) {
+    padding: 0;
+    height: 100%;
+  }
+  .review-body {
+    padding: 16px;
+  }
+  .review-body :global(.review-revision) {
+    margin-top: 10px;
+  }
 </style>

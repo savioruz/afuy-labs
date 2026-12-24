@@ -12,7 +12,9 @@ export async function checkProvider(provider: ProviderWithSecret): Promise<TestR
     return { ok: true, detail: await CHECKS[provider.kind](provider) };
   } catch (error) {
     // Keep the message useful but never echo anything key-shaped.
-    const message = messageOf(error).replace(/[A-Za-z0-9_-]{24,}/g, '…').slice(0, 260);
+    const message = messageOf(error)
+      .replace(/[A-Za-z0-9_-]{24,}/g, '…')
+      .slice(0, 260);
     const hint = /^40[13]\b/.test(message) ? t('health.hintRejected') : /^404\b/.test(message) ? t('health.hintEndpoint') : '';
     return { ok: false, detail: `${provider.label}: ${message}${hint}` };
   }
@@ -64,7 +66,13 @@ async function checkElevenLabs(provider: ProviderWithSecret): Promise<string> {
   const headers = { 'xi-api-key': provider.secret };
   if (!provider.voice) {
     const { voices = [] } = await requestJson<{ voices?: { name: string; voice_id: string }[] }>(`${root}/voices`, { headers });
-    return t('health.voicesOk', { n: voices.length, list: voices.slice(0, 5).map((voice) => `${voice.name} (${voice.voice_id})`).join(', ') });
+    return t('health.voicesOk', {
+      n: voices.length,
+      list: voices
+        .slice(0, 5)
+        .map((voice) => `${voice.name} (${voice.voice_id})`)
+        .join(', ')
+    });
   }
   const voiceId = encodeURIComponent(provider.voice);
   const voice = await requestJson<{ name?: string; category?: string }>(`${root}/voices/${voiceId}`, { headers }).catch((error) => {
@@ -78,5 +86,8 @@ async function checkElevenLabs(provider: ProviderWithSecret): Promise<string> {
     signal: AbortSignal.timeout(30_000)
   });
   if (!res.ok) throw new AppError('health.synthFailed', { status: res.status, detail: (await res.text()).slice(0, 160) });
-  return t('health.voiceOk', { voice: [voice.name, voice.category].filter(Boolean).join(' · '), kb: Math.round((await res.arrayBuffer()).byteLength / 1024) });
+  return t('health.voiceOk', {
+    voice: [voice.name, voice.category].filter(Boolean).join(' · '),
+    kb: Math.round((await res.arrayBuffer()).byteLength / 1024)
+  });
 }

@@ -15,7 +15,8 @@ export const tailSeconds = (credits: boolean) => (credits ? CREDITS_TAIL_S : TAI
 /** Indonesian and English TTS at a natural pace. */
 export const CHARS_PER_SECOND = 14;
 
-const UNITS = '%|mm|cm|km/jam|km/l|km|kg|ml|cc|kW|hp|Nm|L|m|s|milimeter|sentimeter|meter|kilometer|liter|kilogram|detik|menit|jam|persen|juta|ribu|rb';
+const UNITS =
+  '%|mm|cm|km/jam|km/l|km|kg|ml|cc|kW|hp|Nm|L|m|s|milimeter|sentimeter|meter|kilometer|liter|kilogram|detik|menit|jam|persen|juta|ribu|rb';
 const FIGURE = new RegExp(`(\\d+(?:[.,]\\d+)*)\\s*(${UNITS})(?![\\p{L}\\d])`, 'giu');
 
 export function extractFacts(text: string): Fact[] {
@@ -38,7 +39,11 @@ export function readNarration(projectDir: string): NarrationLine[] {
 }
 
 /** Place spoken lines one after another; a longer hint widens the pauses between them. */
-export function layOut(lines: (NarrationLine & { seconds: number; pauses: [number, number][] })[], hintSeconds: number, tail = TAIL_S): Timeline {
+export function layOut(
+  lines: (NarrationLine & { seconds: number; pauses: [number, number][] })[],
+  hintSeconds: number,
+  tail = TAIL_S
+): Timeline {
   const speech = lines.reduce((sum, line) => sum + line.seconds, 0);
   const spare = hintSeconds - START_S - tail - speech;
   const gap = Math.min(2, Math.max(GAP_S, spare / Math.max(1, lines.length - 1)));
@@ -46,14 +51,24 @@ export function layOut(lines: (NarrationLine & { seconds: number; pauses: [numbe
   const timed = lines.map(({ id, text, seconds, pauses }): TimedLine => {
     const start = cursor;
     cursor += seconds + gap;
-    return { id, text, start: round(start), end: round(start + seconds), pauses: pauses.map(([from, to]) => [round(start + from), round(start + to)]) };
+    return {
+      id,
+      text,
+      start: round(start),
+      end: round(start + seconds),
+      pauses: pauses.map(([from, to]) => [round(start + from), round(start + to)])
+    };
   });
   return { duration: Math.max(5, round((timed.at(-1)?.end ?? START_S) + tail)), lines: timed };
 }
 
 /** Timings before the voice exists, so scenes and captions are authored against real beats. */
 export function estimateTimeline(lines: NarrationLine[], hintSeconds: number, tail = TAIL_S): Timeline {
-  return layOut(lines.map((line) => ({ ...line, seconds: Math.max(1.2, line.text.length / CHARS_PER_SECOND), pauses: [] })), hintSeconds, tail);
+  return layOut(
+    lines.map((line) => ({ ...line, seconds: Math.max(1.2, line.text.length / CHARS_PER_SECOND), pauses: [] })),
+    hintSeconds,
+    tail
+  );
 }
 
 /** Each spoken figure with its line's window and the moment the narrator reaches it. */

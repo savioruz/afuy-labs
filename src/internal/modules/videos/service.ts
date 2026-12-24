@@ -5,7 +5,16 @@ import { config, jobDir, toDataRef, videoDir } from '../../shared/config.ts';
 import { AppError, messageOf } from '../../shared/errors.ts';
 import { parseJson } from '../../shared/json.ts';
 import { findCharacter } from '../characters/service.ts';
-import { cancelVideoJobs, enqueue, findActiveJob, findStats, listStages, listVideoJobs, requeueJob, resumeAwaitingReview } from '../jobs/repository.ts';
+import {
+  cancelVideoJobs,
+  enqueue,
+  findActiveJob,
+  findStats,
+  listStages,
+  listVideoJobs,
+  requeueJob,
+  resumeAwaitingReview
+} from '../jobs/repository.ts';
 import { findNiche, saveTopicStatus } from '../niches/repository.ts';
 import { findPreset } from '../presets/repository.ts';
 import { findActiveVersion } from '../styles/repository.ts';
@@ -16,7 +25,20 @@ import { photoExtension, type CreateMusicInput, type CreateVideoInput, type Phot
 import { getImage } from '../research/http.ts';
 import { imageSize } from '../render/service.ts';
 import type { Source, Video } from './model.ts';
-import { deleteVideo, findSong, findVideo, insertAsset, insertPhoto, insertSong, insertVideo, listAssets, listVideoPhotos, saveReview, saveVideoSettings, setVideoStatus } from './repository.ts';
+import {
+  deleteVideo,
+  findSong,
+  findVideo,
+  insertAsset,
+  insertPhoto,
+  insertSong,
+  insertVideo,
+  listAssets,
+  listVideoPhotos,
+  saveReview,
+  saveVideoSettings,
+  setVideoStatus
+} from './repository.ts';
 
 /** Resolve a character to the immutable version used by this video. */
 function characterVersionId(id: number | null | undefined): number | null {
@@ -294,7 +316,9 @@ export function videoDetail(id: number) {
     photos: listVideoPhotos(id),
     song: findSong(id) ?? null,
     sources: sources ? readJsonFile<Source[]>(path.join(config.dataDir, sources.path), []).slice(0, 30) : [],
-    previews: workspace ? listPreviews(path.join(workspace, 'preview')).map((file) => ({ file, url: `/files/jobs/${latest.id}/preview/${file}` })) : [],
+    previews: workspace
+      ? listPreviews(path.join(workspace, 'preview')).map((file) => ({ file, url: `/files/jobs/${latest.id}/preview/${file}` }))
+      : [],
     timeline: workspace ? readJsonFile<Timeline | null>(path.join(workspace, 'out', 'timeline.json'), null) : null,
     active: findActiveJob(id) ?? null,
     polling: ['queued', 'running', 'awaiting_review'].includes(video.status)
@@ -305,7 +329,10 @@ export function videoDetail(id: number) {
 export function listPreviews(dir: string): string[] {
   if (!fs.existsSync(dir)) return [];
   const second = (file: string) => Number.parseFloat(file.slice(2));
-  return fs.readdirSync(dir).filter((file) => /^t_[\d.]+\.jpg$/.test(file)).sort((a, b) => second(a) - second(b));
+  return fs
+    .readdirSync(dir)
+    .filter((file) => /^t_[\d.]+\.jpg$/.test(file))
+    .sort((a, b) => second(a) - second(b));
 }
 
 function readJsonFile<T>(file: string, fallback: T): T {

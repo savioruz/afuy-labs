@@ -43,7 +43,15 @@ async function acquire(request: ImageRequest, input: AcquireInput, used: Set<str
   for (const source of sources) {
     const image = await source(request, input, used);
     if (image) {
-      input.log(t('logs.images.found', { key: image.key, file: image.file, width: image.width, height: image.height, source: image.origin === 'search' ? (image.page ?? '') : t('logs.images.generatorSource') }));
+      input.log(
+        t('logs.images.found', {
+          key: image.key,
+          file: image.file,
+          width: image.width,
+          height: image.height,
+          source: image.origin === 'search' ? (image.page ?? '') : t('logs.images.generatorSource')
+        })
+      );
       return image;
     }
   }
@@ -51,11 +59,18 @@ async function acquire(request: ImageRequest, input: AcquireInput, used: Set<str
   return null;
 }
 
-async function fromSearch(request: ImageRequest, { projectDir, language, routes, log }: AcquireInput, used: Set<string>): Promise<ProjectImage | null> {
+async function fromSearch(
+  request: ImageRequest,
+  { projectDir, language, routes, log }: AcquireInput,
+  used: Set<string>
+): Promise<ProjectImage | null> {
   const candidates = await searchImages({ query: request.query, limit: CANDIDATES, language, provider: routes.search, notice: log });
   // Search engines rank by relevance; only move a candidate down when its title shares no word with the query.
   // A picture harvested from a page has no such rank, so there the shared word is required.
-  const words = request.query.toLowerCase().split(/[^\p{L}\d]+/u).filter((word) => word.length > 2);
+  const words = request.query
+    .toLowerCase()
+    .split(/[^\p{L}\d]+/u)
+    .filter((word) => word.length > 2);
   const related = (text: string) => words.some((word) => text.toLowerCase().includes(word));
   candidates.sort((a, b) => Number(related(`${b.title} ${b.imageUrl}`)) - Number(related(`${a.title} ${a.imageUrl}`)));
   let dark: (() => ProjectImage | null) | null = null;
@@ -91,7 +106,12 @@ async function fromGenerator(request: ImageRequest, { projectDir, routes, log }:
 }
 
 /** Write the picture and measure it; pictures too small for the film are removed again. */
-function store(projectDir: string, request: ImageRequest, bytes: Buffer, ext: string): Pick<ProjectImage, 'key' | 'file' | 'width' | 'height' | 'shows'> | null {
+function store(
+  projectDir: string,
+  request: ImageRequest,
+  bytes: Buffer,
+  ext: string
+): Pick<ProjectImage, 'key' | 'file' | 'width' | 'height' | 'shows'> | null {
   const file = path.posix.join('assets', `${request.key}.${ext}`);
   const target = path.join(projectDir, file);
   fs.writeFileSync(target, bytes);

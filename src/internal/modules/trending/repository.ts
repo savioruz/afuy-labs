@@ -9,7 +9,12 @@ export function listTrendDates(): string[] {
 }
 
 export function listTrends({ date = null, platform = null, channelId = null, kind = null }: TrendFilters): Trend[] {
-  const where = ['(? IS NULL OR t.run_date = ?)', '(? IS NULL OR t.platform = ?)', '(? IS NULL OR t.channel_id = ?)', '(? IS NULL OR t.kind = ?)'];
+  const where = [
+    '(? IS NULL OR t.run_date = ?)',
+    '(? IS NULL OR t.platform = ?)',
+    '(? IS NULL OR t.channel_id = ?)',
+    '(? IS NULL OR t.kind = ?)'
+  ];
   const params: SQLInputValue[] = [date, date, platform, platform, channelId, channelId, kind, kind];
   return all<Trend>(
     `${TREND_SELECT} WHERE ${where.join(' AND ')} ORDER BY CASE t.kind WHEN 'song' THEN 0 WHEN 'hashtag' THEN 1 ELSE 2 END, t.rank IS NULL, t.rank, t.id`,
@@ -57,17 +62,39 @@ export function markTrendUsed(id: number) {
   run("UPDATE trends SET used_at = datetime('now') WHERE id = ? AND used_at IS NULL", id);
 }
 
-export function logTrendFetch(entry: { purpose: string; query: string; credits: number; items: number; ok: boolean; note?: string | null }) {
-  run('INSERT INTO trend_fetches (purpose, query, credits, items, ok, note) VALUES (?, ?, ?, ?, ?, ?)', entry.purpose, entry.query.slice(0, 200), entry.credits, entry.items, entry.ok ? 1 : 0, entry.note ?? null);
+export function logTrendFetch(entry: {
+  purpose: string;
+  query: string;
+  credits: number;
+  items: number;
+  ok: boolean;
+  note?: string | null;
+}) {
+  run(
+    'INSERT INTO trend_fetches (purpose, query, credits, items, ok, note) VALUES (?, ?, ?, ?, ?, ?)',
+    entry.purpose,
+    entry.query.slice(0, 200),
+    entry.credits,
+    entry.items,
+    entry.ok ? 1 : 0,
+    entry.note ?? null
+  );
 }
 
 export function hasTrendFetchToday(runDate: string): boolean {
-  return Boolean(get<{ ok: number }>("SELECT 1 AS ok FROM trend_fetches WHERE ok = 1 AND purpose NOT LIKE 'lock:%' AND date(started_at, 'localtime') = ? LIMIT 1", runDate));
+  return Boolean(
+    get<{ ok: number }>(
+      "SELECT 1 AS ok FROM trend_fetches WHERE ok = 1 AND purpose NOT LIKE 'lock:%' AND date(started_at, 'localtime') = ? LIMIT 1",
+      runDate
+    )
+  );
 }
 
 export function lockTrendRun(): boolean {
   return tx(() => {
-    const active = get<{ n: number }>("SELECT COUNT(*) AS n FROM trend_fetches WHERE purpose LIKE 'lock:%' AND started_at > datetime('now', '-10 minutes')");
+    const active = get<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM trend_fetches WHERE purpose LIKE 'lock:%' AND started_at > datetime('now', '-10 minutes')"
+    );
     if (active?.n) return false;
     run("INSERT INTO trend_fetches (purpose, query, credits, items, ok) VALUES ('lock:running', '', 0, 0, 0)");
     return true;
@@ -80,7 +107,9 @@ export function unlockTrendRun() {
 
 /** SerpAPI credits used since the first day of the current local month (all purposes). */
 export function monthCredits(): number {
-  const row = get<{ n: number }>("SELECT COALESCE(SUM(credits), 0) AS n FROM serpapi_calls WHERE date(started_at, 'localtime') >= date('now', 'localtime', 'start of month')");
+  const row = get<{ n: number }>(
+    "SELECT COALESCE(SUM(credits), 0) AS n FROM serpapi_calls WHERE date(started_at, 'localtime') >= date('now', 'localtime', 'start of month')"
+  );
   return row?.n ?? 0;
 }
 

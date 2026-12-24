@@ -20,7 +20,13 @@ export const POST: RequestHandler = async ({ request }) => {
 
 function brief(body: Record<string, unknown>) {
   const text = (name: string) => String(body[name] ?? '').trim();
-  return suggestBrief({ title: text('title'), brief: text('brief'), styleId: Number(body.styleId), duration: Number(body.duration) || 30, language: text('language') || 'id' });
+  return suggestBrief({
+    title: text('title'),
+    brief: text('brief'),
+    styleId: Number(body.styleId),
+    duration: Number(body.duration) || 30,
+    language: text('language') || 'id'
+  });
 }
 
 function music(body: Record<string, unknown>) {

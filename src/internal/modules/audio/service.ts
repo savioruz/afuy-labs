@@ -15,7 +15,17 @@ import { composeMusic, synthesize } from './repository.ts';
 const SAMPLE_RATE = 24000;
 
 /** Voice every line, lay the lines out on the film's clock and mix them with the score. */
-export async function prepareVoice({ projectDir, provider, voice, hintSeconds, tailSeconds, music, musicVolumeDb, log, shouldAbort = () => false }: VoiceInput): Promise<VoiceResult> {
+export async function prepareVoice({
+  projectDir,
+  provider,
+  voice,
+  hintSeconds,
+  tailSeconds,
+  music,
+  musicVolumeDb,
+  log,
+  shouldAbort = () => false
+}: VoiceInput): Promise<VoiceResult> {
   const lines = readNarration(projectDir);
   if (!lines.length) throw new AppError('errors.audio.noNarration');
   const voiceDir = path.join(projectDir, 'voice');
@@ -27,7 +37,11 @@ export async function prepareVoice({ projectDir, provider, voice, hintSeconds, t
   const clips = [];
   for (const [index, line] of lines.entries()) {
     if (shouldAbort()) throw new AppError('errors.llm.cancelled');
-    const hash = crypto.createHash('sha256').update(`${voice ?? ''}\n${line.text}`).digest('hex').slice(0, 16);
+    const hash = crypto
+      .createHash('sha256')
+      .update(`${voice ?? ''}\n${line.text}`)
+      .digest('hex')
+      .slice(0, 16);
     let cached: CachedClip | undefined = manifest[line.id];
     if (cached?.hash !== hash || !fs.existsSync(path.join(voiceDir, cached.file))) {
       log(t('logs.audio.tts', { index: index + 1, total: lines.length, text: line.text.slice(0, 70) }));
@@ -60,7 +74,10 @@ export async function prepareVoice({ projectDir, provider, voice, hintSeconds, t
 /** Silences inside a clip, in seconds from its start: captions change where the voice pauses. */
 async function detectPauses(file: string): Promise<[number, number][]> {
   // -40 dB is generous because TTS breaths sit well above the noise floor.
-  const { out } = await runTool({ cmd: 'ffmpeg', args: ['-hide_banner', '-nostats', '-i', file, '-af', 'silencedetect=noise=-40dB:d=0.18', '-f', 'null', '-'] });
+  const { out } = await runTool({
+    cmd: 'ffmpeg',
+    args: ['-hide_banner', '-nostats', '-i', file, '-af', 'silencedetect=noise=-40dB:d=0.18', '-f', 'null', '-']
+  });
   const ends = [...out.matchAll(/silence_end: ([\d.]+)/g)].map((match) => Number(match[1]));
   return [...out.matchAll(/silence_start: (-?[\d.]+)/g)].flatMap((match, index): [number, number][] => {
     const start = Math.max(0, Number(match[1]));
@@ -89,7 +106,22 @@ async function mixNarration({ timeline: { duration, lines }, files, music, music
   const temp = `${mixPath}.tmp.wav`;
   const { code } = await runTool({
     cmd: 'ffmpeg',
-    args: ['-y', '-hide_banner', '-loglevel', 'error', ...inputs, '-filter_complex', filters.join(';'), '-map', music ? '[mix]' : '[voice]', '-t', length, '-c:a', 'pcm_s16le', temp],
+    args: [
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      ...inputs,
+      '-filter_complex',
+      filters.join(';'),
+      '-map',
+      music ? '[mix]' : '[voice]',
+      '-t',
+      length,
+      '-c:a',
+      'pcm_s16le',
+      temp
+    ],
     onLine: (line) => log(`ffmpeg · ${line}`),
     shouldAbort
   });
@@ -98,14 +130,44 @@ async function mixNarration({ timeline: { duration, lines }, files, music, music
 }
 
 /** A generated score, or null: a film without music is still a film, so failure is only logged. */
-export async function generateMusic({ provider, prompt, seconds, out, log }: { provider: AudioProvider; prompt: string; seconds: number; out: string; log: (line: string) => void }): Promise<string | null> {
+export async function generateMusic({
+  provider,
+  prompt,
+  seconds,
+  out,
+  log
+}: {
+  provider: AudioProvider;
+  prompt: string;
+  seconds: number;
+  out: string;
+  log: (line: string) => void;
+}): Promise<string | null> {
   const raw = `${out}.raw.mp3`;
   try {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(raw, await composeMusic(provider, prompt, seconds));
     // The model fades in and out; looping the raw file would put silence under the voice.
     const trim = 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.15';
-    const { code } = await runTool({ cmd: 'ffmpeg', args: ['-y', '-hide_banner', '-loglevel', 'error', '-i', raw, '-af', `${trim},areverse,${trim},areverse`, '-ac', '2', '-ar', '44100', out], timeoutMs: 120_000 });
+    const { code } = await runTool({
+      cmd: 'ffmpeg',
+      args: [
+        '-y',
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-i',
+        raw,
+        '-af',
+        `${trim},areverse,${trim},areverse`,
+        '-ac',
+        '2',
+        '-ar',
+        '44100',
+        out
+      ],
+      timeoutMs: 120_000
+    });
     if (code !== 0 || !mediaDuration(out)) throw new AppError('errors.audio.musicBad');
     log(t('logs.audio.music', { seconds: mediaDuration(out)?.toFixed(0) ?? '' }));
     return out;

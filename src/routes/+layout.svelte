@@ -23,7 +23,19 @@
     SideNavMenuItem,
     SkipToContent
   } from 'carbon-components-svelte';
-  import { Add, Catalog, CheckmarkFilled, Dashboard, FolderOpen, Language, Logout, Settings, Task, UserAvatar, Video } from 'carbon-icons-svelte';
+  import {
+    Add,
+    Catalog,
+    CheckmarkFilled,
+    Dashboard,
+    FolderOpen,
+    Language,
+    Logout,
+    Settings,
+    Task,
+    UserAvatar,
+    Video
+  } from 'carbon-icons-svelte';
   import { provideI18n } from '#lib/i18n/context.ts';
   import { LOCALES, translate, translator, type MessageKey } from '#lib/i18n/index.ts';
 
@@ -33,7 +45,12 @@
   let localeInput = $state<HTMLInputElement | null>(null);
   let logoutForm = $state<HTMLFormElement | null>(null);
   const t = $derived(translator(data.locale));
-  provideI18n({ get locale() { return data.locale; }, t: (key, params) => translate(data.locale, key, params) });
+  provideI18n({
+    get locale() {
+      return data.locale;
+    },
+    t: (key, params) => translate(data.locale, key, params)
+  });
 
   type NavItem = { href: string; labelKey: MessageKey };
   type NavLink = {
@@ -127,7 +144,9 @@
           </SideNavMenu>
         {:else}
           <SideNavLink icon={link.icon} href={link.href} text={t(link.labelKey)} isSelected={isActive(link.href, link.exact)}>
-            <svelte:fragment slot="badge">{#if badgeFor(link.badge) > 0}<BadgeIndicator count={badgeFor(link.badge)} />{/if}</svelte:fragment>
+            <svelte:fragment slot="badge">
+              {#if badgeFor(link.badge) > 0}<BadgeIndicator count={badgeFor(link.badge)} />{/if}
+            </svelte:fragment>
           </SideNavLink>
         {/if}
       {/each}

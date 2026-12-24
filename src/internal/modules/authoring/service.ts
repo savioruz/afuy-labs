@@ -21,7 +21,19 @@ import { estimateTimeline, readNarration, tailSeconds, writeTiming } from '../ti
 import { runAgent } from './agent.ts';
 import type { AuthorInput, AuthorState, FilmPlan, PlannedScene, Problem, Redraw } from './model.ts';
 import { artSystem, artTask, ILLUSTRATION_PROMPT_SUFFIX, plannerSystem, plannerTask, sceneSystem, sceneTask } from './prompt.ts';
-import { ART_FILE, carryOver, readImages, readPlan, readProjectFile, readState, saveImages, savePlan, saveState, sceneFile, writeStage } from './repository.ts';
+import {
+  ART_FILE,
+  carryOver,
+  readImages,
+  readPlan,
+  readProjectFile,
+  readState,
+  saveImages,
+  savePlan,
+  saveState,
+  sceneFile,
+  writeStage
+} from './repository.ts';
 import { scheduleScenes } from './runtime/schedule.js';
 import { fileTools, researchTools, submitPlanTool } from './tools.ts';
 import { probe } from './validator.ts';
@@ -47,7 +59,14 @@ export async function authorFilm(input: AuthorInput): Promise<{ scenes: number; 
   let plan = readPlan(projectDir);
   if (!plan || note) {
     plan = await makePlan(input, client, plan, state);
-    log(t('logs.authoring.plan', { scenes: plan.scenes.length, lines: plan.narration.length, images: plan.images.length, sources: plan.sources.length }));
+    log(
+      t('logs.authoring.plan', {
+        scenes: plan.scenes.length,
+        lines: plan.narration.length,
+        images: plan.images.length,
+        sources: plan.sources.length
+      })
+    );
   } else {
     log(t('logs.authoring.resumePlan', { done: state.scenes.length, total: plan.scenes.length }));
   }
@@ -60,7 +79,17 @@ export async function authorFilm(input: AuthorInput): Promise<{ scenes: number; 
     fetchImages(input, plan),
     state.art
       ? null
-      : drawArt(input, client, plan, state, () => writeStage(projectDir, plan, plan.scenes.map((scene) => ({ ...scene, images: [] })), [], input.channel, input.watermark, input.character ?? null))
+      : drawArt(input, client, plan, state, () =>
+          writeStage(
+            projectDir,
+            plan,
+            plan.scenes.map((scene) => ({ ...scene, images: [] })),
+            [],
+            input.channel,
+            input.watermark,
+            input.character ?? null
+          )
+        )
   ]);
   const scenes = castImages(plan, images);
   writeStage(projectDir, plan, scenes, images, input.channel, input.watermark, input.character ?? null);
@@ -68,7 +97,13 @@ export async function authorFilm(input: AuthorInput): Promise<{ scenes: number; 
   const studio: Studio = { input, client, plan: { ...plan, scenes }, timeline, images, state, note };
   const open = scenes.filter((scene) => !state.scenes.includes(scene.id));
   if (open.length) {
-    log(t('logs.authoring.subagents', { open: open.length, parallel: Math.min(input.subagents, open.length), list: open.map((scene) => scene.id).join(', ') }));
+    log(
+      t('logs.authoring.subagents', {
+        open: open.length,
+        parallel: Math.min(input.subagents, open.length),
+        list: open.map((scene) => scene.id).join(', ')
+      })
+    );
     await drawScenes(studio, open, {});
   }
   await checkFilm(studio);
@@ -117,7 +152,11 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
           userKeys: illustrationOnly ? [] : input.photos.map((_, index) => `user${index + 1}`),
           allowWeb: illustrationOnly ? false : input.photoSource === 'web',
           illustrationOnly,
-          characterExpressions: input.character ? (input.character.render_type === 'rig' && !Object.keys(input.character.expressions).length ? ['idle'] : Object.keys(input.character.expressions)) : undefined
+          characterExpressions: input.character
+            ? input.character.render_type === 'rig' && !Object.keys(input.character.expressions).length
+              ? ['idle']
+              : Object.keys(input.character.expressions)
+            : undefined
         },
         (plan, redraw) => (accepted = { plan, redraw })
       )
@@ -133,7 +172,8 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
   const { plan, redraw } = result;
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const keptImages = new Set(plan.images.filter((image) => previous?.images.some((old) => same(old, image))).map((image) => image.key));
-  const spoken = (from: FilmPlan | null, scene: PlannedScene) => scene.lines.map((id) => from?.narration.find((line) => line.id === id)?.text);
+  const spoken = (from: FilmPlan | null, scene: PlannedScene) =>
+    scene.lines.map((id) => from?.narration.find((line) => line.id === id)?.text);
   const unchanged = (scene: PlannedScene) =>
     !redraw.scenes.includes(scene.id) &&
     scene.images.every((key) => keptImages.has(key)) &&
@@ -142,15 +182,24 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
     same(spoken(previous, scene), spoken(plan, scene));
 
   state.art = state.art && !redraw.art && previous?.look === plan.look;
-  state.scenes = state.art ? plan.scenes.filter((scene) => state.scenes.includes(scene.id) && unchanged(scene)).map((scene) => scene.id) : [];
+  state.scenes = state.art
+    ? plan.scenes.filter((scene) => state.scenes.includes(scene.id) && unchanged(scene)).map((scene) => scene.id)
+    : [];
   state.pending = null;
   savePlan(projectDir, plan);
-  saveImages(projectDir, readImages(projectDir).filter((image) => keptImages.has(image.key)), plan);
+  saveImages(
+    projectDir,
+    readImages(projectDir).filter((image) => keptImages.has(image.key)),
+    plan
+  );
   saveState(projectDir, state);
   return plan;
 }
 
-export async function fetchImages({ projectDir, language, images: routes, photos, log, channel }: AuthorInput, plan: { images: ImageRequest[]; sources: FilmPlan['sources'] }): Promise<ProjectImage[]> {
+export async function fetchImages(
+  { projectDir, language, images: routes, photos, log, channel }: AuthorInput,
+  plan: { images: ImageRequest[]; sources: FilmPlan['sources'] }
+): Promise<ProjectImage[]> {
   const illustrationOnly = Boolean(channel?.illustrationOnly);
   const ready = readImages(projectDir);
   const missing = plan.images.filter((request) => !ready.some((image) => image.key === request.key));
@@ -158,7 +207,14 @@ export async function fetchImages({ projectDir, language, images: routes, photos
   const user = illustrationOnly ? [] : missing.filter((request) => request.source === 'user');
   const web = missing
     .filter((request) => request.source !== 'user')
-    .map((request) => illustrationOnly ? { ...request, prompt: request.prompt.includes(ILLUSTRATION_PROMPT_SUFFIX) ? request.prompt : `${request.prompt} ${ILLUSTRATION_PROMPT_SUFFIX}` } : request);
+    .map((request) =>
+      illustrationOnly
+        ? {
+            ...request,
+            prompt: request.prompt.includes(ILLUSTRATION_PROMPT_SUFFIX) ? request.prompt : `${request.prompt} ${ILLUSTRATION_PROMPT_SUFFIX}`
+          }
+        : request
+    );
   const copied = user.flatMap((request) => {
     const index = Number(request.key.slice(4)) - 1;
     const source = photos[index];
@@ -172,7 +228,13 @@ export async function fetchImages({ projectDir, language, images: routes, photos
 }
 
 /** A photo the user gave, copied into the project so the render never reaches outside it. */
-function copyUserPhoto(projectDir: string, request: ImageRequest, source: { file: string; caption: string }, index: number, log: (line: string) => void): ProjectImage | null {
+function copyUserPhoto(
+  projectDir: string,
+  request: ImageRequest,
+  source: { file: string; caption: string },
+  index: number,
+  log: (line: string) => void
+): ProjectImage | null {
   const ext = path.extname(source.file).toLowerCase() || '.jpg';
   const file = path.posix.join('assets', `user${index + 1}${ext}`);
   const target = path.join(projectDir, file);
@@ -185,7 +247,15 @@ function copyUserPhoto(projectDir: string, request: ImageRequest, source: { file
       return null;
     }
     log(t('logs.images.user', { key: request.key, file, width: size.width, height: size.height }));
-    return { key: request.key, file, ...size, shows: request.shows || source.caption || 'User photo', origin: 'user', page: null, title: source.caption || '' };
+    return {
+      key: request.key,
+      file,
+      ...size,
+      shows: request.shows || source.caption || 'User photo',
+      origin: 'user',
+      page: null,
+      title: source.caption || ''
+    };
   } catch {
     return null;
   }
@@ -201,7 +271,13 @@ export function castImages<S extends { images: string[] }>(plan: { images: Image
   });
 }
 
-export async function drawArt(input: AuthorInput, client: LlmClient, plan: { look: string; scenes: { id: string; picture: string }[] }, state: AuthorState, prepare: () => void) {
+export async function drawArt(
+  input: AuthorInput,
+  client: LlmClient,
+  plan: { look: string; scenes: { id: string; picture: string }[] },
+  state: AuthorState,
+  prepare: () => void
+) {
   const { projectDir, size, log, shouldAbort } = input;
   prepare();
   let problems: Problem[] | null = null;
@@ -247,10 +323,17 @@ async function drawScenes(studio: Studio, scenes: PlannedScene[], known: Record<
     }
   });
   const failed = failures.filter((failure) => failure !== null);
-  if (failed.length) throw new AppError('errors.authoring.scenesFailed', { failed: failed.length, total: scenes.length, reason: failed[0] });
+  if (failed.length)
+    throw new AppError('errors.authoring.scenesFailed', { failed: failed.length, total: scenes.length, reason: failed[0] });
 }
 
-async function drawScene({ input, client, plan, timeline, images, note }: Studio, system: string, scene: PlannedScene, window: { start: number; end: number }, known: Problem[]) {
+async function drawScene(
+  { input, client, plan, timeline, images, note }: Studio,
+  system: string,
+  scene: PlannedScene,
+  window: { start: number; end: number },
+  known: Problem[]
+) {
   const { projectDir, size, log, shouldAbort } = input;
   const file = sceneFile(scene.id);
   let problems: Problem[] | null = null;
@@ -311,5 +394,8 @@ const usable = (problems: Problem[] | null) => problems !== null && !problems.so
 
 function assertUsable(label: string, finished: boolean, problems: Problem[] | null) {
   if (finished || usable(problems)) return;
-  throw new AppError('errors.authoring.notDrawable', { label, reason: problems?.find((problem) => problem.fatal)?.text ?? t('errors.authoring.agentNoFile') });
+  throw new AppError('errors.authoring.notDrawable', {
+    label,
+    reason: problems?.find((problem) => problem.fatal)?.text ?? t('errors.authoring.agentNoFile')
+  });
 }

@@ -1,6 +1,17 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Breadcrumb, BreadcrumbItem, Button, InlineNotification, Select, SelectItem, Tag, TextArea, TextInput, Tile } from 'carbon-components-svelte';
+  import {
+    Breadcrumb,
+    BreadcrumbItem,
+    Button,
+    InlineNotification,
+    Select,
+    SelectItem,
+    Tag,
+    TextArea,
+    TextInput,
+    Tile
+  } from 'carbon-components-svelte';
   import { ICONS } from '#lib/icons.js';
   import { useT } from '#lib/i18n/context.ts';
 
@@ -13,7 +24,9 @@
   let nicheText = $state(untrack(() => (form?.analysis?.nicheId ? String(form.analysis.nicheId) : '')));
 </script>
 
-<svelte:head><title>{t('links.pageTitle')}</title></svelte:head>
+<svelte:head>
+  <title>{t('links.pageTitle')}</title>
+</svelte:head>
 
 <div class="page-head">
   <div class="titles">
@@ -39,8 +52,17 @@
   <Tile>
     <div class="row" style="align-items:flex-end">
       <div style="flex:1 1 360px;min-width:0">
-        <TextInput id="url" name="url" type="url" required value={form?.url ?? linkText} on:input={(event) => (linkText = String(event.detail ?? ''))}
-          labelText={t('links.urlLabel')} placeholder={t('links.urlPlaceholder')} helperText={t('links.urlHint')} />
+        <TextInput
+          id="url"
+          name="url"
+          type="url"
+          required
+          value={form?.url ?? linkText}
+          on:input={(event) => (linkText = String(event.detail ?? ''))}
+          labelText={t('links.urlLabel')}
+          placeholder={t('links.urlPlaceholder')}
+          helperText={t('links.urlHint')}
+        />
       </div>
       <Button type="submit" disabled={busy} icon={ICONS['magic-wand']}>{busy ? t('links.reading') : t('links.read')}</Button>
     </div>
@@ -54,15 +76,42 @@
       <Tag type="blue">{analysis.digest.platform === 'youtube' ? 'YouTube' : 'TikTok'}</Tag>
       <span class="mute small">{analysis.digest.via === 'serpapi' ? t('links.viaSerpapi') : t('links.viaPage')}</span>
       <span class="spacer"></span>
-      <Button kind="ghost" size="small" href={analysis.digest.url} target="_blank" rel="noreferrer" icon={ICONS.view}>{t('links.openVideo')}</Button>
+      <Button kind="ghost" size="small" href={analysis.digest.url} target="_blank" rel="noreferrer" icon={ICONS.view}>
+        {t('links.openVideo')}
+      </Button>
     </div>
     <table class="kv">
       <tbody>
-        {#if analysis.digest.author}<tr><th>{t('links.author')}</th><td>@{analysis.digest.author}</td></tr>{/if}
-        {#if analysis.digest.music}<tr><th>{t('links.music')}</th><td>{analysis.digest.music.title}{#if analysis.digest.music.author} — {analysis.digest.music.author}{/if}</td></tr>{/if}
-        {#if analysis.digest.title}<tr><th>{t('links.referenceTitle')}</th><td>{analysis.digest.title}</td></tr>{/if}
-        {#if analysis.digest.caption}<tr><th>{t('links.caption')}</th><td style="white-space:pre-wrap">{analysis.digest.caption}</td></tr>{/if}
-        {#if analysis.digest.hashtags.length}<tr><th>{t('links.hashtags')}</th><td>{analysis.digest.hashtags.map((tag) => `#${tag}`).join(' ')}</td></tr>{/if}
+        {#if analysis.digest.author}
+          <tr>
+            <th>{t('links.author')}</th>
+            <td>@{analysis.digest.author}</td>
+          </tr>
+        {/if}
+        {#if analysis.digest.music}
+          <tr>
+            <th>{t('links.music')}</th>
+            <td>{analysis.digest.music.title}{#if analysis.digest.music.author}— {analysis.digest.music.author}{/if}</td>
+          </tr>
+        {/if}
+        {#if analysis.digest.title}
+          <tr>
+            <th>{t('links.referenceTitle')}</th>
+            <td>{analysis.digest.title}</td>
+          </tr>
+        {/if}
+        {#if analysis.digest.caption}
+          <tr>
+            <th>{t('links.caption')}</th>
+            <td style="white-space:pre-wrap">{analysis.digest.caption}</td>
+          </tr>
+        {/if}
+        {#if analysis.digest.hashtags.length}
+          <tr>
+            <th>{t('links.hashtags')}</th>
+            <td>{analysis.digest.hashtags.map((tag) => `#${tag}`).join(' ')}</td>
+          </tr>
+        {/if}
       </tbody>
     </table>
   </Tile>
@@ -79,12 +128,27 @@
       <input type="hidden" name="reason" value={analysis.reason ?? ''} />
       <div class="form-grid">
         <div class="full">
-          <TextInput id="draft-title" name="title" type="text" required minlength={3} maxlength={120}
-            labelText={t('videoNew.titleLabel')} value={analysis.title} />
+          <TextInput
+            id="draft-title"
+            name="title"
+            type="text"
+            required
+            minlength={3}
+            maxlength={120}
+            labelText={t('videoNew.titleLabel')}
+            value={analysis.title}
+          />
         </div>
         <div class="full">
-          <TextArea id="draft-brief" name="brief" required minlength={10} rows={5}
-            labelText={t('videoNew.briefLabel')} value={analysis.brief} />
+          <TextArea
+            id="draft-brief"
+            name="brief"
+            required
+            minlength={10}
+            rows={5}
+            labelText={t('videoNew.briefLabel')}
+            value={analysis.brief}
+          />
         </div>
         <div>
           <Select id="draft-niche" name="nicheId" labelText={t('videoNew.niche')} bind:selected={nicheText}>
@@ -94,14 +158,26 @@
             {/each}
           </Select>
           {#if analysis.channelName && analysis.nicheId}
-            <p class="small mute">{t('links.pickedChannel', { channel: analysis.channelName, pct: Math.round(analysis.confidence * 100) })}</p>
+            <p class="small mute">
+              {t('links.pickedChannel', { channel: analysis.channelName, pct: Math.round(analysis.confidence * 100) })}
+            </p>
           {:else if analysis.suggestedChannel}
-            <p class="small mute">{t('videoNew.newNicheHint', { name: analysis.suggestedChannel })} <a href="/niches">{t('videoNew.openChannels')}</a></p>
+            <p class="small mute">
+              {t('videoNew.newNicheHint', { name: analysis.suggestedChannel })} <a href="/niches">{t('videoNew.openChannels')}</a>
+            </p>
           {/if}
           {#if analysis.reason}<p class="small mute">{analysis.reason}</p>{/if}
         </div>
-        <TextInput id="draft-duration" name="duration" type="number" min="5" max="600" required
-          labelText={t('videoNew.duration')} value={analysis.duration} />
+        <TextInput
+          id="draft-duration"
+          name="duration"
+          type="number"
+          min="5"
+          max="600"
+          required
+          labelText={t('videoNew.duration')}
+          value={analysis.duration}
+        />
       </div>
       <div class="row" style="margin-top:16px">
         <Button type="submit" icon={ICONS.archive}>{t('links.saveInbox')}</Button>

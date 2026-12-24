@@ -10,15 +10,29 @@ const PAGE_BYTES = 2_000_000;
 const IMAGE_BYTES = 12_000_000;
 
 const privateHosts = new net.BlockList();
-for (const [address, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16]] as const) {
+for (const [address, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.168.0.0', 16]
+] as const) {
   privateHosts.addSubnet(address, prefix, 'ipv4');
 }
-for (const [address, prefix] of [['::', 127], ['fc00::', 7], ['fe80::', 10]] as const) privateHosts.addSubnet(address, prefix, 'ipv6');
+for (const [address, prefix] of [
+  ['::', 127],
+  ['fc00::', 7],
+  ['fe80::', 10]
+] as const)
+  privateHosts.addSubnet(address, prefix, 'ipv6');
 
 async function assertPublic(url: URL) {
   if (!/^https?:$/.test(url.protocol)) throw new AppError('errors.research.schemeOnly');
   const addresses = await dns.lookup(url.hostname.replace(/^\[|\]$/g, ''), { all: true });
-  if (addresses.some(({ address, family }) => privateHosts.check(address, family === 6 ? 'ipv6' : 'ipv4'))) throw new AppError('errors.research.localBlocked');
+  if (addresses.some(({ address, family }) => privateHosts.check(address, family === 6 ? 'ipv6' : 'ipv4')))
+    throw new AppError('errors.research.localBlocked');
 }
 
 /** GET a public URL. Every redirect hop is checked, so a public page cannot point inside the network. */
@@ -70,13 +84,23 @@ export async function getImage(url: string): Promise<{ bytes: Buffer; ext: strin
 }
 
 /** JSON request to a configured provider; those may live on the local network. */
-export async function requestJson<T>(url: string, { headers = {}, body, timeout = 40_000 }: { headers?: Record<string, string>; body?: object; timeout?: number } = {}): Promise<T> {
+export async function requestJson<T>(
+  url: string,
+  { headers = {}, body, timeout = 40_000 }: { headers?: Record<string, string>; body?: object; timeout?: number } = {}
+): Promise<T> {
   const res = await fetch(url, {
     method: body ? 'POST' : 'GET',
     headers: { accept: 'application/json', 'user-agent': UA, ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(timeout)
   });
-  if (!res.ok) throw new Error(`${res.status} ${(await res.text().catch(() => '')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}`.trim());
+  if (!res.ok)
+    throw new Error(
+      `${res.status} ${(await res.text().catch(() => ''))
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 160)}`.trim()
+    );
   return (await res.json()) as T;
 }

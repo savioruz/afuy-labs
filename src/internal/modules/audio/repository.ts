@@ -15,7 +15,10 @@ export function usableVoice(voice: string | null, protocol: string): string | nu
 
 export async function listVoices(provider: AudioProvider): Promise<Voice[]> {
   if (provider.protocol !== 'elevenlabs') return OPENAI_VOICES.map((id) => ({ id, label: id }));
-  const { voices = [] } = await requestJson<{ voices?: { voice_id: string; name?: string }[] }>(`${elevenRoot(provider)}/voices`, { headers: { 'xi-api-key': provider.secret }, timeout: 8000 });
+  const { voices = [] } = await requestJson<{ voices?: { voice_id: string; name?: string }[] }>(`${elevenRoot(provider)}/voices`, {
+    headers: { 'xi-api-key': provider.secret },
+    timeout: 8000
+  });
   return voices.map((voice) => ({ id: voice.voice_id, label: voice.name ?? voice.voice_id }));
 }
 

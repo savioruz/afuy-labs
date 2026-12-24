@@ -28,7 +28,9 @@ export function buildCues(lines: TimedLine[]): Cue[] {
       if (index < parts.length - 1) {
         const guess = start + ((end - start) * spoken) / length;
         const distance = (pause: [number, number]) => Math.abs(pause[1] - guess);
-        const pause = pauses.filter((candidate) => candidate[1] > from + 0.4 && distance(candidate) <= SNAP_S).sort((a, b) => distance(a) - distance(b))[0];
+        const pause = pauses
+          .filter((candidate) => candidate[1] > from + 0.4 && distance(candidate) <= SNAP_S)
+          .sort((a, b) => distance(a) - distance(b))[0];
         to = Math.max(from + 0.4, pause?.[1] ?? guess);
       }
       const cue = { text, start: from, end: to };

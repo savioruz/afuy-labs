@@ -69,7 +69,11 @@ export async function fetchTrending({ force = false } = {}): Promise<FetchSummar
     if (budget > 0) {
       budget -= 1;
       try {
-        const data = await serpapiCall<Record<string, any>>({ engine: 'tiktok_discover', q: GENERAL_TIKTOK_QUERY, gl: region }, 'trending', GENERAL_TIKTOK_QUERY);
+        const data = await serpapiCall<Record<string, any>>(
+          { engine: 'tiktok_discover', q: GENERAL_TIKTOK_QUERY, gl: region },
+          'trending',
+          GENERAL_TIKTOK_QUERY
+        );
         const rows = parseTikTokDiscover(data);
         const ids = replaceTrends(runDate, GENERAL_TIKTOK_QUERY, null, region, rows);
         summary.queries += 1;
@@ -78,14 +82,24 @@ export async function fetchTrending({ force = false } = {}): Promise<FetchSummar
         logTrendFetch({ purpose: 'tiktok:general', query: GENERAL_TIKTOK_QUERY, credits: 1, items: rows.length, ok: true });
         const videos = rows.map((row, index) => ({ row, id: ids[index] })).filter((item) => item.row.kind === 'video');
         try {
-          const mapped = await classifyTrends(videos.map(({ row, id }) => ({ id, text: row.title })), settings.default_language);
+          const mapped = await classifyTrends(
+            videos.map(({ row, id }) => ({ id, text: row.title })),
+            settings.default_language
+          );
           for (const [id, channelId] of mapped) if (channelId !== null) updateTrendChannel(id, channelId);
           summary.classified = [...mapped.values()].filter((value) => value !== null).length;
         } catch (error) {
           summary.notes.push(t('logs.trending.classifyFailed', { reason: messageOf(error) }));
         }
       } catch (error) {
-        logTrendFetch({ purpose: 'tiktok:general', query: GENERAL_TIKTOK_QUERY, credits: 0, items: 0, ok: false, note: messageOf(error).slice(0, 300) });
+        logTrendFetch({
+          purpose: 'tiktok:general',
+          query: GENERAL_TIKTOK_QUERY,
+          credits: 0,
+          items: 0,
+          ok: false,
+          note: messageOf(error).slice(0, 300)
+        });
         summary.notes.push(`TikTok umum: ${messageOf(error)}`);
       }
     }
@@ -94,7 +108,11 @@ export async function fetchTrending({ force = false } = {}): Promise<FetchSummar
     if (budget > 0) {
       budget -= 1;
       try {
-        const data = await serpapiCall<Record<string, any>>({ engine: 'youtube_charts', chart: 'shorts_songs', gl: region, period: 'daily' }, 'trending', YOUTUBE_SHORTS_QUERY);
+        const data = await serpapiCall<Record<string, any>>(
+          { engine: 'youtube_charts', chart: 'shorts_songs', gl: region, period: 'daily' },
+          'trending',
+          YOUTUBE_SHORTS_QUERY
+        );
         const rows = parseYouTubeShorts(data);
         replaceTrends(runDate, YOUTUBE_SHORTS_QUERY, null, region, rows);
         summary.queries += 1;
@@ -102,7 +120,14 @@ export async function fetchTrending({ force = false } = {}): Promise<FetchSummar
         summary.items += rows.length;
         logTrendFetch({ purpose: 'youtube:shorts_songs', query: YOUTUBE_SHORTS_QUERY, credits: 1, items: rows.length, ok: true });
       } catch (error) {
-        logTrendFetch({ purpose: 'youtube:shorts_songs', query: YOUTUBE_SHORTS_QUERY, credits: 0, items: 0, ok: false, note: messageOf(error).slice(0, 300) });
+        logTrendFetch({
+          purpose: 'youtube:shorts_songs',
+          query: YOUTUBE_SHORTS_QUERY,
+          credits: 0,
+          items: 0,
+          ok: false,
+          note: messageOf(error).slice(0, 300)
+        });
         summary.notes.push(`YouTube: ${messageOf(error)}`);
       }
     }
@@ -125,7 +150,14 @@ export async function fetchTrending({ force = false } = {}): Promise<FetchSummar
         summary.items += rows.length;
         logTrendFetch({ purpose: 'tiktok:channel', query, credits: 1, items: rows.length, ok: true, note: channel.name });
       } catch (error) {
-        logTrendFetch({ purpose: 'tiktok:channel', query, credits: 0, items: 0, ok: false, note: `${channel.name}: ${messageOf(error).slice(0, 220)}` });
+        logTrendFetch({
+          purpose: 'tiktok:channel',
+          query,
+          credits: 0,
+          items: 0,
+          ok: false,
+          note: `${channel.name}: ${messageOf(error).slice(0, 220)}`
+        });
         summary.notes.push(`${channel.name}: ${messageOf(error)}`);
       }
     }
@@ -142,7 +174,9 @@ async function classifyTrends(items: { id: number; text: string }[], language: s
   if (!items.length) return new Map();
   const niches = listNiches();
   const provider = requireProviderFor('agent');
-  const reply = await clientFor(provider).send(batchClassifySystem(niches, language), [{ role: 'user', text: batchClassifyRequest(items) }]);
+  const reply = await clientFor(provider).send(batchClassifySystem(niches, language), [
+    { role: 'user', text: batchClassifyRequest(items) }
+  ]);
   return parseBatchClassification(reply.text, new Set(niches.map((niche) => niche.id)));
 }
 

@@ -14,10 +14,12 @@ const en: Record<keyof typeof id, string> = {
   'nav.create.music': 'Music',
   'links.pageTitle': 'Video link · Afuy Labs',
   'links.title': 'From a video link',
-  'links.sub': 'Paste a TikTok or YouTube link. The studio reads its idea and hook, picks the channel, then writes a fresh title and brief—it does not copy the original video.',
+  'links.sub':
+    'Paste a TikTok or YouTube link. The studio reads its idea and hook, picks the channel, then writes a fresh title and brief—it does not copy the original video.',
   'links.urlLabel': 'Video link',
   'links.urlPlaceholder': 'https://www.tiktok.com/@account/video/… or https://youtube.com/shorts/…',
-  'links.urlHint': 'TikTok and YouTube (including Shorts and short links). The page is read for free; SerpAPI is used when the page blocks.',
+  'links.urlHint':
+    'TikTok and YouTube (including Shorts and short links). The page is read for free; SerpAPI is used when the page blocks.',
   'links.read': 'Read link',
   'links.reading': 'Reading…',
   'links.referenceTitle': 'Reference video',
@@ -37,7 +39,8 @@ const en: Record<keyof typeof id, string> = {
   'links.ok.saved': 'Draft saved as a topic in the inbox.',
   'trending.pageTitle': 'Trending · Afuy Labs',
   'trending.title': 'Trending',
-  'trending.sub': 'Stored trends from the daily fetch: songs for music videos (no narration) and topics/hashtags to tell a story about. Data is kept forever.',
+  'trending.sub':
+    'Stored trends from the daily fetch: songs for music videos (no narration) and topics/hashtags to tell a story about. Data is kept forever.',
   'trending.settings': 'Trending settings',
   'trending.date': 'Fetch date',
   'trending.platform': 'Platform',
@@ -69,19 +72,22 @@ const en: Record<keyof typeof id, string> = {
   'trending.ok.saved': 'Saved as a topic in the inbox.',
   'createMusic.pageTitle': 'Music video · Afuy Labs',
   'createMusic.title': 'Music video',
-  'createMusic.sub': 'An animated video with no narration and no captions, shaped by the song mood and the topic you choose. The song is not embedded in the MP4; add the same song from the platform library when posting.',
+  'createMusic.sub':
+    'An animated video with no narration and no captions, shaped by the song mood and the topic you choose. The song is not embedded in the MP4; add the same song from the platform library when posting.',
   'createMusic.song': 'Song title',
   'createMusic.songPlaceholder': 'e.g. Salting Ko Paling Manis',
   'createMusic.artist': 'Artist',
   'createMusic.artistPlaceholder': 'e.g. Rendy Da Silva',
   'createMusic.file': 'Song file (optional)',
-  'createMusic.fileHint': 'MP3, WAV, M4A, FLAC or OGG up to 25 MB. The file is only used for tempo analysis and studio preview; it never goes into the video.',
+  'createMusic.fileHint':
+    'MP3, WAV, M4A, FLAC or OGG up to 25 MB. The file is only used for tempo analysis and studio preview; it never goes into the video.',
   'createMusic.detected': 'song length {seconds} s',
   'createMusic.duration': 'Video duration (seconds)',
   'createMusic.durationHint': 'Filled from the song when a file is uploaded (max {max} s), or type your own. Always editable.',
   'createMusic.mood': 'Mood (optional)',
   'createMusic.moodAuto': 'Automatic — research the song theme',
-  'createMusic.moodHint': 'Leave empty so the agent researches the song theme with web search. Pick one yourself when the real mood differs from the title (e.g. a sad song remixed as a DJ track).',
+  'createMusic.moodHint':
+    'Leave empty so the agent researches the song theme with web search. Pick one yourself when the real mood differs from the title (e.g. a sad song remixed as a DJ track).',
   'createMusic.mood.sad': 'Sad',
   'createMusic.mood.energetic': 'Energetic',
   'createMusic.mood.calm': 'Calm',
@@ -220,7 +226,8 @@ const en: Record<keyof typeof id, string> = {
   'login.confirm': 'Repeat password',
   'login.createAccount': 'Create account',
   'login.signIn': 'Sign in',
-  'login.legal': 'Lemo-Opuscar: MIT code, CC BY-NC 4.0 style documents. The attribution “Lemo-Opuscar by Lemomo (LemoLab)” is kept. Personal use is fine; commercial use needs a document licence from the owners.',
+  'login.legal':
+    'Lemo-Opuscar: MIT code, CC BY-NC 4.0 style documents. The attribution “Lemo-Opuscar by Lemomo (LemoLab)” is kept. Personal use is fine; commercial use needs a document licence from the owners.',
 
   'videos.pageTitle': 'Videos · Afuy Labs',
   'videos.title': 'Video library',
@@ -303,7 +310,8 @@ const en: Record<keyof typeof id, string> = {
   'video.sourcesTitle': 'Fact sources',
   'video.photosTitle': 'User photos',
   'video.songTitle': 'Song',
-  'video.songPreviewHint': 'Studio preview with the song. The final video has no audio; add this song from the platform library when posting.',
+  'video.songPreviewHint':
+    'Studio preview with the song. The final video has no audio; add this song from the platform library when posting.',
   'video.songNoFile': 'No song file; the video follows the mood and topic only.',
   'video.songLength': 'Video duration',
   'video.songFileLength': 'song {seconds} s',
@@ -332,7 +340,8 @@ const en: Record<keyof typeof id, string> = {
   'videoNew.pageTitle': 'New short · Afuy Labs',
   'videoNew.breadcrumb': 'New',
   'videoNew.title': 'New short',
-  'videoNew.sub': 'Pick a style and platform preset, write a brief. The agent writes the film page, TTS fills in the narration, the renderer joins the MP4.',
+  'videoNew.sub':
+    'Pick a style and platform preset, write a brief. The agent writes the film page, TTS fills in the narration, the renderer joins the MP4.',
   'videoNew.noStyles': 'No style with an active version yet.',
   'videoNew.syncLibrary': 'Sync library',
   'videoNew.fromTopic': 'Created from topic #{id}. The topic is marked “used” once the video is created.',
@@ -354,10 +363,12 @@ const en: Record<keyof typeof id, string> = {
   'videoNew.niche': 'Channel',
   'videoNew.nicheAuto': '— no channel —',
   'videoNew.newNicheHint': 'The agent suggests a new channel “{name}”; create it first if you want to use it.',
-  'videoNew.nicheEmptyHint': 'Pick the target channel so the agent writes for its audience. The channel’s first platform is used as the preset.',
+  'videoNew.nicheEmptyHint':
+    'Pick the target channel so the agent writes for its audience. The channel’s first platform is used as the preset.',
   'videoNew.preset': 'Platform preset',
   'videoNew.duration': 'Target duration (seconds)',
-  'videoNew.durationHint': 'A hint, not a cap: the final duration follows the narration + music tail, and may run a little longer or shorter.',
+  'videoNew.durationHint':
+    'A hint, not a cap: the final duration follows the narration + music tail, and may run a little longer or shorter.',
   'videoNew.language': 'Narration language',
   'videoNew.languageHint': 'Language code; the agent writes narration and on-screen text in this language.',
   'videoNew.voice': 'TTS voice',
@@ -371,13 +382,15 @@ const en: Record<keyof typeof id, string> = {
   'videoNew.photoSourceWeb': 'My photos + extra from the web',
   'videoNew.photoSourceWebHint': 'Your photos always come first. The agent adds web photos only for subjects you have not covered.',
   'videoNew.photoSourceUser': 'My photos only',
-  'videoNew.photoSourceUserHint': 'The agent never fetches pictures from the web. Everything else is drawn in code. At least one photo is required.',
+  'videoNew.photoSourceUserHint':
+    'The agent never fetches pictures from the web. Everything else is drawn in code. At least one photo is required.',
   'videoNew.photoFile': 'Upload photo',
   'videoNew.photoOr': 'or paste a photo link',
   'videoNew.photoFirst': 'film opener',
   'videoNew.photoCaption': 'Caption (optional)',
   'videoNew.photoCaptionPlaceholder': 'e.g. CBR250RR 2017 on the drag strip',
-  'videoNew.photoCaptionHint': 'A caption helps the agent place the photo in the right scene. Up to 6 photos; PNG, JPG or WebP up to 10 MB.',
+  'videoNew.photoCaptionHint':
+    'A caption helps the agent place the photo in the right scene. Up to 6 photos; PNG, JPG or WebP up to 10 MB.',
   'videoNew.photoAdd': 'Add photo ({n}/{max})',
   'videoNew.photoRemove': 'Remove photo row',
   'videoNew.photoRemoveAria': 'Remove photo row {n}',
@@ -429,7 +442,6 @@ const en: Record<keyof typeof id, string> = {
   'job.ok.retry': 'The job is back in the queue.',
   'job.heading': 'Job #{id}',
   'job.commit': 'commit {value}',
-
 
   'review.pageTitle': 'Review · Afuy Labs',
   'review.title': 'Review queue',
@@ -566,7 +578,8 @@ const en: Record<keyof typeof id, string> = {
   'settings.providers.delete': 'Delete',
   'settings.providers.add': 'Add provider',
   'settings.providers.kind': 'Kind',
-  'settings.providers.protocolHint': 'Search: SearXNG / Tavily / Brave / Exa / SerpAPI / OpenAI (Responses web_search) / Gateway. Page fetch: Firecrawl / Exa / Jina / Gateway.',
+  'settings.providers.protocolHint':
+    'Search: SearXNG / Tavily / Brave / Exa / SerpAPI / OpenAI (Responses web_search) / Gateway. Page fetch: Firecrawl / Exa / Jina / Gateway.',
   'settings.providers.labelPlaceholder': 'e.g. Claude Sonnet',
   'settings.providers.modelPlaceholder': 'claude-sonnet-4-5 / gpt-4o-mini-tts / gpt-image-1',
   'settings.providers.baseUrlPlaceholder': 'https://api.anthropic.com',
@@ -576,7 +589,8 @@ const en: Record<keyof typeof id, string> = {
   'settings.backup.title': 'Provider backup',
   'settings.backup.outside': 'outside the database',
   'settings.backup.bodyPre': 'Providers, routes and encrypted API keys are also saved to ',
-  'settings.backup.bodyPost': ' on every change, then restored automatically when the provider table is empty. Export to move machines; import to reload.',
+  'settings.backup.bodyPost':
+    ' on every change, then restored automatically when the provider table is empty. Export to move machines; import to reload.',
   'settings.backup.last': 'Last backup: {at} · {providers} providers · {credentials} keys',
   'settings.backup.none': 'No backup file yet; it is created after the first provider is saved.',
   'settings.backup.export': 'Export JSON',
@@ -608,7 +622,8 @@ const en: Record<keyof typeof id, string> = {
   'settings.studio.uiLanguage': 'Interface language',
   'settings.studio.uiLanguageHint': 'Language of the studio interface; does not change the video narration language.',
   'settings.studio.subagents': 'Parallel subagents',
-  'settings.studio.subagentsHint': 'The planner writes the plan, then each subagent draws one scene. Lower it when the agent provider often returns 429.',
+  'settings.studio.subagentsHint':
+    'The planner writes the plan, then each subagent draws one scene. Lower it when the agent provider often returns 429.',
   'settings.studio.captions': 'Captions',
   'settings.studio.captionsBurn': 'Burn into film (from the narration timeline)',
   'settings.studio.captionsOff': 'No captions',
@@ -616,10 +631,12 @@ const en: Record<keyof typeof id, string> = {
   'settings.studio.musicMode': 'Background music',
   'settings.studio.musicAuto': 'Automatic (ElevenLabs Music, instrumental)',
   'settings.studio.musicOff': 'Uploaded music only',
-  'settings.studio.musicHint': 'Music is generated for the final duration and mixed under the narration with a fade-out. Needs an ElevenLabs provider on the TTS route.',
+  'settings.studio.musicHint':
+    'Music is generated for the final duration and mixed under the narration with a fade-out. Needs an ElevenLabs provider on the TTS route.',
   'settings.studio.defaultVoice': 'Default TTS voice',
   'settings.studio.musicMax': 'Music auto-duration cap (seconds)',
-  'settings.studio.musicMaxHint': 'When a song file is uploaded and the duration is left empty, the video length comes from the song up to this cap. It can still be typed per video.',
+  'settings.studio.musicMaxHint':
+    'When a song file is uploaded and the duration is left empty, the video length comes from the song up to this cap. It can still be typed per video.',
   'settings.studio.save': 'Save settings',
   'settings.runtime.title': 'Runtime',
   'settings.runtime.sub': 'checked at startup and before every job',
@@ -638,12 +655,14 @@ const en: Record<keyof typeof id, string> = {
   'settings.storage.videos': 'Final videos',
   'settings.storage.styles': 'Style snapshots',
   'settings.storage.cleanupTitle': 'Clean work folders',
-  'settings.storage.cleanupBody': 'Deletes work folders of finished, failed or cancelled jobs: preview stills, film pages and per-line audio. The database, final videos and style snapshots are untouched.',
+  'settings.storage.cleanupBody':
+    'Deletes work folders of finished, failed or cancelled jobs: preview stills, film pages and per-line audio. The database, final videos and style snapshots are untouched.',
   'settings.storage.cleanupCount': '{n} finished jobs among them.',
   'settings.storage.cleanupButton': 'Clean old work folders',
   'settings.storage.backupTitle': 'Database backup',
   'settings.storage.backupBodyPre': 'A consistent SQLite copy (VACUUM INTO) into ',
-  'settings.storage.backupBodyMid': '. Migrations also make an automatic backup before changing the schema. Media (MP4, style snapshots) stays in the ',
+  'settings.storage.backupBodyMid':
+    '. Migrations also make an automatic backup before changing the schema. Media (MP4, style snapshots) stays in the ',
   'settings.storage.backupBodyPost': ' folder.',
   'settings.storage.backupButton': 'Back up now',
   'settings.storage.keyPre': 'The encryption key lives in ',
@@ -669,14 +688,16 @@ const en: Record<keyof typeof id, string> = {
   'settings.trending.usage': '{used} of {budget} credits used this month.',
   'settings.trending.needProvider': 'Needs an enabled provider with the SerpAPI protocol and an API key (Settings → Providers).',
   'settings.trending.keywordsTitle': 'Keyword per channel',
-  'settings.trending.keywordsHint': 'Each channel with a keyword runs one TikTok Discover query a day (1 credit). Leave empty to skip a channel, or make it specific to save credits.',
+  'settings.trending.keywordsHint':
+    'Each channel with a keyword runs one TikTok Discover query a day (1 credit). Leave empty to skip a channel, or make it specific to save credits.',
   'settings.trending.keywordLabel': 'Trending keyword for {name}',
   'settings.trending.keywordPlaceholder': 'e.g. modifikasi motor',
   'settings.trending.save': 'Save trending settings',
   'settings.trending.fetchNow': 'Fetch now',
   'settings.trending.last': 'Last: {at} · {purpose} · {items} items',
   'settings.trending.never': 'Never fetched yet.',
-  'settings.trending.workerHint': 'Automatic fetching runs in the worker while it is up; if the machine was off at the hour, it runs when the worker starts (at most once a day).',
+  'settings.trending.workerHint':
+    'Automatic fetching runs in the worker while it is up; if the machine was off at the hour, it runs when the worker starts (at most once a day).',
   'settings.ok.backupDb': 'Backup created: backups/{name} ({kb} KB).',
   'settings.ok.cleanupJobs': '{n} old job work folders cleaned. The database and final videos were not touched.',
 
@@ -862,7 +883,8 @@ const en: Record<keyof typeof id, string> = {
   'health.modelOk': 'Model {model} answered.',
   'health.modelsOk': 'Key accepted; the /models endpoint answered 200.',
   'health.voicesOk': 'Key accepted · {n} voices: {list}',
-  'health.voiceMissing': 'voice {voice} is not in this workspace. Library voices must be added first (ElevenLabs → Voices → Add to my voices)',
+  'health.voiceMissing':
+    'voice {voice} is not in this workspace. Library voices must be added first (ElevenLabs → Voices → Add to my voices)',
   'health.synthFailed': '{status} synthesis failed: {detail}',
   'health.voiceOk': 'Voice {voice} ready: 1 test sentence → {kb} KB audio.',
   'health.testText': 'Voice test.',
@@ -911,7 +933,8 @@ const en: Record<keyof typeof id, string> = {
   'logs.authoring.filmChecked': 'film check passed: {n} scenes',
   'logs.render.cancel': 'cancelled; stopping the process',
   'logs.render.timeout': 'timeout {seconds} s; stopping the process',
-  'logs.providers.restored': 'providers restored from {file}: {providers} providers, {keys} keys, {skipped} keys skipped (different encryption key)',
+  'logs.providers.restored':
+    'providers restored from {file}: {providers} providers, {keys} keys, {skipped} keys skipped (different encryption key)',
   'logs.providers.restoreFailed': 'provider backup could not be restored: {reason}',
   'logs.worker.up': 'worker up · db {db} · bundle {lemo}{requeued}',
   'logs.worker.requeued': ' · requeued {n}',
@@ -941,14 +964,16 @@ const en: Record<keyof typeof id, string> = {
   'db.orphanRows': 'Foreign key check: {n} orphan rows after migration.',
   'db.backupVacuumFailed': 'VACUUM backup failed, trying a file copy: {reason}',
   'db.backupFailed': 'Database backup failed ({target}): {reason}',
-  'db.emptyWithArtifacts': 'Database {dbPath} is empty, but the data folder holds artifacts. Do not continue: restore data/backups/*.db or run bun scripts/restore-from-artifacts.mjs. To start a new studio, move data/jobs and data/videos away first.',
+  'db.emptyWithArtifacts':
+    'Database {dbPath} is empty, but the data folder holds artifacts. Do not continue: restore data/backups/*.db or run bun scripts/restore-from-artifacts.mjs. To start a new studio, move data/jobs and data/videos away first.',
   'cli.noJs': 'check-js: no JS files',
   'cli.undefinedNames': 'check-js: undefined names ({n}):',
   'cli.tscFailed': 'check-js: failed to run tsc ({reason})',
   'cli.allGood': 'check-js: {n} JS files, no undefined names',
   'cli.dev.webStopped': '{name} stopped ({reason}); worker stopped too.',
   'cli.dev.workerStopped': '{name} stopped ({reason}) after {seconds} s.',
-  'cli.dev.workerGaveUp': 'worker failed to start 3 times; web keeps running. Check data/worker.lock (its pid) then run "bun run worker" manually.',
+  'cli.dev.workerGaveUp':
+    'worker failed to start 3 times; web keeps running. Check data/worker.lock (its pid) then run "bun run worker" manually.',
   'cli.dev.workerRetry': 'retrying the worker in {seconds} s (attempt {attempt}/3).',
   'cli.dev.banner': 'Afuy Labs: web + worker. Ctrl-C stops both.',
   'cli.restore.styles': 'Styles synced: {summary}',
@@ -971,7 +996,8 @@ const en: Record<keyof typeof id, string> = {
   'errors.topic.tooMany': 'At most {max} topics at once.',
   'niches.pageTitle': 'Channels · Afuy Labs',
   'niches.title': 'Channels & topics',
-  'niches.sub': 'One channel = one YouTube, TikTok or Instagram account. Agents use its description to sort topics and write films for its audience.',
+  'niches.sub':
+    'One channel = one YouTube, TikTok or Instagram account. Agents use its description to sort topics and write films for its audience.',
   'niches.newChannel': 'New channel',
   'niches.channelsLabel': 'Channel list',
   'niches.emptyChannelsTitle': 'No channels yet',
@@ -995,12 +1021,14 @@ const en: Record<keyof typeof id, string> = {
   'niches.field.platforms': 'Platforms',
   'niches.field.platformsHint': 'Tick every place this channel posts to. The first platform becomes the preset when creating a video.',
   'niches.field.about': 'About the channel',
-  'niches.field.aboutPlaceholder': 'What it covers, its angle and what it never covers. e.g. Everyday science explained with kitchen experiments and numbers you can picture.',
+  'niches.field.aboutPlaceholder':
+    'What it covers, its angle and what it never covers. e.g. Everyday science explained with kitchen experiments and numbers you can picture.',
   'niches.field.aboutHint': 'Agents use this to classify topics and plan films. {n}/600 characters.',
   'niches.field.audience': 'Audience (optional)',
   'niches.field.audiencePlaceholder': 'e.g. high school and university students who like odd facts',
   'niches.field.logo': 'Logo (optional)',
-  'niches.field.logoHint': 'PNG, JPG or WebP, up to 2 MB, shortest side at least 64 px. Shown beside the channel name on the end card of its videos.',
+  'niches.field.logoHint':
+    'PNG, JPG or WebP, up to 2 MB, shortest side at least 64 px. Shown beside the channel name on the end card of its videos.',
   'niches.field.currentLogo': 'Current logo',
   'niches.field.chooseLogo': 'Choose logo file',
   'niches.field.removeLogo': 'Remove logo',
@@ -1072,9 +1100,11 @@ const en: Record<keyof typeof id, string> = {
   'characters.rig': '2D cutout rig',
   'characters.rigParts': 'Body parts',
   'characters.rigPreview': 'Preview of assembled body parts and joints',
-  'characters.rigPreviewHint': 'Drag a body part or red dot to adjust its position or joint. Use the values below for precise adjustments and size.',
+  'characters.rigPreviewHint':
+    'Drag a body part or red dot to adjust its position or joint. Use the values below for precise adjustments and size.',
   'characters.rigJoint': 'Joint',
-  'characters.rigHint': 'Upload a transparent PNG or WebP for each part. Torso and head are required. Position and size use canvas coordinates from 0–1; joint positions use image coordinates from 0–1. Lower limbs require the corresponding upper limb.',
+  'characters.rigHint':
+    'Upload a transparent PNG or WebP for each part. Torso and head are required. Position and size use canvas coordinates from 0–1; joint positions use image coordinates from 0–1. Lower limbs require the corresponding upper limb.',
   'characters.rigExpressionHint': 'Describe expressions if needed; all expressions are optional.',
   'characters.rigImage': 'Part image',
   'characters.rigTorso': 'Torso',
@@ -1120,7 +1150,8 @@ const en: Record<keyof typeof id, string> = {
   'characters.notFound': 'Character not found.',
   'characters.removeReference': 'Remove reference image',
   'characters.saved': 'Character saved.',
-  'characters.codeLimit': 'The Bang Jo component has a fixed appearance. Visual rules and the reference image do not change the component; use uploaded sprites for a custom character appearance.',
+  'characters.codeLimit':
+    'The Bang Jo component has a fixed appearance. Visual rules and the reference image do not change the component; use uploaded sprites for a custom character appearance.',
   'errors.character.name': 'Character name is required and must be at most 120 characters.',
   'errors.character.details': 'Description or visual rules are too long.',
   'errors.character.component': 'Unsupported character component.',
@@ -1132,7 +1163,7 @@ const en: Record<keyof typeof id, string> = {
   'errors.character.transparent': 'Sprites must contain both transparent and visible pixels.',
   'errors.character.notFound': 'Character not found.',
   'errors.character.channel': 'Channel or character not found.',
-  'errors.character.prompt': 'A reference image prompt is required.',
+  'errors.character.prompt': 'A reference image prompt is required.'
 };
 
 export default en;

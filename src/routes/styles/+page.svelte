@@ -25,7 +25,9 @@
   const t = useT();
 </script>
 
-<svelte:head><title>{t('styles.pageTitle')}</title></svelte:head>
+<svelte:head>
+  <title>{t('styles.pageTitle')}</title>
+</svelte:head>
 
 <div class="page-head">
   <div class="titles">
@@ -74,7 +76,9 @@
     titleText={data.total === 0 ? t('styles.emptyTitle') : t('styles.emptyFilteredTitle')}
     subtitleText={data.total === 0 ? t('styles.emptyBody') : t('styles.emptyFilteredBody')}
   >
-    {#if data.total === 0}<form method="POST" action="?/sync"><Button type="submit">{t('styles.sync')}</Button></form>{/if}
+    {#if data.total === 0}
+      <form method="POST" action="?/sync"><Button type="submit">{t('styles.sync')}</Button></form>
+    {/if}
   </EmptyState>
 {:else}
   <TableContainer>
@@ -94,7 +98,9 @@
             <TableCell>
               <a href="/styles/{style.id}">{style.name}</a>
               {#if style.origin === 'custom'}<Tag type="blue" size="sm">{t('styles.custom.label')}</Tag>{/if}
-              {#if style.requires_image_gen}<Tag type="warm-gray" size="sm" title={t('styles.imageGenTitle')}>{t('styles.imageGenTag')}</Tag>{/if}
+              {#if style.requires_image_gen}
+                <Tag type="warm-gray" size="sm" title={t('styles.imageGenTitle')}>{t('styles.imageGenTag')}</Tag>
+              {/if}
               <div class="mute small">
                 {style.name_cn ?? style.slug}{style.film ? ` · ${t('styles.filmDemo', { film: style.film })}` : ''}
               </div>
@@ -109,7 +115,9 @@
                 <Tag type="gray" size="sm">{t('styles.noVersion')}</Tag>
               {/if}
             </TableCell>
-            <TableCell style="text-align:right;white-space:nowrap"><Button href="/styles/{style.id}" kind="ghost" size="small">{t('styles.open')}</Button></TableCell>
+            <TableCell style="text-align:right;white-space:nowrap">
+              <Button href="/styles/{style.id}" kind="ghost" size="small">{t('styles.open')}</Button>
+            </TableCell>
           </TableRow>
         {/each}
       </TableBody>

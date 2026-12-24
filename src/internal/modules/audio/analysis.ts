@@ -10,10 +10,14 @@ const MAX_SECONDS = 60;
 
 /** Decode up to a minute of mono audio as float samples; empty when ffmpeg cannot read it. */
 function decode(file: string): Float32Array {
-  const run = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-t', String(MAX_SECONDS), '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-'], {
-    env: envWithFfmpeg(),
-    maxBuffer: RATE * MAX_SECONDS * 4 + 1_000_000
-  });
+  const run = spawnSync(
+    'ffmpeg',
+    ['-v', 'error', '-i', file, '-t', String(MAX_SECONDS), '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-'],
+    {
+      env: envWithFfmpeg(),
+      maxBuffer: RATE * MAX_SECONDS * 4 + 1_000_000
+    }
+  );
   const buffer = run.stdout;
   if (!buffer || buffer.length < FRAME * 4) return new Float32Array();
   const samples = new Float32Array(Math.floor(buffer.length / 4));

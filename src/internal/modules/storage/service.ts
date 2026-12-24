@@ -50,7 +50,11 @@ export function storageReport() {
 /** Newest database backups first. */
 export function listBackups() {
   if (!fs.existsSync(BACKUPS)) return [];
-  const names = fs.readdirSync(BACKUPS).filter((name) => name.endsWith('.db')).sort().reverse();
+  const names = fs
+    .readdirSync(BACKUPS)
+    .filter((name) => name.endsWith('.db'))
+    .sort()
+    .reverse();
   return names.slice(0, SHOWN_BACKUPS).map((name) => ({ name, bytes: fileSize(path.join(BACKUPS, name)) }));
 }
 

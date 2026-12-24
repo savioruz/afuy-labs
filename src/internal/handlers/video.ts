@@ -1,5 +1,15 @@
 import { error, redirect, type Actions, type ServerLoad } from '@sveltejs/kit';
-import { approveStoryboard, approveVideo, archiveVideo, cancelVideo, destroyVideo, requestChanges, retryVideo, retryVideoJob, videoDetail } from '../modules/videos/service.ts';
+import {
+  approveStoryboard,
+  approveVideo,
+  archiveVideo,
+  cancelVideo,
+  destroyVideo,
+  requestChanges,
+  retryVideo,
+  retryVideoJob,
+  videoDetail
+} from '../modules/videos/service.ts';
 import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
 

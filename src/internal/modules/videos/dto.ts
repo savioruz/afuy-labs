@@ -96,15 +96,19 @@ function readPhotoRows(form: FormData): (PhotoFormRow & { file: File | null })[]
     const match = /^photo(?:File|Url|Caption)_(\d+)$/.exec(key);
     if (match) ids.add(Number(match[1]));
   }
-  return [...ids].sort((a, b) => a - b).map((id) => {
-    const file = form.get(`photoFile_${id}`);
-    return {
-      id: String(id),
-      url: String(form.get(`photoUrl_${id}`) ?? '').trim(),
-      caption: String(form.get(`photoCaption_${id}`) ?? '').trim().slice(0, 160),
-      file: file instanceof File && file.size > 0 ? file : null
-    };
-  });
+  return [...ids]
+    .sort((a, b) => a - b)
+    .map((id) => {
+      const file = form.get(`photoFile_${id}`);
+      return {
+        id: String(id),
+        url: String(form.get(`photoUrl_${id}`) ?? '').trim(),
+        caption: String(form.get(`photoCaption_${id}`) ?? '')
+          .trim()
+          .slice(0, 160),
+        file: file instanceof File && file.size > 0 ? file : null
+      };
+    });
 }
 
 export function photoExtension(file: File): string | null {
@@ -173,7 +177,8 @@ export function parseCreateMusic(values: MusicFormValues, form: FormData): Creat
   if (values.song.length < 1 || values.song.length > 120) throw new AppError('errors.video.musicSongRequired');
   if (values.artist.length < 1 || values.artist.length > 120) throw new AppError('errors.video.musicArtistRequired');
   const rawDuration = values.duration === '' ? null : Number(values.duration);
-  if (rawDuration !== null && (!Number.isFinite(rawDuration) || rawDuration < 3 || rawDuration > 600)) throw new AppError('errors.video.musicDuration');
+  if (rawDuration !== null && (!Number.isFinite(rawDuration) || rawDuration < 3 || rawDuration > 600))
+    throw new AppError('errors.video.musicDuration');
   const music = form.get('music');
   const file = music instanceof File && music.size > 0 ? music : null;
   if (file && (!MUSIC_TYPES.test(file.name) || file.size > MUSIC_MAX)) throw new AppError('errors.video.musicType');

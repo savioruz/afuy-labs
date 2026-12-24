@@ -1,11 +1,24 @@
 // Model replies are untrusted input: every field is bounded and every id must exist.
 import { AppError } from '../../shared/errors.ts';
 import type { Voice } from '../audio/model.ts';
-import { MUSIC_MOODS, type MusicIdea, type MusicIdeaRequest, type NicheChoice, type SetupRequest, type SetupSuggestion, type StyleChoice, type TopicClassification, type TopicRequest } from './model.ts';
+import {
+  MUSIC_MOODS,
+  type MusicIdea,
+  type MusicIdeaRequest,
+  type NicheChoice,
+  type SetupRequest,
+  type SetupSuggestion,
+  type StyleChoice,
+  type TopicClassification,
+  type TopicRequest
+} from './model.ts';
 
 type Raw = Record<string, unknown>;
 
-const line = (value: unknown, max: number) => String(value ?? '').trim().slice(0, max);
+const line = (value: unknown, max: number) =>
+  String(value ?? '')
+    .trim()
+    .slice(0, max);
 
 function parseObject(text: string): Raw {
   const start = text.indexOf('{');
@@ -25,7 +38,10 @@ export function parseTopic(value: unknown): string {
 }
 
 export function parseBrief(text: string): string {
-  const brief = text.trim().replace(/^["“]|["”]$/g, '').trim();
+  const brief = text
+    .trim()
+    .replace(/^["“]|["”]$/g, '')
+    .trim();
   if (!brief) throw new AppError('errors.model.emptyBrief');
   return brief.slice(0, 900);
 }
@@ -94,5 +110,8 @@ function parseNiche(raw: Raw, niches: NicheChoice[]) {
 /** The id, or the name/slug some models echo instead of it. */
 function findStyle(styles: StyleChoice[], value: unknown): StyleChoice | undefined {
   const text = line(value, 120).toLowerCase();
-  return styles.find((style) => style.id === Number(text)) ?? styles.find((style) => [style.slug, style.name].some((name) => name.toLowerCase() === text));
+  return (
+    styles.find((style) => style.id === Number(text)) ??
+    styles.find((style) => [style.slug, style.name].some((name) => name.toLowerCase() === text))
+  );
 }

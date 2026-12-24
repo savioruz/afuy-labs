@@ -12,7 +12,8 @@ export default {
   'nav.create.music': 'Musik',
   'links.pageTitle': 'Link video · Afuy Labs',
   'links.title': 'Dari link video',
-  'links.sub': 'Tempel link TikTok atau YouTube. Studio membaca ide dan hook-nya, memilih channel, lalu menulis judul dan brief baru—bukan menyalin video aslinya.',
+  'links.sub':
+    'Tempel link TikTok atau YouTube. Studio membaca ide dan hook-nya, memilih channel, lalu menulis judul dan brief baru—bukan menyalin video aslinya.',
   'links.urlLabel': 'Link video',
   'links.urlPlaceholder': 'https://www.tiktok.com/@akun/video/… atau https://youtube.com/shorts/…',
   'links.urlHint': 'TikTok dan YouTube (termasuk Shorts dan link pendek). Halaman dibaca gratis; SerpAPI dipakai bila halaman memblokir.',
@@ -35,7 +36,8 @@ export default {
   'links.ok.saved': 'Draf disimpan sebagai topik di inbox.',
   'trending.pageTitle': 'Trending · Afuy Labs',
   'trending.title': 'Trending',
-  'trending.sub': 'Tren tersimpan dari pengambilan harian: lagu untuk video musik (tanpa narasi) dan topik/hashtag untuk diceritakan. Data disimpan permanen.',
+  'trending.sub':
+    'Tren tersimpan dari pengambilan harian: lagu untuk video musik (tanpa narasi) dan topik/hashtag untuk diceritakan. Data disimpan permanen.',
   'trending.settings': 'Pengaturan trending',
   'trending.date': 'Tanggal ambil',
   'trending.platform': 'Platform',
@@ -67,19 +69,22 @@ export default {
   'trending.ok.saved': 'Disimpan sebagai topik di inbox.',
   'createMusic.pageTitle': 'Video musik · Afuy Labs',
   'createMusic.title': 'Video musik',
-  'createMusic.sub': 'Video animasi tanpa narasi dan tanpa caption, ditata mengikuti suasana lagu dan topik yang kamu pilih. Lagunya tidak ditempel ke MP4; pasang lagu yang sama dari library platform saat posting.',
+  'createMusic.sub':
+    'Video animasi tanpa narasi dan tanpa caption, ditata mengikuti suasana lagu dan topik yang kamu pilih. Lagunya tidak ditempel ke MP4; pasang lagu yang sama dari library platform saat posting.',
   'createMusic.song': 'Judul lagu',
   'createMusic.songPlaceholder': 'mis. Salting Ko Paling Manis',
   'createMusic.artist': 'Artis',
   'createMusic.artistPlaceholder': 'mis. Rendy Da Silva',
   'createMusic.file': 'File lagu (opsional)',
-  'createMusic.fileHint': 'MP3, WAV, M4A, FLAC, atau OGG maksimal 25 MB. File hanya dipakai untuk analisis tempo dan pratinjau di studio, tidak pernah masuk ke video.',
+  'createMusic.fileHint':
+    'MP3, WAV, M4A, FLAC, atau OGG maksimal 25 MB. File hanya dipakai untuk analisis tempo dan pratinjau di studio, tidak pernah masuk ke video.',
   'createMusic.detected': 'durasi lagu {seconds} s',
   'createMusic.duration': 'Durasi video (detik)',
   'createMusic.durationHint': 'Terisi otomatis dari lagu saat file diunggah (maks {max} s), atau isi sendiri. Boleh diubah kapan saja.',
   'createMusic.mood': 'Suasana (opsional)',
   'createMusic.moodAuto': 'Otomatis — riset tema lagu',
-  'createMusic.moodHint': 'Kosongkan supaya agent meriset tema lagu lewat web search. Pilih manual kalau suasana sebenarnya berbeda dari judulnya (mis. lagu sedih versi DJ).',
+  'createMusic.moodHint':
+    'Kosongkan supaya agent meriset tema lagu lewat web search. Pilih manual kalau suasana sebenarnya berbeda dari judulnya (mis. lagu sedih versi DJ).',
   'createMusic.mood.sad': 'Sedih',
   'createMusic.mood.energetic': 'Semangat',
   'createMusic.mood.calm': 'Tenang',
@@ -218,7 +223,8 @@ export default {
   'login.confirm': 'Ulangi kata sandi',
   'login.createAccount': 'Buat akun',
   'login.signIn': 'Masuk',
-  'login.legal': 'Lemo-Opuscar: kode MIT, dokumen style CC BY-NC 4.0. Atribusi “Lemo-Opuscar by Lemomo (LemoLab)” dipertahankan. Pemakaian pribadi tidak masalah; penggunaan komersial perlu lisensi dokumen dari pemiliknya.',
+  'login.legal':
+    'Lemo-Opuscar: kode MIT, dokumen style CC BY-NC 4.0. Atribusi “Lemo-Opuscar by Lemomo (LemoLab)” dipertahankan. Pemakaian pribadi tidak masalah; penggunaan komersial perlu lisensi dokumen dari pemiliknya.',
 
   'videos.pageTitle': 'Video · Afuy Labs',
   'videos.title': 'Pustaka video',
@@ -330,7 +336,8 @@ export default {
   'videoNew.pageTitle': 'Buat shorts · Afuy Labs',
   'videoNew.breadcrumb': 'Baru',
   'videoNew.title': 'Buat shorts',
-  'videoNew.sub': 'Pilih style dan preset platform, tulis brief. Agent menulis halaman film, TTS mengisi narasi, renderer menggabungkan MP4.',
+  'videoNew.sub':
+    'Pilih style dan preset platform, tulis brief. Agent menulis halaman film, TTS mengisi narasi, renderer menggabungkan MP4.',
   'videoNew.noStyles': 'Belum ada style dengan versi aktif.',
   'videoNew.syncLibrary': 'Sinkronkan library',
   'videoNew.fromTopic': 'Dibuat dari topik #{id}. Topik itu ditandai “sudah dipakai” setelah video dibuat.',
@@ -352,7 +359,8 @@ export default {
   'videoNew.niche': 'Channel',
   'videoNew.nicheAuto': '— tanpa channel —',
   'videoNew.newNicheHint': 'Agent mengusulkan channel baru “{name}”; buat dulu bila ingin memakainya.',
-  'videoNew.nicheEmptyHint': 'Pilih channel tujuan supaya agent menulis untuk penontonnya. Platform pertama channel dipakai sebagai preset.',
+  'videoNew.nicheEmptyHint':
+    'Pilih channel tujuan supaya agent menulis untuk penontonnya. Platform pertama channel dipakai sebagai preset.',
   'videoNew.preset': 'Preset platform',
   'videoNew.duration': 'Durasi target (detik)',
   'videoNew.durationHint': 'Petunjuk, bukan batas: durasi final mengikuti narasi + ekor musik, bisa sedikit lebih panjang atau pendek.',
@@ -367,15 +375,18 @@ export default {
   'videoNew.photosHint': 'Foto yang kamu berikan dipakai lebih dulu; agent baru mencari sendiri untuk subjek yang belum tercakup.',
   'videoNew.photoSource': 'Sumber foto',
   'videoNew.photoSourceWeb': 'Foto saya + tambahan dari web',
-  'videoNew.photoSourceWebHint': 'Foto kamu selalu dipakai lebih dulu. Agent menambah foto dari web hanya untuk subjek yang belum ada fotonya.',
+  'videoNew.photoSourceWebHint':
+    'Foto kamu selalu dipakai lebih dulu. Agent menambah foto dari web hanya untuk subjek yang belum ada fotonya.',
   'videoNew.photoSourceUser': 'Foto saya saja',
-  'videoNew.photoSourceUserHint': 'Agent tidak mencari gambar dari web sama sekali. Adegan lain digambar dengan kode. Minimal satu foto wajib diisi.',
+  'videoNew.photoSourceUserHint':
+    'Agent tidak mencari gambar dari web sama sekali. Adegan lain digambar dengan kode. Minimal satu foto wajib diisi.',
   'videoNew.photoFile': 'Unggah foto',
   'videoNew.photoOr': 'atau tempel link foto',
   'videoNew.photoFirst': 'pembuka film',
   'videoNew.photoCaption': 'Keterangan (opsional)',
   'videoNew.photoCaptionPlaceholder': 'mis. CBR250RR 2017 di lintasan drag',
-  'videoNew.photoCaptionHint': 'Keterangan membantu agent menempatkan foto di adegan yang tepat. Maksimal 6 foto; PNG, JPG, atau WebP hingga 10 MB.',
+  'videoNew.photoCaptionHint':
+    'Keterangan membantu agent menempatkan foto di adegan yang tepat. Maksimal 6 foto; PNG, JPG, atau WebP hingga 10 MB.',
   'videoNew.photoAdd': 'Tambah foto ({n}/{max})',
   'videoNew.photoRemove': 'Hapus baris foto',
   'videoNew.photoRemoveAria': 'Hapus baris foto {n}',
@@ -427,7 +438,6 @@ export default {
   'job.ok.retry': 'Job kembali ke antrean.',
   'job.heading': 'Job #{id}',
   'job.commit': 'commit {value}',
-
 
   'review.pageTitle': 'Tinjauan · Afuy Labs',
   'review.title': 'Antrean tinjauan',
@@ -560,12 +570,14 @@ export default {
   'settings.providers.keyHint': 'Setelah disimpan, hanya 4 karakter terakhir yang bisa dilihat.',
   'settings.providers.saveKey': 'Simpan key',
   'settings.providers.testTitle': 'Uji provider',
-  'settings.providers.testHint': 'Satu permintaan kecil sesuai jenis provider: model, sintesis satu kalimat, pencarian, atau ambil halaman.',
+  'settings.providers.testHint':
+    'Satu permintaan kecil sesuai jenis provider: model, sintesis satu kalimat, pencarian, atau ambil halaman.',
   'settings.providers.testButton': 'Uji koneksi & key',
   'settings.providers.delete': 'Hapus',
   'settings.providers.add': 'Tambah provider',
   'settings.providers.kind': 'Jenis',
-  'settings.providers.protocolHint': 'Pencarian: SearXNG / Tavily / Brave / Exa / SerpAPI / OpenAI (Responses web_search) / Gateway. Ambil halaman: Firecrawl / Exa / Jina / Gateway.',
+  'settings.providers.protocolHint':
+    'Pencarian: SearXNG / Tavily / Brave / Exa / SerpAPI / OpenAI (Responses web_search) / Gateway. Ambil halaman: Firecrawl / Exa / Jina / Gateway.',
   'settings.providers.labelPlaceholder': 'mis. Claude Sonnet',
   'settings.providers.modelPlaceholder': 'claude-sonnet-4-5 / gpt-4o-mini-tts / gpt-image-1',
   'settings.providers.baseUrlPlaceholder': 'https://api.anthropic.com',
@@ -575,7 +587,8 @@ export default {
   'settings.backup.title': 'Backup provider',
   'settings.backup.outside': 'di luar database',
   'settings.backup.bodyPre': 'Providers, route, dan API key terenkripsi juga disimpan di ',
-  'settings.backup.bodyPost': ' setiap kali diubah, lalu dipulihkan otomatis bila tabel provider kosong. Ekspor untuk pindah mesin; impor untuk memuat ulang.',
+  'settings.backup.bodyPost':
+    ' setiap kali diubah, lalu dipulihkan otomatis bila tabel provider kosong. Ekspor untuk pindah mesin; impor untuk memuat ulang.',
   'settings.backup.last': 'Backup terakhir: {at} · {providers} provider · {credentials} key',
   'settings.backup.none': 'Belum ada berkas backup; dibuat setelah provider pertama disimpan.',
   'settings.backup.export': 'Ekspor JSON',
@@ -607,7 +620,8 @@ export default {
   'settings.studio.uiLanguage': 'Bahasa antarmuka',
   'settings.studio.uiLanguageHint': 'Bahasa teks di aplikasi ini; tidak mengubah bahasa narasi video.',
   'settings.studio.subagents': 'Subagent paralel',
-  'settings.studio.subagentsHint': 'Planner menyusun rencana, lalu tiap subagent menggambar satu adegan. Turunkan bila provider agent sering membalas 429.',
+  'settings.studio.subagentsHint':
+    'Planner menyusun rencana, lalu tiap subagent menggambar satu adegan. Turunkan bila provider agent sering membalas 429.',
   'settings.studio.captions': 'Caption',
   'settings.studio.captionsBurn': 'Tempel di film (dari timeline narasi)',
   'settings.studio.captionsOff': 'Tanpa caption',
@@ -615,10 +629,12 @@ export default {
   'settings.studio.musicMode': 'Musik latar',
   'settings.studio.musicAuto': 'Otomatis (ElevenLabs Music, instrumental)',
   'settings.studio.musicOff': 'Hanya musik yang diunggah',
-  'settings.studio.musicHint': 'Musik dibuat sepanjang durasi final dan dipadukan di bawah narasi dengan fade-out. Butuh provider ElevenLabs pada route TTS.',
+  'settings.studio.musicHint':
+    'Musik dibuat sepanjang durasi final dan dipadukan di bawah narasi dengan fade-out. Butuh provider ElevenLabs pada route TTS.',
   'settings.studio.defaultVoice': 'Suara TTS default',
   'settings.studio.musicMax': 'Batas durasi musik otomatis (detik)',
-  'settings.studio.musicMaxHint': 'Saat file lagu diunggah dan durasi dikosongkan, durasi video diambil dari panjang lagu sampai batas ini. Durasi tetap bisa diisi manual per video.',
+  'settings.studio.musicMaxHint':
+    'Saat file lagu diunggah dan durasi dikosongkan, durasi video diambil dari panjang lagu sampai batas ini. Durasi tetap bisa diisi manual per video.',
   'settings.studio.save': 'Simpan pengaturan',
   'settings.runtime.title': 'Runtime',
   'settings.runtime.sub': 'diperiksa saat startup dan sebelum setiap job',
@@ -637,12 +653,14 @@ export default {
   'settings.storage.videos': 'Video final',
   'settings.storage.styles': 'Snapshot style',
   'settings.storage.cleanupTitle': 'Bersihkan folder kerja',
-  'settings.storage.cleanupBody': 'Menghapus folder kerja job yang sudah selesai, gagal, atau dibatalkan: still pratinjau, halaman film, dan audio per baris. Database, video final, dan style snapshot tidak disentuh.',
+  'settings.storage.cleanupBody':
+    'Menghapus folder kerja job yang sudah selesai, gagal, atau dibatalkan: still pratinjau, halaman film, dan audio per baris. Database, video final, dan style snapshot tidak disentuh.',
   'settings.storage.cleanupCount': '{n} job selesai di antaranya.',
   'settings.storage.cleanupButton': 'Bersihkan folder kerja lama',
   'settings.storage.backupTitle': 'Backup database',
   'settings.storage.backupBodyPre': 'Salinan konsisten dari SQLite (VACUUM INTO) ke ',
-  'settings.storage.backupBodyMid': '. Migrasi juga membuat backup otomatis sebelum mengubah skema. Media (MP4, snapshot style) tetap di folder ',
+  'settings.storage.backupBodyMid':
+    '. Migrasi juga membuat backup otomatis sebelum mengubah skema. Media (MP4, snapshot style) tetap di folder ',
   'settings.storage.backupBodyPost': ' folder.',
   'settings.storage.backupButton': 'Backup sekarang',
   'settings.storage.keyPre': 'Kunci enkripsi ada di ',
@@ -668,14 +686,16 @@ export default {
   'settings.trending.usage': '{used} dari {budget} kredit terpakai bulan ini.',
   'settings.trending.needProvider': 'Butuh provider aktif dengan protokol SerpAPI dan API key (lihat Pengaturan → Providers).',
   'settings.trending.keywordsTitle': 'Kata kunci per channel',
-  'settings.trending.keywordsHint': 'Tiap channel dengan kata kunci ikut satu query TikTok Discover tiap hari (1 kredit). Kosongkan untuk melewati channel, atau isi khusus supaya tidak boros.',
+  'settings.trending.keywordsHint':
+    'Tiap channel dengan kata kunci ikut satu query TikTok Discover tiap hari (1 kredit). Kosongkan untuk melewati channel, atau isi khusus supaya tidak boros.',
   'settings.trending.keywordLabel': 'Kata kunci trending {name}',
   'settings.trending.keywordPlaceholder': 'mis. modifikasi motor',
   'settings.trending.save': 'Simpan pengaturan trending',
   'settings.trending.fetchNow': 'Ambil sekarang',
   'settings.trending.last': 'Terakhir: {at} · {purpose} · {items} item',
   'settings.trending.never': 'Belum pernah diambil.',
-  'settings.trending.workerHint': 'Pengambilan otomatis berjalan di worker saat worker hidup; bila mesin mati pada jamnya, diambil begitu worker menyala (maksimal sekali per hari).',
+  'settings.trending.workerHint':
+    'Pengambilan otomatis berjalan di worker saat worker hidup; bila mesin mati pada jamnya, diambil begitu worker menyala (maksimal sekali per hari).',
   'settings.ok.backupDb': 'Backup dibuat: backups/{name} ({kb} KB).',
   'settings.ok.cleanupJobs': '{n} folder kerja job lama dibersihkan. Database dan video final tidak dihapus.',
 
@@ -861,7 +881,8 @@ export default {
   'health.modelOk': 'Model {model} menjawab.',
   'health.modelsOk': 'Kunci diterima; endpoint /models menjawab 200.',
   'health.voicesOk': 'Kunci diterima · {n} voice: {list}',
-  'health.voiceMissing': 'voice {voice} tidak ada di workspace ini. Voice dari Library harus ditambahkan dulu (ElevenLabs → Voices → Add to my voices)',
+  'health.voiceMissing':
+    'voice {voice} tidak ada di workspace ini. Voice dari Library harus ditambahkan dulu (ElevenLabs → Voices → Add to my voices)',
   'health.synthFailed': '{status} sintesis gagal: {detail}',
   'health.voiceOk': 'Voice {voice} siap: 1 kalimat uji → {kb} KB audio.',
   'health.testText': 'Uji suara.',
@@ -910,7 +931,8 @@ export default {
   'logs.authoring.filmChecked': 'pemeriksaan film lolos: {n} adegan',
   'logs.render.cancel': 'dibatalkan; menghentikan proses',
   'logs.render.timeout': 'timeout {seconds} s; proses dihentikan',
-  'logs.providers.restored': 'provider dipulihkan dari {file}: {providers} provider, {keys} key, {skipped} key dilewati (kunci enkripsi berbeda)',
+  'logs.providers.restored':
+    'provider dipulihkan dari {file}: {providers} provider, {keys} key, {skipped} key dilewati (kunci enkripsi berbeda)',
   'logs.providers.restoreFailed': 'provider backup tidak bisa dipulihkan: {reason}',
   'logs.worker.up': 'worker up · db {db} · bundle {lemo}{requeued}',
   'logs.worker.requeued': ' · requeued {n}',
@@ -940,14 +962,16 @@ export default {
   'db.orphanRows': 'Foreign key check: {n} baris yatim setelah migrasi.',
   'db.backupVacuumFailed': 'Backup VACUUM gagal, mencoba salin berkas: {reason}',
   'db.backupFailed': 'Backup database gagal ({target}): {reason}',
-  'db.emptyWithArtifacts': 'Database {dbPath} kosong, tetapi folder data berisi artefak. Jangan lanjutkan: pulihkan data/backups/*.db atau jalankan bun scripts/restore-from-artifacts.mjs. Untuk memulai studio baru, pindahkan dulu data/jobs dan data/videos.',
+  'db.emptyWithArtifacts':
+    'Database {dbPath} kosong, tetapi folder data berisi artefak. Jangan lanjutkan: pulihkan data/backups/*.db atau jalankan bun scripts/restore-from-artifacts.mjs. Untuk memulai studio baru, pindahkan dulu data/jobs dan data/videos.',
   'cli.noJs': 'check-js: tidak ada berkas JS',
   'cli.undefinedNames': 'check-js: nama yang tidak terdefinisi ({n}):',
   'cli.tscFailed': 'check-js: gagal menjalankan tsc ({reason})',
   'cli.allGood': 'check-js: {n} berkas JS, tidak ada nama yang tidak terdefinisi',
   'cli.dev.webStopped': '{name} berhenti ({reason}); worker ikut dihentikan.',
   'cli.dev.workerStopped': '{name} berhenti ({reason}) setelah {seconds} s.',
-  'cli.dev.workerGaveUp': 'worker gagal start 3×; web tetap jalan. Cek data/worker.lock (pid pemegangnya) lalu jalankan "bun run worker" manual.',
+  'cli.dev.workerGaveUp':
+    'worker gagal start 3×; web tetap jalan. Cek data/worker.lock (pid pemegangnya) lalu jalankan "bun run worker" manual.',
   'cli.dev.workerRetry': 'mencoba menyalakan worker lagi dalam {seconds} s (percobaan {attempt}/3).',
   'cli.dev.banner': 'Afuy Labs: web + worker. Ctrl-C menghentikan keduanya.',
   'cli.restore.styles': 'Style disinkronkan: {summary}',
@@ -970,7 +994,8 @@ export default {
   'errors.topic.tooMany': 'Maksimal {max} topik sekaligus.',
   'niches.pageTitle': 'Channel · Afuy Labs',
   'niches.title': 'Channel & topik',
-  'niches.sub': 'Satu channel = satu akun YouTube, TikTok, atau Instagram. Deskripsinya dipakai agent untuk memilah topik dan menulis film untuk penontonnya.',
+  'niches.sub':
+    'Satu channel = satu akun YouTube, TikTok, atau Instagram. Deskripsinya dipakai agent untuk memilah topik dan menulis film untuk penontonnya.',
   'niches.newChannel': 'Channel baru',
   'niches.channelsLabel': 'Daftar channel',
   'niches.emptyChannelsTitle': 'Belum ada channel',
@@ -994,17 +1019,20 @@ export default {
   'niches.field.platforms': 'Platform',
   'niches.field.platformsHint': 'Centang semua tempat channel ini memposting. Platform pertama jadi preset saat membuat video.',
   'niches.field.about': 'Tentang channel',
-  'niches.field.aboutPlaceholder': 'Apa yang dibahas, sudut pandangnya, dan apa yang tidak pernah dibahas. mis. Sains sehari-hari dijelaskan lewat eksperimen dapur dan angka yang mudah dibayangkan.',
+  'niches.field.aboutPlaceholder':
+    'Apa yang dibahas, sudut pandangnya, dan apa yang tidak pernah dibahas. mis. Sains sehari-hari dijelaskan lewat eksperimen dapur dan angka yang mudah dibayangkan.',
   'niches.field.aboutHint': 'Dipakai agent untuk mengklasifikasi topik dan menyusun film. {n}/600 karakter.',
   'niches.field.audience': 'Penonton (opsional)',
   'niches.field.audiencePlaceholder': 'mis. pelajar SMA dan mahasiswa yang suka fakta unik',
   'niches.field.logo': 'Logo (opsional)',
-  'niches.field.logoHint': 'PNG, JPG, atau WebP, maksimal 2 MB, sisi terpendek minimal 64 px. Tampil di samping nama channel pada kartu penutup video.',
+  'niches.field.logoHint':
+    'PNG, JPG, atau WebP, maksimal 2 MB, sisi terpendek minimal 64 px. Tampil di samping nama channel pada kartu penutup video.',
   'niches.field.currentLogo': 'Logo saat ini',
   'niches.field.chooseLogo': 'Pilih file logo',
   'niches.field.removeLogo': 'Hapus logo',
   'niches.field.illustrationOnly': 'Hanya ilustrasi 2D',
-  'niches.field.illustrationOnlyHint': 'Semua adegan digambar sebagai ilustrasi 2D. Foto unggahan dan foto dari web ditolak untuk channel ini.',
+  'niches.field.illustrationOnlyHint':
+    'Semua adegan digambar sebagai ilustrasi 2D. Foto unggahan dan foto dari web ditolak untuk channel ini.',
   'niches.save': 'Simpan channel',
   'niches.create': 'Buat channel',
   'niches.topicsTitle': 'Semua topik',
@@ -1014,7 +1042,8 @@ export default {
   'niches.filter.all': 'Semua channel',
   'niches.filter.none': 'Tanpa channel ({n})',
   'niches.addTopicsLabel': 'Topik baru',
-  'niches.addTopicsPlaceholder': 'Satu topik per baris, mis.\nKenapa langit senja berwarna oranye\nSeberapa besar turbin angin lepas pantai terbesar',
+  'niches.addTopicsPlaceholder':
+    'Satu topik per baris, mis.\nKenapa langit senja berwarna oranye\nSeberapa besar turbin angin lepas pantai terbesar',
   'niches.addTopicsHint': 'Satu baris = satu topik, maksimal 50 sekaligus.',
   'niches.addTo': 'Masukkan ke',
   'niches.noChannelOption': '— tanpa channel —',
@@ -1071,9 +1100,11 @@ export default {
   'characters.rig': 'Rig potongan 2D',
   'characters.rigParts': 'Bagian tubuh',
   'characters.rigPreview': 'Pratinjau susunan bagian tubuh dan titik sendi',
-  'characters.rigPreviewHint': 'Seret bagian tubuh atau titik merah untuk mengatur posisi dan sendi. Gunakan angka di bawah untuk penyesuaian presisi dan ukuran.',
+  'characters.rigPreviewHint':
+    'Seret bagian tubuh atau titik merah untuk mengatur posisi dan sendi. Gunakan angka di bawah untuk penyesuaian presisi dan ukuran.',
   'characters.rigJoint': 'Sendi',
-  'characters.rigHint': 'Unggah PNG atau WebP transparan untuk setiap bagian. Badan dan kepala wajib diisi. Posisi dan ukuran menggunakan koordinat kanvas 0–1; titik sendi menggunakan koordinat gambar bagian 0–1. Bagian bawah memerlukan bagian atas yang sesuai.',
+  'characters.rigHint':
+    'Unggah PNG atau WebP transparan untuk setiap bagian. Badan dan kepala wajib diisi. Posisi dan ukuran menggunakan koordinat kanvas 0–1; titik sendi menggunakan koordinat gambar bagian 0–1. Bagian bawah memerlukan bagian atas yang sesuai.',
   'characters.rigExpressionHint': 'Deskripsikan ekspresi bila diperlukan; semua ekspresi bersifat opsional.',
   'characters.rigImage': 'Gambar bagian',
   'characters.rigTorso': 'Badan',
@@ -1119,7 +1150,8 @@ export default {
   'characters.notFound': 'Karakter tidak ditemukan.',
   'characters.removeReference': 'Hapus gambar referensi',
   'characters.saved': 'Karakter disimpan.',
-  'characters.codeLimit': 'Komponen Bang Jo memiliki rupa tetap. Aturan visual dan gambar referensi tidak mengubah rupa komponen; gunakan sprite unggahan untuk rupa karakter sendiri.',
+  'characters.codeLimit':
+    'Komponen Bang Jo memiliki rupa tetap. Aturan visual dan gambar referensi tidak mengubah rupa komponen; gunakan sprite unggahan untuk rupa karakter sendiri.',
   'errors.character.name': 'Nama karakter wajib diisi dan maksimal 120 karakter.',
   'errors.character.details': 'Deskripsi atau aturan visual terlalu panjang.',
   'errors.character.component': 'Komponen karakter tidak didukung.',
@@ -1131,5 +1163,5 @@ export default {
   'errors.character.transparent': 'Sprite harus memiliki piksel transparan dan terlihat.',
   'errors.character.notFound': 'Karakter tidak ditemukan.',
   'errors.character.channel': 'Channel atau karakter tidak ditemukan.',
-  'errors.character.prompt': 'Prompt gambar referensi wajib diisi.',
+  'errors.character.prompt': 'Prompt gambar referensi wajib diisi.'
 } as const;

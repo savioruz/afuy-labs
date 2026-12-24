@@ -14,7 +14,14 @@ import {
   type VersionContent
 } from './repository.ts';
 
-export { listCharacters, findCharacter, listCharacterVersions, findCharacterVersion, deleteCharacter, setChannelCharacter } from './repository.ts';
+export {
+  listCharacters,
+  findCharacter,
+  listCharacterVersions,
+  findCharacterVersion,
+  deleteCharacter,
+  setChannelCharacter
+} from './repository.ts';
 
 async function save(input: CharacterInput, current?: Character): Promise<Character> {
   const parsed = parseCharacter(input);
@@ -34,15 +41,22 @@ async function save(input: CharacterInput, current?: Character): Promise<Charact
   };
   try {
     const existingReference = new Set(current?.reference_image ? [current.reference_image] : []);
-    const existingSprites = new Set(current?.render_type === 'sprite' ? Object.values(current.expressions).filter((value): value is string => typeof value === 'string') : []);
+    const existingSprites = new Set(
+      current?.render_type === 'sprite'
+        ? Object.values(current.expressions).filter((value): value is string => typeof value === 'string')
+        : []
+    );
     const reference_image = parsed.reference_image === null ? null : await store(parsed.reference_image, existingReference, false);
-    const palette = !reference_image ? [] : reference_image === current?.reference_image ? current.palette : extractCharacterPalette(reference_image);
+    const palette = !reference_image
+      ? []
+      : reference_image === current?.reference_image
+        ? current.palette
+        : extractCharacterPalette(reference_image);
     const expressions: CharacterExpressions = {};
     for (const [key, value] of Object.entries(parsed.expressions)) {
       if (value === undefined) continue;
-      expressions[key as CharacterExpression] = parsed.render_type === 'sprite'
-        ? await store(value, existingSprites, true)
-        : (value as string).trim();
+      expressions[key as CharacterExpression] =
+        parsed.render_type === 'sprite' ? await store(value, existingSprites, true) : (value as string).trim();
     }
     let rig: Rig | null = null;
     if (parsed.render_type === 'rig' && parsed.rig) {
@@ -54,8 +68,17 @@ async function save(input: CharacterInput, current?: Character): Promise<Charact
         rig.parts[partName] = { ...part, image: await store(part.image, new Set(existingImage ? [existingImage] : []), true, true) };
       }
     }
-    const content: VersionContent = { name: parsed.name, description: parsed.description, visual_rules: parsed.visual_rules,
-      render_type: parsed.render_type, component_key: parsed.component_key, reference_image, palette, expressions, rig };
+    const content: VersionContent = {
+      name: parsed.name,
+      description: parsed.description,
+      visual_rules: parsed.visual_rules,
+      render_type: parsed.render_type,
+      component_key: parsed.component_key,
+      reference_image,
+      palette,
+      expressions,
+      rig
+    };
     return current ? insertCharacterVersion(current.id, content) : insertCharacter(content);
   } catch (error) {
     for (const ref of created) discardCharacterAsset(ref);

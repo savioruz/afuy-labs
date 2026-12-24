@@ -30,7 +30,10 @@ function atLeast(tuple: number[] | null, minimum: number[]): boolean {
 }
 
 function pythonBin() {
-  const venv = process.platform === 'win32' ? path.join(config.lemoDir, '.venv', 'Scripts', 'python.exe') : path.join(config.lemoDir, '.venv', 'bin', 'python');
+  const venv =
+    process.platform === 'win32'
+      ? path.join(config.lemoDir, '.venv', 'Scripts', 'python.exe')
+      : path.join(config.lemoDir, '.venv', 'bin', 'python');
   return fs.existsSync(venv) ? venv : config.pythonBin;
 }
 
@@ -46,9 +49,7 @@ function chromeCheck() {
     .split('\n')
     .map((value) => value.trim())
     .find((value) => value.startsWith('ready '));
-  return r.ok && line
-    ? { ok: true, detail: line.slice(6) }
-    : { ok: false, detail: t('toolchain.chromeFailed') };
+  return r.ok && line ? { ok: true, detail: line.slice(6) } : { ok: false, detail: t('toolchain.chromeFailed') };
 }
 
 export function preflight(): PreflightReport {
@@ -65,7 +66,12 @@ export function preflight(): PreflightReport {
     detail: ffmpeg.ok ? (ffver ? ffver.join('.') : ffmpeg.out.split('\n')[0]) : t('toolchain.notInPath')
   });
   const ffprobe = cmd('ffprobe', ['-version']).ok;
-  checks.push({ id: 'ffprobe', label: t('toolchain.ffprobe'), ok: ffprobe, detail: ffprobe ? t('toolchain.ready') : t('toolchain.notFound') });
+  checks.push({
+    id: 'ffprobe',
+    label: t('toolchain.ffprobe'),
+    ok: ffprobe,
+    detail: ffprobe ? t('toolchain.ready') : t('toolchain.notFound')
+  });
 
   const node = cmd(config.nodeBin, ['--version']);
   checks.push({
@@ -95,7 +101,12 @@ export function preflight(): PreflightReport {
   checks.push({ id: 'chrome', label: t('toolchain.chrome'), ok: chrome.ok, detail: chrome.detail });
 
   const libOk = lib.exists && fs.existsSync(path.join(config.lemoDir, 'core', 'render', 'video.mjs'));
-  checks.push({ id: 'library', label: t('toolchain.library'), ok: libOk, detail: libOk ? `${lib.path} @ ${lib.commit ?? '?'}` : t('toolchain.libraryMissing', { dir: lib.path }) });
+  checks.push({
+    id: 'library',
+    label: t('toolchain.library'),
+    ok: libOk,
+    detail: libOk ? `${lib.path} @ ${lib.commit ?? '?'}` : t('toolchain.libraryMissing', { dir: lib.path })
+  });
 
   const result = { ok: checks.every((c) => c.ok), checks, library: lib, checkedAt: new Date().toISOString() };
   cached = { at: Date.now(), locale: serverLocale(), result };
@@ -116,6 +127,9 @@ export function toolchainRecord(): ToolchainRecord {
 export function assertPreflight() {
   const { ok, checks } = preflight();
   if (ok) return;
-  const missing = checks.filter((c) => !c.ok).map((c) => `${c.label} (${c.detail})`).join('; ');
+  const missing = checks
+    .filter((c) => !c.ok)
+    .map((c) => `${c.label} (${c.detail})`)
+    .join('; ');
   throw new AppError('errors.toolchain.notReady', { missing });
 }

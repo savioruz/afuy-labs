@@ -12,7 +12,13 @@ export const load = (({ url }) => {
   // Query params come from the channel page (topic → "Buat video").
   const param = (name: string) => url.searchParams.get(name) ?? '';
   return {
-    prefill: { topic: param('topic'), brief: param('brief'), duration: param('duration'), topicId: param('topicId'), nicheId: param('nicheId') },
+    prefill: {
+      topic: param('topic'),
+      brief: param('brief'),
+      duration: param('duration'),
+      topicId: param('topicId'),
+      nicheId: param('nicheId')
+    },
     niches: listNiches(),
     characters: listCharacters(),
     styles: listStyleOptions(),

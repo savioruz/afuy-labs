@@ -23,7 +23,10 @@ export const countActive = () => count(`SELECT COUNT(*) AS n FROM jobs WHERE sta
 export const countAll = () => count('SELECT COUNT(*) AS n FROM jobs');
 
 export function findJob(id: number) {
-  return get<Job>('SELECT id, video_id, kind, status, stage, attempt, payload, log, error_safe, cost_estimate, created_at, started_at, finished_at FROM jobs WHERE id = ?', id);
+  return get<Job>(
+    'SELECT id, video_id, kind, status, stage, attempt, payload, log, error_safe, cost_estimate, created_at, started_at, finished_at FROM jobs WHERE id = ?',
+    id
+  );
 }
 
 export function listJobs(status: string | null, limit = 100) {
@@ -35,7 +38,9 @@ export function listJobs(status: string | null, limit = 100) {
 }
 
 export function countByStatus(): Record<string, number> {
-  return Object.fromEntries(all<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM jobs GROUP BY status').map((row) => [row.status, row.n]));
+  return Object.fromEntries(
+    all<{ status: string; n: number }>('SELECT status, COUNT(*) AS n FROM jobs GROUP BY status').map((row) => [row.status, row.n])
+  );
 }
 
 /** Compact rows for the dashboard. */
@@ -53,20 +58,30 @@ export function listFinishedIds() {
 }
 
 export function listVideoJobs(videoId: number) {
-  return all<Job>('SELECT id, video_id, kind, status, stage, attempt, payload, log, error_safe, cost_estimate, created_at, started_at, finished_at FROM jobs WHERE video_id = ? ORDER BY id DESC', videoId);
+  return all<Job>(
+    'SELECT id, video_id, kind, status, stage, attempt, payload, log, error_safe, cost_estimate, created_at, started_at, finished_at FROM jobs WHERE video_id = ? ORDER BY id DESC',
+    videoId
+  );
 }
 
 /** Ids of this video's earlier jobs, newest first. */
 export function listEarlierJobIds(videoId: number, beforeJobId: number, limit = 12) {
-  return all<{ id: number }>('SELECT id FROM jobs WHERE video_id = ? AND id < ? ORDER BY id DESC LIMIT ?', videoId, beforeJobId, limit).map((row) => row.id);
+  return all<{ id: number }>('SELECT id FROM jobs WHERE video_id = ? AND id < ? ORDER BY id DESC LIMIT ?', videoId, beforeJobId, limit).map(
+    (row) => row.id
+  );
 }
 
 export function findActiveJob(videoId: number) {
-  return get<Job>(`SELECT id, video_id, kind, status, stage, attempt, payload, log, error_safe, cost_estimate, created_at, started_at, finished_at FROM jobs WHERE video_id = ? AND status IN ${ACTIVE} ORDER BY id DESC LIMIT 1`, videoId);
+  return get<Job>(
+    `SELECT id, video_id, kind, status, stage, attempt, payload, log, error_safe, cost_estimate, created_at, started_at, finished_at FROM jobs WHERE video_id = ? AND status IN ${ACTIVE} ORDER BY id DESC LIMIT 1`,
+    videoId
+  );
 }
 
 export function appendLog(id: number, line: string) {
-  const text = String(line ?? '').replace(/\r/g, '').trimEnd();
+  const text = String(line ?? '')
+    .replace(/\r/g, '')
+    .trimEnd();
   if (!text) return;
   const stamp = new Date().toTimeString().slice(0, 8);
   run(`UPDATE jobs SET log = substr(log || ? || char(10), -60000) WHERE id = ?`, `[${stamp}] ${text}`.slice(0, 4000), id);
@@ -81,7 +96,9 @@ export function setJobPayload(id: number, payload: object) {
 }
 
 export function startStage(jobId: number, name: string): number {
-  return Number(run(`INSERT INTO job_stages (job_id, name, status, started_at) VALUES (?, ?, 'running', datetime('now'))`, jobId, name).lastInsertRowid);
+  return Number(
+    run(`INSERT INTO job_stages (job_id, name, status, started_at) VALUES (?, ?, 'running', datetime('now'))`, jobId, name).lastInsertRowid
+  );
 }
 
 export function finishStage(stageId: number, status: 'done' | 'failed', artifactRef: string | null, durationMs: number) {
@@ -95,12 +112,17 @@ export function finishStage(stageId: number, status: 'done' | 'failed', artifact
 }
 
 export function listStages(jobId: number) {
-  return all<JobStage>('SELECT id, job_id, name, status, artifact_ref, duration_ms, started_at, finished_at FROM job_stages WHERE job_id = ? ORDER BY id', jobId);
+  return all<JobStage>(
+    'SELECT id, job_id, name, status, artifact_ref, duration_ms, started_at, finished_at FROM job_stages WHERE job_id = ? ORDER BY id',
+    jobId
+  );
 }
 
 /** Stages that completed in an earlier attempt: their artifacts are reused. */
 export function doneStages(jobId: number): Set<string> {
-  return new Set(all<{ name: string }>(`SELECT DISTINCT name FROM job_stages WHERE job_id = ? AND status = 'done'`, jobId).map((row) => row.name));
+  return new Set(
+    all<{ name: string }>(`SELECT DISTINCT name FROM job_stages WHERE job_id = ? AND status = 'done'`, jobId).map((row) => row.name)
+  );
 }
 
 /** Close a job: done, or failed when there is an error to show. */
@@ -148,12 +170,25 @@ export function requeueStale(): number {
 }
 
 export function findStats(jobId: number) {
-  return get<RenderStats>('SELECT job_id, render_ms, cpu, mem_mb, tokens_in, tokens_out, tts_chars, images FROM render_stats WHERE job_id = ?', jobId);
+  return get<RenderStats>(
+    'SELECT job_id, render_ms, cpu, mem_mb, tokens_in, tokens_out, tts_chars, images FROM render_stats WHERE job_id = ?',
+    jobId
+  );
 }
 
 /** Update the named columns and keep the rest of the job's statistics. */
 export function mergeStats(jobId: number, patch: Partial<Omit<RenderStats, 'job_id'>>) {
-  const next = { render_ms: null, cpu: null, mem_mb: null, tokens_in: 0, tokens_out: 0, tts_chars: 0, images: 0, ...findStats(jobId), ...patch };
+  const next = {
+    render_ms: null,
+    cpu: null,
+    mem_mb: null,
+    tokens_in: 0,
+    tokens_out: 0,
+    tts_chars: 0,
+    images: 0,
+    ...findStats(jobId),
+    ...patch
+  };
   run(
     `INSERT INTO render_stats (job_id, render_ms, cpu, mem_mb, tokens_in, tokens_out, tts_chars, images)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)

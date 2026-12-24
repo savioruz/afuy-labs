@@ -27,7 +27,9 @@
   const t = useT();
   const video = $derived(data.video);
   const latest = $derived(data.latest);
-  const canPlay = $derived(Boolean(video.output_path) && ['ready_for_review', 'approved', 'archived', 'changes_requested'].includes(video.status));
+  const canPlay = $derived(
+    Boolean(video.output_path) && ['ready_for_review', 'approved', 'archived', 'changes_requested'].includes(video.status)
+  );
   const isActive = $derived(['queued', 'running', 'awaiting_review'].includes(video.status));
   const caption = $derived(data.assets.find((asset: { kind: string }) => asset.kind === 'narration') ?? null);
   onMount(() => {
@@ -40,7 +42,9 @@
   const totalVoice = $derived(data.timeline?.duration ?? null);
 </script>
 
-<svelte:head><title>{video.title} · Afuy Labs</title></svelte:head>
+<svelte:head>
+  <title>{video.title} · Afuy Labs</title>
+</svelte:head>
 
 <Breadcrumb noTrailingSlash>
   <BreadcrumbItem href="/videos">{t('nav.videos')}</BreadcrumbItem>
@@ -52,7 +56,9 @@
     <h1>{video.title}</h1>
     <div class="row" style="margin-top:8px">
       <Tag status={video.status} />
-      <span class="mute small">{video.style_name} <span class="mono">v{video.style_version_no}</span> · {video.width}×{video.height} · {video.fps} fps</span>
+      <span class="mute small">
+        {video.style_name} <span class="mono">v{video.style_version_no}</span> · {video.width}×{video.height} · {video.fps} fps
+      </span>
     </div>
   </div>
   <div class="page-actions">
@@ -60,14 +66,18 @@
       <Button kind="secondary" icon={Download} href="/files/{video.output_path}" download>{t('video.download')}</Button>
     {/if}
     {#if isActive}
-      <form method="POST" action="?/cancel" class="inline-form"><Button type="submit" kind="danger" icon={Close}>{t('video.cancel')}</Button></form>
+      <form method="POST" action="?/cancel" class="inline-form">
+        <Button type="submit" kind="danger" icon={Close}>{t('video.cancel')}</Button>
+      </form>
     {/if}
   </div>
 </div>
 
 {#if form?.ok}<InlineNotification kind="success" lowContrast hideCloseButton title={form.ok} />{/if}
 {#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton role="alert" title={form.error} />{/if}
-{#if video.error_safe}<InlineNotification kind="error" lowContrast hideCloseButton role="alert" title={t('video.jobFailed')} subtitle={video.error_safe} />{/if}
+{#if video.error_safe}
+  <InlineNotification kind="error" lowContrast hideCloseButton role="alert" title={t('video.jobFailed')} subtitle={video.error_safe} />
+{/if}
 
 {#if video.status === 'awaiting_review'}
   <InlineNotification kind="warning" lowContrast hideCloseButton title={t('video.awaitingTitle')} subtitle={t('video.awaitingBody')}>
@@ -79,23 +89,39 @@
   <div>
     {#if canPlay}
       <div class="player-wrap">
-        <video controls preload="metadata" poster={video.poster_path ? `/files/${video.poster_path}` : undefined} src="/files/{video.output_path}">
-          <track kind="captions" label={t('video.captionsTrack')} srclang={video.settings.language ?? 'id'} src={caption ? `/files/${caption.path}` : undefined} default />
+        <video
+          controls
+          preload="metadata"
+          poster={video.poster_path ? `/files/${video.poster_path}` : undefined}
+          src="/files/{video.output_path}"
+        >
+          <track
+            kind="captions"
+            label={t('video.captionsTrack')}
+            srclang={video.settings.language ?? 'id'}
+            src={caption ? `/files/${caption.path}` : undefined}
+            default
+          />
         </video>
       </div>
     {:else if data.previews.length}
       <Tile>
-        <div class="tile-head"><h2>{t('video.storyboardTitle')}</h2><span class="mute small">{t('video.storyboardHint')}</span></div>
+        <div class="tile-head">
+          <h2>{t('video.storyboardTitle')}</h2>
+          <span class="mute small">{t('video.storyboardHint')}</span>
+        </div>
         <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
           {#each data.previews as preview}
-            <a href={preview.url} target="_blank" rel="noreferrer"><img class="video-still" src={preview.url} alt={t('video.stillAlt', { file: preview.file })} loading="lazy" /></a>
+            <a href={preview.url} target="_blank" rel="noreferrer">
+              <img class="video-still" src={preview.url} alt={t('video.stillAlt', { file: preview.file })} loading="lazy" />
+            </a>
           {/each}
         </div>
       </Tile>
     {:else}
       <EmptyState
         titleText={isActive ? t('video.runningTitle') : t('video.noOutputTitle')}
-        subtitleText={isActive ? t('video.runningBody') : video.error_safe ?? t('video.noOutputBody')}
+        subtitleText={isActive ? t('video.runningBody') : (video.error_safe ?? t('video.noOutputBody'))}
       />
     {/if}
 
@@ -134,7 +160,12 @@
 
     {#if audioLines.length}
       <Tile class="video-tile">
-        <div class="tile-head"><h2>{t('video.narrationTitle')}</h2><span class="mute small">{t('video.linesSummary', { n: audioLines.length })}{totalVoice ? ` · ${totalVoice.toFixed(1)} s` : ''}</span></div>
+        <div class="tile-head">
+          <h2>{t('video.narrationTitle')}</h2>
+          <span class="mute small">
+            {t('video.linesSummary', { n: audioLines.length })}{totalVoice ? ` · ${totalVoice.toFixed(1)} s` : ''}
+          </span>
+        </div>
         {#each audioLines as line}
           <div class="audio-line">
             <span class="t">{line.start.toFixed(1)}–{line.end.toFixed(1)}</span>
@@ -213,21 +244,62 @@
   <aside class="stack">
     <Tile>
       <table class="kv">
-      <tbody>
-        <tr><th>{t('video.meta.style')}</th><td><a href="/styles/{video.style_id}">{video.style_name}</a> <span class="mono">v{video.style_version_no}</span></td></tr>
-        <tr><th>{t('video.meta.preset')}</th><td>{video.preset_name ?? '—'} · {video.width}×{video.height} · {video.fps} fps</td></tr>
-        <tr><th>{t('video.meta.targetDuration')}</th><td>{video.settings.duration_s ?? '—'} s</td></tr>
-        <tr><th>{t('video.meta.actualDuration')}</th><td>{video.settings.actual_duration ? `${Number(video.settings.actual_duration).toFixed(1)} s` : '—'}</td></tr>
-        <tr><th>{t('video.meta.music')}</th><td>{video.settings.music ? t('video.meta.musicUploaded') : t('video.meta.musicStudio')}</td></tr>
-        <tr><th>{t('video.meta.language')}</th><td>{video.settings.language ?? '—'}</td></tr>
-        <tr><th>{t('video.meta.voice')}</th><td>{video.settings.voice ?? t('video.meta.voiceDefault')}</td></tr>
-        <tr><th>{t('video.meta.photoSource')}</th><td>{video.settings.photo_source === 'user' ? t('video.meta.photoUser') : t('video.meta.photoWeb')}</td></tr>
-        {#if video.niche_id}<tr><th>{t('video.meta.watermark')}</th><td>{video.settings.watermark === false ? t('video.meta.watermarkOff') : t('video.meta.watermarkOn')}</td></tr>{/if}
-        <tr><th>{t('video.meta.reviewMode')}</th><td>{video.settings.review_mode === false ? t('video.meta.reviewAuto') : t('video.meta.reviewStoryboard')}</td></tr>
-        <tr><th>{t('video.meta.created')}</th><td>{fmtDate(video.created_at, data.locale)}</td></tr>
-        <tr><th>{t('video.meta.updated')}</th><td>{fmtDate(video.updated_at, data.locale)}</td></tr>
-        <tr><th>{t('video.meta.lastCost')}</th><td>{money(latest?.cost_estimate)}</td></tr>
-      </tbody>
+        <tbody>
+          <tr>
+            <th>{t('video.meta.style')}</th>
+            <td><a href="/styles/{video.style_id}">{video.style_name}</a> <span class="mono">v{video.style_version_no}</span></td>
+          </tr>
+          <tr>
+            <th>{t('video.meta.preset')}</th>
+            <td>{video.preset_name ?? '—'} · {video.width}×{video.height} · {video.fps} fps</td>
+          </tr>
+          <tr>
+            <th>{t('video.meta.targetDuration')}</th>
+            <td>{video.settings.duration_s ?? '—'} s</td>
+          </tr>
+          <tr>
+            <th>{t('video.meta.actualDuration')}</th>
+            <td>{video.settings.actual_duration ? `${Number(video.settings.actual_duration).toFixed(1)} s` : '—'}</td>
+          </tr>
+          <tr>
+            <th>{t('video.meta.music')}</th>
+            <td>{video.settings.music ? t('video.meta.musicUploaded') : t('video.meta.musicStudio')}</td>
+          </tr>
+          <tr>
+            <th>{t('video.meta.language')}</th>
+            <td>{video.settings.language ?? '—'}</td>
+          </tr>
+          <tr>
+            <th>{t('video.meta.voice')}</th>
+            <td>{video.settings.voice ?? t('video.meta.voiceDefault')}</td>
+          </tr>
+          <tr>
+            <th>{t('video.meta.photoSource')}</th>
+            <td>{video.settings.photo_source === 'user' ? t('video.meta.photoUser') : t('video.meta.photoWeb')}</td>
+          </tr>
+          {#if video.niche_id}
+            <tr>
+              <th>{t('video.meta.watermark')}</th>
+              <td>{video.settings.watermark === false ? t('video.meta.watermarkOff') : t('video.meta.watermarkOn')}</td>
+            </tr>
+          {/if}
+          <tr>
+            <th>{t('video.meta.reviewMode')}</th>
+            <td>{video.settings.review_mode === false ? t('video.meta.reviewAuto') : t('video.meta.reviewStoryboard')}</td>
+          </tr>
+          <tr>
+            <th>{t('video.meta.created')}</th>
+            <td>{fmtDate(video.created_at, data.locale)}</td>
+          </tr>
+          <tr>
+            <th>{t('video.meta.updated')}</th>
+            <td>{fmtDate(video.updated_at, data.locale)}</td>
+          </tr>
+          <tr>
+            <th>{t('video.meta.lastCost')}</th>
+            <td>{money(latest?.cost_estimate)}</td>
+          </tr>
+        </tbody>
       </table>
     </Tile>
 
@@ -235,14 +307,32 @@
       <Tile>
         <h3 class="tile-title">{t('video.usage.title')}</h3>
         <table class="kv">
-        <tbody>
-          <tr><th>{t('video.usage.token')}</th><td>{t('video.usage.tokensValue', { in: data.stats.tokens_in, out: data.stats.tokens_out })}</td></tr>
-          <tr><th>{t('video.usage.tts')}</th><td>{t('common.characters', { n: data.stats.tts_chars })}</td></tr>
-          <tr><th>{t('video.usage.images')}</th><td>{data.stats.images}</td></tr>
-          <tr><th>{t('video.usage.render')}</th><td>{fmtDuration(data.stats.render_ms, data.locale)}</td></tr>
-          <tr><th>{t('video.usage.cpuAvg')}</th><td>{data.stats.cpu ?? '—'}%</td></tr>
-          <tr><th>{t('video.usage.peakMemory')}</th><td>{data.stats.mem_mb ?? '—'} MB</td></tr>
-        </tbody>
+          <tbody>
+            <tr>
+              <th>{t('video.usage.token')}</th>
+              <td>{t('video.usage.tokensValue', { in: data.stats.tokens_in, out: data.stats.tokens_out })}</td>
+            </tr>
+            <tr>
+              <th>{t('video.usage.tts')}</th>
+              <td>{t('common.characters', { n: data.stats.tts_chars })}</td>
+            </tr>
+            <tr>
+              <th>{t('video.usage.images')}</th>
+              <td>{data.stats.images}</td>
+            </tr>
+            <tr>
+              <th>{t('video.usage.render')}</th>
+              <td>{fmtDuration(data.stats.render_ms, data.locale)}</td>
+            </tr>
+            <tr>
+              <th>{t('video.usage.cpuAvg')}</th>
+              <td>{data.stats.cpu ?? '—'}%</td>
+            </tr>
+            <tr>
+              <th>{t('video.usage.peakMemory')}</th>
+              <td>{data.stats.mem_mb ?? '—'} MB</td>
+            </tr>
+          </tbody>
         </table>
       </Tile>
     {/if}
@@ -258,14 +348,42 @@
           <p class="mute small" style="margin:0 0 8px">{t('video.songNoFile')}</p>
         {/if}
         <table class="kv">
-        <tbody>
-          <tr><th>{t('video.songLength')}</th><td>{data.song.duration_s.toFixed(1)} s{data.song.song_duration_s ? ' (' + t('video.songFileLength', { seconds: data.song.song_duration_s.toFixed(1) }) + ')' : ''}</td></tr>
-          <tr><th>{t('video.songBpm')}</th><td>{data.song.bpm ? data.song.bpm + ' BPM' : '—'}</td></tr>
-          <tr><th>{t('video.songSync')}</th><td>{data.song.sync_beats ? t('video.songSyncOn') : t('video.songSyncOff')}</td></tr>
-          {#if data.song.mood}<tr><th>{t('video.songMood')}</th><td>{t(('createMusic.mood.' + data.song.mood) as MessageKey)}</td></tr>{/if}
-          {#if data.song.topic}<tr><th>{t('video.songTopic')}</th><td>{data.song.topic}</td></tr>{/if}
-          {#if data.song.source_link}<tr><th>{t('styles.meta.source')}</th><td><a href={data.song.source_link} target="_blank" rel="noreferrer">{t('trending.open')}</a></td></tr>{/if}
-        </tbody>
+          <tbody>
+            <tr>
+              <th>{t('video.songLength')}</th>
+              <td>
+                {data.song.duration_s.toFixed(1)} s{data.song.song_duration_s
+                  ? ' (' + t('video.songFileLength', { seconds: data.song.song_duration_s.toFixed(1) }) + ')'
+                  : ''}
+              </td>
+            </tr>
+            <tr>
+              <th>{t('video.songBpm')}</th>
+              <td>{data.song.bpm ? data.song.bpm + ' BPM' : '—'}</td>
+            </tr>
+            <tr>
+              <th>{t('video.songSync')}</th>
+              <td>{data.song.sync_beats ? t('video.songSyncOn') : t('video.songSyncOff')}</td>
+            </tr>
+            {#if data.song.mood}
+              <tr>
+                <th>{t('video.songMood')}</th>
+                <td>{t(('createMusic.mood.' + data.song.mood) as MessageKey)}</td>
+              </tr>
+            {/if}
+            {#if data.song.topic}
+              <tr>
+                <th>{t('video.songTopic')}</th>
+                <td>{data.song.topic}</td>
+              </tr>
+            {/if}
+            {#if data.song.source_link}
+              <tr>
+                <th>{t('styles.meta.source')}</th>
+                <td><a href={data.song.source_link} target="_blank" rel="noreferrer">{t('trending.open')}</a></td>
+              </tr>
+            {/if}
+          </tbody>
         </table>
       </Tile>
     {/if}
@@ -276,10 +394,14 @@
         <ul class="list-clean">
           {#each data.photos as photo}
             <li style="align-items:flex-start;gap:8px">
-              <a href="/files/{photo.path}" target="_blank" rel="noreferrer"><img class="thumb portrait" src="/files/{photo.path}" alt={photo.caption ?? ''} loading="lazy" /></a>
+              <a href="/files/{photo.path}" target="_blank" rel="noreferrer">
+                <img class="thumb portrait" src="/files/{photo.path}" alt={photo.caption ?? ''} loading="lazy" />
+              </a>
               <span style="min-width:0">
                 <span class="small">{photo.caption || t('video.photoNoCaption')}</span>
-                <span class="mute small" style="display:block">{photo.source === 'upload' ? t('video.photoUpload') : t('video.photoLink')}</span>
+                <span class="mute small" style="display:block">
+                  {photo.source === 'upload' ? t('video.photoUpload') : t('video.photoLink')}
+                </span>
               </span>
             </li>
           {/each}
@@ -306,7 +428,9 @@
         <h3 class="tile-title">{t('video.artifactsTitle')}</h3>
         <ul class="list-clean">
           {#each data.assets as asset}
-            <li><span class="dot"></span><a href="/files/{asset.path}">{asset.kind}</a><span class="mute small mono">{asset.path}</span></li>
+            <li>
+              <span class="dot"></span><a href="/files/{asset.path}">{asset.kind}</a><span class="mute small mono">{asset.path}</span>
+            </li>
           {/each}
         </ul>
       </Tile>
@@ -330,12 +454,38 @@
 </div>
 
 <style>
-  .page-head { margin-top: 12px; }
-  .tile-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .tile-head h2 { font-size: 16px; }
-  .tile-head .mute { margin-left: auto; }
-  .tile-title { font-size: 14px; margin-bottom: 8px; }
-  .revision { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--cds-border-subtle-01, #e0e0e0); }
-  .video-block, :global(.video-tile) { margin-top: 16px; }
-  @media (max-width: 1000px) { .video-layout { grid-template-columns: 1fr !important; } }
+  .page-head {
+    margin-top: 12px;
+  }
+  .tile-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .tile-head h2 {
+    font-size: 16px;
+  }
+  .tile-head .mute {
+    margin-left: auto;
+  }
+  .tile-title {
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  .revision {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  }
+  .video-block,
+  :global(.video-tile) {
+    margin-top: 16px;
+  }
+  @media (max-width: 1000px) {
+    .video-layout {
+      grid-template-columns: 1fr !important;
+    }
+  }
 </style>

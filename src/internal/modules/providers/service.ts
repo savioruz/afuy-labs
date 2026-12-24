@@ -10,7 +10,18 @@ import { saveProviderBackup } from './backup.ts';
 import { parseKind, parseProvider, parseProviderUpdate } from './dto.ts';
 import { checkProvider } from './health.ts';
 import type { Provider, ProviderRow, ProviderWithSecret, Task, TestResult } from './model.ts';
-import { deleteProvider, findCredential, findProvider, findRoute, insertProvider, listProviders, saveCheck, saveCredential, saveProvider, saveRoute } from './repository.ts';
+import {
+  deleteProvider,
+  findCredential,
+  findProvider,
+  findRoute,
+  insertProvider,
+  listProviders,
+  saveCheck,
+  saveCredential,
+  saveProvider,
+  saveRoute
+} from './repository.ts';
 
 const TASKS = Object.keys(KIND_LABELS) as Task[];
 
@@ -44,7 +55,14 @@ export function saveSecret(id: number, secret: string) {
   const value = secret.trim();
   if (!value) throw new AppError('errors.provider.emptySecret');
   const { secretEnc, keyId } = seal(value);
-  saveCredential({ provider_id: requireProvider(id).id, secret_enc: secretEnc, key_id: keyId, last4: value.slice(-4), status: 'unchecked', last_checked_at: null });
+  saveCredential({
+    provider_id: requireProvider(id).id,
+    secret_enc: secretEnc,
+    key_id: keyId,
+    last4: value.slice(-4),
+    status: 'unchecked',
+    last_checked_at: null
+  });
   saveProviderBackup();
 }
 
@@ -57,7 +75,11 @@ export async function testProvider(id: number): Promise<TestResult> {
 
 export function saveRoutes(form: FormData) {
   for (const task of TASKS) {
-    saveRoute({ task, provider_id: Number(form.get(`primary_${task}`)) || null, fallback_provider_id: Number(form.get(`fallback_${task}`)) || null });
+    saveRoute({
+      task,
+      provider_id: Number(form.get(`primary_${task}`)) || null,
+      fallback_provider_id: Number(form.get(`fallback_${task}`)) || null
+    });
   }
   saveProviderBackup();
 }
@@ -96,9 +118,20 @@ export function requireProviderFor(task: Task): ProviderWithSecret {
 
 export function webProviderFor(task: 'web_search' | 'web_fetch' | 'image_search'): WebProvider | null {
   const provider = providerFor(task);
-  return provider && { protocol: provider.protocol, base_url: provider.base_url, model: provider.model, secret: provider.secret, label: provider.label };
+  return (
+    provider && {
+      protocol: provider.protocol,
+      base_url: provider.base_url,
+      model: provider.model,
+      secret: provider.secret,
+      label: provider.label
+    }
+  );
 }
 
-export function estimateCost(provider: Pick<ProviderRow, 'price_in' | 'price_out' | 'price_unit'>, { tokensIn = 0, tokensOut = 0, units = 0 }): number {
+export function estimateCost(
+  provider: Pick<ProviderRow, 'price_in' | 'price_out' | 'price_unit'>,
+  { tokensIn = 0, tokensOut = 0, units = 0 }
+): number {
   return (tokensIn / 1_000_000) * provider.price_in + (tokensOut / 1_000_000) * provider.price_out + units * provider.price_unit;
 }

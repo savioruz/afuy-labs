@@ -36,7 +36,13 @@ class TransientError extends Error {}
  * POST and read the streamed reply, with retries: rate limits, server errors, dropped or
  * incomplete streams, plus one stalled request. A retry starts the reply over.
  */
-async function stream<T>(url: string, headers: Record<string, string>, body: object, read: (events: AsyncIterable<T>) => Promise<Reply>, hooks: LlmHooks): Promise<Reply> {
+async function stream<T>(
+  url: string,
+  headers: Record<string, string>,
+  body: object,
+  read: (events: AsyncIterable<T>) => Promise<Reply>,
+  hooks: LlmHooks
+): Promise<Reply> {
   const { notice = () => {}, shouldAbort = () => false } = hooks;
   let timeouts = 0;
   for (let attempt = 1; ; attempt += 1) {
@@ -113,7 +119,9 @@ async function readChat(events: AsyncIterable<ChatChunk>): Promise<Reply> {
   if (!finish) throw brokenOff();
   return {
     text,
-    calls: calls.filter((call) => call.name).map(({ id, name, json }) => ({ id, name, input: parseJson<Record<string, unknown>>(json, {}) })),
+    calls: calls
+      .filter((call) => call.name)
+      .map(({ id, name, json }) => ({ id, name, input: parseJson<Record<string, unknown>>(json, {}) })),
     truncated: finish === 'length',
     usage: { in: usage?.prompt_tokens ?? 0, out: usage?.completion_tokens ?? 0 }
   };
@@ -126,7 +134,11 @@ function openAIClient({ base_url, model, secret }: LlmEndpoint, hooks: LlmHooks)
   const toWire = (message: Message) => {
     if (message.role === 'user') return { role: 'user', content: message.text };
     if (message.role === 'tool') return { role: 'tool', tool_call_id: message.callId, content: message.content };
-    const calls = message.calls.map((call) => ({ id: call.id, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.input) } }));
+    const calls = message.calls.map((call) => ({
+      id: call.id,
+      type: 'function',
+      function: { name: call.name, arguments: JSON.stringify(call.input) }
+    }));
     return { role: 'assistant', content: message.text || null, ...(calls.length ? { tool_calls: calls } : {}) };
   };
   return {
@@ -140,7 +152,15 @@ function openAIClient({ base_url, model, secret }: LlmEndpoint, hooks: LlmHooks)
           temperature: TEMPERATURE,
           max_tokens: MAX_TOKENS,
           stream_options: { include_usage: true },
-          ...(tools.length ? { tools: tools.map(({ name, description, parameters }) => ({ type: 'function', function: { name, description, parameters } })), tool_choice: 'auto' } : {})
+          ...(tools.length
+            ? {
+                tools: tools.map(({ name, description, parameters }) => ({
+                  type: 'function',
+                  function: { name, description, parameters }
+                })),
+                tool_choice: 'auto'
+              }
+            : {})
         },
         readChat,
         hooks
@@ -170,7 +190,8 @@ async function readMessage(events: AsyncIterable<AnthropicEvent>): Promise<Reply
   let stopReason: string | null | undefined;
   let complete = false;
   for await (const event of events) {
-    if (event.type === 'error') throw new TransientError(t('errors.llm.streamError', { message: event.error.message ?? t('errors.llm.streamUnknown') }));
+    if (event.type === 'error')
+      throw new TransientError(t('errors.llm.streamError', { message: event.error.message ?? t('errors.llm.streamUnknown') }));
     if (event.type === 'message_start') usage = { ...event.message.usage };
     if (event.type === 'content_block_start') {
       const { type, id = '', name = '', text = '' } = event.content_block;
@@ -188,11 +209,19 @@ async function readMessage(events: AsyncIterable<AnthropicEvent>): Promise<Reply
   }
   if (!complete) throw brokenOff();
   return {
-    text: blocks.filter((block) => block.type === 'text' && block.text).map((block) => block.text).join('\n'),
-    calls: blocks.filter((block) => block.type === 'tool_use').map(({ id, name, json }) => ({ id, name, input: parseJson<Record<string, unknown>>(json, {}) })),
+    text: blocks
+      .filter((block) => block.type === 'text' && block.text)
+      .map((block) => block.text)
+      .join('\n'),
+    calls: blocks
+      .filter((block) => block.type === 'tool_use')
+      .map(({ id, name, json }) => ({ id, name, input: parseJson<Record<string, unknown>>(json, {}) })),
     truncated: stopReason === 'max_tokens',
     // input_tokens leaves out whatever went through the prompt cache.
-    usage: { in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0), out: usage.output_tokens ?? 0 }
+    usage: {
+      in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+      out: usage.output_tokens ?? 0
+    }
   };
 }
 
@@ -213,7 +242,8 @@ function anthropicClient({ base_url, model, secret }: LlmEndpoint, hooks: LlmHoo
         const content: object[] = [];
         if (message.role === 'tool') content.push({ type: 'tool_result', tool_use_id: message.callId, content: message.content });
         else if (message.text) content.push({ type: 'text', text: message.text });
-        if (message.role === 'assistant') content.push(...message.calls.map(({ id, name, input }) => ({ type: 'tool_use', id, name, input })));
+        if (message.role === 'assistant')
+          content.push(...message.calls.map(({ id, name, input }) => ({ type: 'tool_use', id, name, input })));
         // Results of parallel calls, and a note that follows them, belong to one user turn.
         const last = turns.at(-1);
         if (last?.role === role) last.content.push(...content);
@@ -228,7 +258,9 @@ function anthropicClient({ base_url, model, secret }: LlmEndpoint, hooks: LlmHoo
           messages: turns,
           max_tokens: MAX_TOKENS,
           temperature: TEMPERATURE,
-          ...(tools.length ? { tools: tools.map(({ name, description, parameters }) => ({ name, description, input_schema: parameters })) } : {})
+          ...(tools.length
+            ? { tools: tools.map(({ name, description, parameters }) => ({ name, description, input_schema: parameters })) }
+            : {})
         },
         readMessage,
         hooks

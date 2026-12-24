@@ -36,7 +36,9 @@
   ];
 </script>
 
-<svelte:head><title>{t('videos.pageTitle')}</title></svelte:head>
+<svelte:head>
+  <title>{t('videos.pageTitle')}</title>
+</svelte:head>
 
 <div class="page-head">
   <div class="titles">
@@ -49,7 +51,9 @@
 <Tabs navigation aria-label={t('nav.videos')} selectedId="videos-tab-{data.status}">
   {#each tabs as [key, labelKey] (key)}
     <Tab id="videos-tab-{key}" href="/videos{key === 'all' ? '' : `?status=${key}`}">
-      {t(labelKey)}{#if data.counts[key] ?? (key === 'all' ? data.total : 0)}<span class="mute"> ({key === 'all' ? data.total : data.counts[key]})</span>{/if}
+      {t(labelKey)}{#if data.counts[key] ?? (key === 'all' ? data.total : 0)}
+        <span class="mute">({key === 'all' ? data.total : data.counts[key]})</span>
+      {/if}
     </Tab>
   {/each}
 </Tabs>
@@ -58,7 +62,14 @@
   <form method="GET" class="field-row">
     <input type="hidden" name="status" value={data.status} />
     <div style="flex:1 1 260px">
-      <TextInput id="q" name="q" type="search" labelText={t('videos.searchLabel')} value={data.q} placeholder={t('videos.searchPlaceholder')} />
+      <TextInput
+        id="q"
+        name="q"
+        type="search"
+        labelText={t('videos.searchLabel')}
+        value={data.q}
+        placeholder={t('videos.searchPlaceholder')}
+      />
     </div>
     <Button type="submit" kind="ghost">{t('common.search')}</Button>
     {#if data.q}<Link href="/videos?status={data.status}" size="sm">{t('common.reset')}</Link>{/if}
@@ -93,7 +104,9 @@
                 {#if video.poster_path}
                   <img class="thumb portrait" src="/files/{video.poster_path}" alt="" loading="lazy" />
                 {:else}
-                  <span class="thumb portrait" aria-hidden="true" style="display:grid;place-items:center;color:#8d8d8d"><Icon name="video" /></span>
+                  <span class="thumb portrait" aria-hidden="true" style="display:grid;place-items:center;color:#8d8d8d">
+                    <Icon name="video" />
+                  </span>
                 {/if}
                 <span style="min-width:0">
                   <a href="/videos/{video.id}">{truncate(video.title, 64)}</a>
@@ -102,8 +115,14 @@
               </div>
             </TableCell>
             <TableCell><Tag status={video.status} /></TableCell>
-            <TableCell class="mute">{video.style_name}<div class="mono small">v{video.style_version_no}</div></TableCell>
-            <TableCell class="mute nowrap">{video.width}×{video.height}<div class="small">{video.fps} fps · {video.settings.duration_s ?? '—'} s</div></TableCell>
+            <TableCell class="mute">
+              {video.style_name}
+              <div class="mono small">v{video.style_version_no}</div>
+            </TableCell>
+            <TableCell class="mute nowrap">
+              {video.width}×{video.height}
+              <div class="small">{video.fps} fps · {video.settings.duration_s ?? '—'} s</div>
+            </TableCell>
             <TableCell class="nowrap">{money(video.cost_estimate)}</TableCell>
             <TableCell class="mute nowrap">{fmtDate(video.created_at, data.locale)}</TableCell>
           </TableRow>

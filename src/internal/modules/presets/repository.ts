@@ -2,7 +2,9 @@ import { all, get, run } from '../../shared/db.ts';
 import type { PlatformPreset } from './model.ts';
 
 export function listPresets({ enabledOnly = false } = {}) {
-  return all<PlatformPreset>(`SELECT id, name, width, height, fps, enabled FROM platform_presets ${enabledOnly ? 'WHERE enabled = 1' : ''} ORDER BY id`);
+  return all<PlatformPreset>(
+    `SELECT id, name, width, height, fps, enabled FROM platform_presets ${enabledOnly ? 'WHERE enabled = 1' : ''} ORDER BY id`
+  );
 }
 
 export function findPreset(id: number) {

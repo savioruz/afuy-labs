@@ -60,12 +60,19 @@ export function snapshotCharacter(projectDir: string, version: CharacterVersion)
     fs.copyFileSync(path.join(config.dataDir, source), path.join(projectDir, destination));
     return destination;
   };
-  const expressions = version.render_type === 'sprite'
-    ? Object.fromEntries(Object.entries(version.expressions).map(([expression, source]) => [expression, copy(source, expression)]))
-    : version.expressions;
-  const rig = version.rig ? {
-    parts: Object.fromEntries(Object.entries(version.rig.parts).flatMap(([name, part]) => part ? [[name, { ...part, image: copy(part.image, `rig-${name}`) }]] : []))
-  } : null;
+  const expressions =
+    version.render_type === 'sprite'
+      ? Object.fromEntries(Object.entries(version.expressions).map(([expression, source]) => [expression, copy(source, expression)]))
+      : version.expressions;
+  const rig = version.rig
+    ? {
+        parts: Object.fromEntries(
+          Object.entries(version.rig.parts).flatMap(([name, part]) =>
+            part ? [[name, { ...part, image: copy(part.image, `rig-${name}`) }]] : []
+          )
+        )
+      }
+    : null;
   writeJson(projectDir, 'character.json', {
     ...version,
     expressions,
@@ -87,7 +94,9 @@ export function saveMusicPlan(projectDir: string, plan: MusicPlan) {
 /** Photos are credited next to the facts. */
 export function saveImages(projectDir: string, images: ProjectImage[], plan: { sources: FilmPlan['sources'] }) {
   writeJson(projectDir, 'assets/images.json', images);
-  const credits = images.flatMap((image) => (image.page ? [{ url: image.page, title: image.title || image.shows, claim: `Foto: ${image.shows}` }] : []));
+  const credits = images.flatMap((image) =>
+    image.page ? [{ url: image.page, title: image.title || image.shows, claim: `Foto: ${image.shows}` }] : []
+  );
   writeJson(projectDir, 'sources.json', [...plan.sources, ...credits]);
 }
 
@@ -95,7 +104,8 @@ export function saveImages(projectDir: string, images: ProjectImage[], plan: { s
 function copyRuntime(projectDir: string) {
   fs.mkdirSync(path.join(projectDir, 'runtime'), { recursive: true });
   fs.copyFileSync(path.join(RUNTIME, 'index.html'), path.join(projectDir, 'index.html'));
-  for (const file of ['stage.js', 'schedule.js', 'kit.js', 'character.js']) fs.copyFileSync(path.join(RUNTIME, file), path.join(projectDir, 'runtime', file));
+  for (const file of ['stage.js', 'schedule.js', 'kit.js', 'character.js'])
+    fs.copyFileSync(path.join(RUNTIME, file), path.join(projectDir, 'runtime', file));
   fs.copyFileSync(path.join(MODULES, 'captions', 'runtime', 'captions.js'), path.join(projectDir, 'runtime', 'captions.js'));
 }
 
@@ -111,14 +121,28 @@ function copyChannelLogo(projectDir: string, channel: ChannelBrief | null): stri
 const creditsOf = (channel: ChannelBrief | null, logo: string | null, watermark: boolean) =>
   channel && { name: channel.name, handle: channel.handle, logo: logo && `./${logo}`, watermark };
 
-export function writeStage(projectDir: string, plan: FilmPlan, scenes: PlannedScene[], images: ProjectImage[], channel: ChannelBrief | null, watermark: boolean, character: CharacterVersion | null = null) {
+export function writeStage(
+  projectDir: string,
+  plan: FilmPlan,
+  scenes: PlannedScene[],
+  images: ProjectImage[],
+  channel: ChannelBrief | null,
+  watermark: boolean,
+  character: CharacterVersion | null = null
+) {
   copyRuntime(projectDir);
   // The channel end card; its logo travels with the project so a render never reaches outside it.
   const logo = copyChannelLogo(projectDir, channel);
   writeJson(projectDir, 'film.json', {
     mode: 'narrated',
     transition: plan.transition,
-    scenes: scenes.map(({ id, lines, images: keys, characterExpression, characterPose }) => ({ id, lines, images: keys, characterExpression, characterPose: characterPose ?? 'standing' })),
+    scenes: scenes.map(({ id, lines, images: keys, characterExpression, characterPose }) => ({
+      id,
+      lines,
+      images: keys,
+      characterExpression,
+      characterPose: characterPose ?? 'standing'
+    })),
     images: Object.fromEntries(images.map((image) => [image.key, `./${image.file}`])),
     character,
     credits: creditsOf(channel, logo, watermark)
@@ -126,13 +150,28 @@ export function writeStage(projectDir: string, plan: FilmPlan, scenes: PlannedSc
 }
 
 /** Film description for a music short: scenes carry beat counts instead of narration lines. */
-export function writeMusicStage(projectDir: string, plan: MusicPlan, scenes: MusicPlan['scenes'], images: ProjectImage[], channel: ChannelBrief | null, watermark: boolean, character: CharacterVersion | null = null) {
+export function writeMusicStage(
+  projectDir: string,
+  plan: MusicPlan,
+  scenes: MusicPlan['scenes'],
+  images: ProjectImage[],
+  channel: ChannelBrief | null,
+  watermark: boolean,
+  character: CharacterVersion | null = null
+) {
   copyRuntime(projectDir);
   const logo = copyChannelLogo(projectDir, channel);
   writeJson(projectDir, 'film.json', {
     mode: 'music',
     transition: plan.transition,
-    scenes: scenes.map(({ id, beats, images: keys, characterExpression, characterPose }) => ({ id, lines: [], beats, images: keys, characterExpression, characterPose: characterPose ?? 'standing' })),
+    scenes: scenes.map(({ id, beats, images: keys, characterExpression, characterPose }) => ({
+      id,
+      lines: [],
+      beats,
+      images: keys,
+      characterExpression,
+      characterPose: characterPose ?? 'standing'
+    })),
     images: Object.fromEntries(images.map((image) => [image.key, `./${image.file}`])),
     character,
     credits: creditsOf(channel, logo, watermark)

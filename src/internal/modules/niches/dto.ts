@@ -42,7 +42,14 @@ export function parseNiche(form: FormData): NicheInput {
   if (description.length < ABOUT_MIN || description.length > ABOUT_MAX) throw new AppError('errors.niche.aboutLength');
   const presetIds = [...new Set(form.getAll('platforms').map(Number))].filter((id) => Number.isInteger(id) && id > 0);
   if (!presetIds.length) throw new AppError('errors.niche.platforms');
-  return { name, handle: handle ? `@${handle}` : null, description, audience: text('audience').slice(0, 200) || null, presetIds, illustration_only: form.get('illustrationOnly') === 'on' };
+  return {
+    name,
+    handle: handle ? `@${handle}` : null,
+    description,
+    audience: text('audience').slice(0, 200) || null,
+    presetIds,
+    illustration_only: form.get('illustrationOnly') === 'on'
+  };
 }
 
 /** A new logo replaces the old one; SVG is refused because it can carry script. */
@@ -58,7 +65,13 @@ export function parseLogo(form: FormData): LogoChange {
 
 /** One topic per line; blank lines, list markers and repeats are dropped. */
 export function parseTopics(value: unknown): string[] {
-  const topics = [...new Set(String(value ?? '').split('\n').map((line) => line.trim().replace(BULLET, '').trim()))].filter(Boolean);
+  const topics = [
+    ...new Set(
+      String(value ?? '')
+        .split('\n')
+        .map((line) => line.trim().replace(BULLET, '').trim())
+    )
+  ].filter(Boolean);
   if (!topics.length) throw new AppError('errors.topic.empty');
   if (topics.length > MAX_TOPICS) throw new AppError('errors.topic.tooMany', { max: MAX_TOPICS });
   const wrong = topics.find((topic) => topic.length < 3 || topic.length > 200);
