@@ -49,7 +49,12 @@ fs.mkdirSync(path.join(stage, 'empty'), { recursive: true });
 fs.writeFileSync(path.join(stage, 'empty', 'index.html'), '<!doctype html><title>Afuy Labs</title>');
 const resources = path.join(stage, 'resources');
 fs.mkdirSync(resources, { recursive: true });
-for (const source of ['build', 'src', 'worker', 'node_modules', 'package.json', 'vendor/lemo-opuscar']) {
+const modulesDir = path.join(root, 'src', 'internal', 'modules');
+const moduleRuntimes = fs
+  .readdirSync(modulesDir, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && fs.statSync(path.join(modulesDir, entry.name, 'runtime'), { throwIfNoEntry: false })?.isDirectory())
+  .map((entry) => path.join('src', 'internal', 'modules', entry.name, 'runtime'));
+for (const source of ['build', 'package.json', 'vendor/lemo-opuscar', 'src/migrations', ...moduleRuntimes]) {
   fs.cpSync(path.join(root, source), path.join(resources, source), {
     recursive: true,
     dereference: true,
@@ -61,4 +66,9 @@ for (const source of ['build', 'src', 'worker', 'node_modules', 'package.json', 
     }
   });
 }
+const workerBundle = spawnSync('bun', ['build', 'worker/worker.mjs', '--target=bun', '--outfile', path.join(resources, 'worker', 'worker.mjs')], {
+  cwd: root,
+  stdio: 'inherit'
+});
+if (workerBundle.status !== 0) throw new Error('Bundle worker gagal');
 fs.cpSync(runtime, path.join(resources, 'runtime'), { recursive: true, dereference: true });
