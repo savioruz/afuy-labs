@@ -57,7 +57,7 @@ async function readDigest(link: ReturnType<typeof parseLink>): Promise<LinkDiges
   try {
     return await readFromSerpapi(link);
   } catch (error) {
-    if (pageError && /errors\.serpapi|Tidak ada provider SerpAPI|No enabled SerpAPI/.test(messageOf(error))) {
+    if (pageError && error instanceof AppError && error.key.startsWith('errors.serpapi.')) {
       throw new AppError('errors.links.readFailed', { reason: messageOf(pageError) });
     }
     throw new AppError('errors.links.readFailed', { reason: messageOf(error) });

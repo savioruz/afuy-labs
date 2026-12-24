@@ -4,12 +4,11 @@
 import { all } from '../src/internal/shared/db.ts';
 import { messageOf } from '../src/internal/shared/errors.ts';
 import { resetPassword } from '../src/internal/modules/auth/service.ts';
-import { t } from './i18n.mjs';
 
 const users = all('SELECT username FROM users ORDER BY id').map((row) => row.username);
 const username = process.argv[2] ?? (users.length === 1 ? users[0] : null);
 if (!username || !process.stdin.isTTY) {
-  console.error(t('cli.reset.usage', { users: users.join(', ') || '-' }));
+  console.error(`Usage: bun run reset-password [username]. Existing users: ${users.join(', ') || '-'}`);
   process.exit(1);
 }
 
@@ -40,10 +39,10 @@ function ask(question) {
 }
 
 try {
-  const password = await ask(t('cli.reset.password', { username }));
-  if ((await ask(t('cli.reset.confirm'))) !== password) throw new Error(t('errors.auth.confirm'));
+  const password = await ask(`New password for ${username}: `);
+  if ((await ask('Repeat password: ')) !== password) throw new Error('The passwords do not match.');
   resetPassword(username, password);
-  console.log(t('cli.reset.done', { username }));
+  console.log(`Password for ${username} changed. All old sessions are signed out; sign in again in the browser.`);
 } catch (error) {
   console.error(messageOf(error));
   // Let the loop end on its own: exiting right after a raw-mode TTY read can stall in Bun.
