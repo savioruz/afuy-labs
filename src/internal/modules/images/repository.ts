@@ -43,7 +43,8 @@ async function replicate(base: string, headers: Record<string, string>, model: s
     prediction = await requestJson<Prediction>(prediction.urls.get, { headers });
   }
   const url = Array.isArray(prediction.output) ? prediction.output[0] : prediction.output;
-  if (prediction.status !== 'succeeded' || !url) throw new AppError('errors.images.predictionFailed', { status: prediction.status, reason: prediction.error ?? '' });
+  if (prediction.status !== 'succeeded' || !url)
+    throw new AppError('errors.images.predictionFailed', { status: prediction.status, reason: prediction.error ?? '' });
   return url;
 }
 

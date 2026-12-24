@@ -5,9 +5,14 @@
   const t = useT();
 </script>
 
-<svelte:head><title>{t('characters.title')}</title></svelte:head>
+<svelte:head>
+  <title>{t('characters.title')}</title>
+</svelte:head>
 <div class="page-head">
-  <div class="titles"><h1>{t('characters.title')}</h1><p class="sub">{t('characters.sub')}</p></div>
+  <div class="titles">
+    <h1>{t('characters.title')}</h1>
+    <p class="sub">{t('characters.sub')}</p>
+  </div>
   <div class="page-actions"><Button href="/characters/new">{t('characters.add')}</Button></div>
 </div>
 
@@ -18,7 +23,9 @@
     {#each data.characters as character (character.id)}
       <Tile>
         {#if character.reference_image}
-          <a href="/characters/{character.id}" aria-label={character.name}><img class="preview" src="/files/{character.reference_image}" alt="" loading="lazy" /></a>
+          <a href="/characters/{character.id}" aria-label={character.name}>
+            <img class="preview" src="/files/{character.reference_image}" alt="" loading="lazy" />
+          </a>
         {/if}
         <div class="details">
           <h2><a href="/characters/{character.id}">{character.name}</a></h2>
@@ -33,8 +40,25 @@
 {/if}
 
 <style>
-  .character-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-top: 16px; }
-  .preview { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: var(--cds-layer-02, #f4f4f4); }
-  .details { display: grid; gap: 8px; margin-top: 12px; }
-  .details h2 { font-size: 1.25rem; }
+  .character-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .preview {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    background: var(--cds-layer-02, #f4f4f4);
+  }
+  .details {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .details h2 {
+    font-size: 1.25rem;
+  }
 </style>

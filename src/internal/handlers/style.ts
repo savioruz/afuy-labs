@@ -1,7 +1,17 @@
 import { error, redirect, type Actions, type ServerLoad } from '@sveltejs/kit';
 import { parseVersionForm } from '../modules/styles/dto.ts';
 import { findStyle } from '../modules/styles/repository.ts';
-import { activateVersion, createCustomStyle, createVersion, diffLines, posterFile, rollbackVersion, styleWithVersions, updateCustomStyle, versionContent } from '../modules/styles/service.ts';
+import {
+  activateVersion,
+  createCustomStyle,
+  createVersion,
+  diffLines,
+  posterFile,
+  rollbackVersion,
+  styleWithVersions,
+  updateCustomStyle,
+  versionContent
+} from '../modules/styles/service.ts';
 import { parseJson } from '../shared/json.ts';
 import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
@@ -19,7 +29,11 @@ export const load = (({ params, url }) => {
   let bNo = 1;
   const diff =
     from && to && from !== to
-      ? diffLines(versionContent(from), versionContent(to)).map((row) => ({ ...row, aNo: row.type === 'add' ? null : aNo++, bNo: row.type === 'del' ? null : bNo++ }))
+      ? diffLines(versionContent(from), versionContent(to)).map((row) => ({
+          ...row,
+          aNo: row.type === 'add' ? null : aNo++,
+          bNo: row.type === 'del' ? null : bNo++
+        }))
       : null;
 
   return {
@@ -29,7 +43,7 @@ export const load = (({ params, url }) => {
     aId,
     bId,
     hasPoster: style.origin === 'bundled' && posterFile(style.slug) !== null,
-    sourceStyle: style.source_style_id ? findStyle(style.source_style_id) ?? null : null
+    sourceStyle: style.source_style_id ? (findStyle(style.source_style_id) ?? null) : null
   };
 }) satisfies ServerLoad;
 

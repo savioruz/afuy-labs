@@ -11,7 +11,13 @@ import { messageOf } from '../shared/errors.ts';
 export const load = (({ url }) => {
   const param = (name: string) => url.searchParams.get(name) ?? '';
   return {
-    prefill: { song: param('song'), artist: param('artist'), duration: param('duration'), channelId: param('channelId'), link: param('link') },
+    prefill: {
+      song: param('song'),
+      artist: param('artist'),
+      duration: param('duration'),
+      channelId: param('channelId'),
+      link: param('link')
+    },
     niches: listNiches(),
     characters: listCharacters(),
     styles: listStyleOptions(),

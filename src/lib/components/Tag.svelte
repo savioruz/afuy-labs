@@ -6,7 +6,9 @@
   let { status, label = null }: { status: string; label?: string | null } = $props();
   const t = useT();
   const known = $derived(status in STATUS);
-  const type = $derived((known ? STATUS[status as keyof typeof STATUS].tone : 'gray') as 'gray' | 'blue' | 'purple' | 'teal' | 'magenta' | 'green' | 'red');
+  const type = $derived(
+    (known ? STATUS[status as keyof typeof STATUS].tone : 'gray') as 'gray' | 'blue' | 'purple' | 'teal' | 'magenta' | 'green' | 'red'
+  );
   const text = $derived(label ?? (known ? t(`status.${status}` as MessageKey) : status));
 </script>
 

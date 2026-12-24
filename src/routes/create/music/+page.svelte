@@ -1,6 +1,18 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Breadcrumb, BreadcrumbItem, Button, Checkbox, FileUploaderButton, InlineNotification, Select, SelectItem, TextArea, TextInput, Tile } from 'carbon-components-svelte';
+  import {
+    Breadcrumb,
+    BreadcrumbItem,
+    Button,
+    Checkbox,
+    FileUploaderButton,
+    InlineNotification,
+    Select,
+    SelectItem,
+    TextArea,
+    TextInput,
+    Tile
+  } from 'carbon-components-svelte';
   import { ICONS } from '#lib/icons.js';
   import PhotoInput from '#lib/components/PhotoInput.svelte';
   import { useT } from '#lib/i18n/context.ts';
@@ -53,7 +65,9 @@
 
   /** A channel publishes on its platforms: keep the chosen preset when it is one of them, else take the first. */
   function presetForChannel(nicheId: string, current: string): string {
-    const ids = (data.niches.find((niche) => String(niche.id) === nicheId)?.platform_ids ?? []).filter((id) => data.presets.some((p) => p.id === id));
+    const ids = (data.niches.find((niche) => String(niche.id) === nicheId)?.platform_ids ?? []).filter((id) =>
+      data.presets.some((p) => p.id === id)
+    );
     return !ids.length || ids.includes(Number(current)) ? current : String(ids[0]);
   }
 
@@ -89,7 +103,13 @@
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error ?? t('errors.assist.suggest'));
       aiMeta = `${payload.provider} · ${payload.model} · ${payload.tokensIn}/${payload.tokensOut} ${t('common.token')}`;
-      const idea: Idea = { topic: payload.topic, styleId: payload.styleId, styleName: payload.styleName, mood: payload.mood ?? null, reason: payload.reason ?? null };
+      const idea: Idea = {
+        topic: payload.topic,
+        styleId: payload.styleId,
+        styleName: payload.styleName,
+        mood: payload.mood ?? null,
+        reason: payload.reason ?? null
+      };
       // An empty topic is filled at once; an existing draft is offered for approval before replacing it.
       if (!topicText.trim()) {
         applyIdea(idea);
@@ -125,7 +145,9 @@
   }
 </script>
 
-<svelte:head><title>{t('createMusic.pageTitle')}</title></svelte:head>
+<svelte:head>
+  <title>{t('createMusic.pageTitle')}</title>
+</svelte:head>
 
 <div class="page-head">
   <div class="titles">
@@ -148,42 +170,99 @@
   <Tile>
     <input type="hidden" name="sourceLink" value={data.prefill.link} />
     <div class="form-grid">
-      <TextInput id="song" name="song" type="text" required maxlength={120} bind:value={songText}
-        labelText={t('createMusic.song')} placeholder={t('createMusic.songPlaceholder')} />
-      <TextInput id="artist" name="artist" type="text" required maxlength={120} bind:value={artistText}
-        labelText={t('createMusic.artist')} placeholder={t('createMusic.artistPlaceholder')} />
+      <TextInput
+        id="song"
+        name="song"
+        type="text"
+        required
+        maxlength={120}
+        bind:value={songText}
+        labelText={t('createMusic.song')}
+        placeholder={t('createMusic.songPlaceholder')}
+      />
+      <TextInput
+        id="artist"
+        name="artist"
+        type="text"
+        required
+        maxlength={120}
+        bind:value={artistText}
+        labelText={t('createMusic.artist')}
+        placeholder={t('createMusic.artistPlaceholder')}
+      />
 
       <div class="full">
         <label class="bx--label" for="music">{t('createMusic.file')}</label>
-        <FileUploaderButton id="music" name="music" labelText={t('createMusic.file')} kind="tertiary" size="small"
-          accept={MUSIC_ACCEPT} files={[]} on:change={(event) => onSongFile(event.detail)} />
+        <FileUploaderButton
+          id="music"
+          name="music"
+          labelText={t('createMusic.file')}
+          kind="tertiary"
+          size="small"
+          accept={MUSIC_ACCEPT}
+          files={[]}
+          on:change={(event) => onSongFile(event.detail)}
+        />
         <p class="small mute" id="music-hint">
-          {t('createMusic.fileHint')}{#if songSeconds} · {t('createMusic.detected', { seconds: songSeconds.toFixed(1) })}{/if}
+          {t('createMusic.fileHint')}{#if songSeconds}· {t('createMusic.detected', { seconds: songSeconds.toFixed(1) })}{/if}
         </p>
       </div>
 
-      <TextInput id="duration" name="duration" type="number" min="3" max="600" step="1" value={durationText}
-        labelText={t('createMusic.duration')} helperText={t('createMusic.durationHint', { max: data.defaults.music_max_duration })}
-        on:input={(event) => { durationText = event.detail == null ? '' : String(event.detail); durationTouched = true; }} />
+      <TextInput
+        id="duration"
+        name="duration"
+        type="number"
+        min="3"
+        max="600"
+        step="1"
+        value={durationText}
+        labelText={t('createMusic.duration')}
+        helperText={t('createMusic.durationHint', { max: data.defaults.music_max_duration })}
+        on:input={(event) => {
+          durationText = event.detail == null ? '' : String(event.detail);
+          durationTouched = true;
+        }}
+      />
       <Select id="mood" name="mood" labelText={t('createMusic.mood')} bind:selected={moodText} helperText={t('createMusic.moodHint')}>
         <SelectItem value="" text={t('createMusic.moodAuto')} />
         {#each MOODS as mood}<SelectItem value={mood} text={t(`createMusic.mood.${mood}` as MessageKey)} />{/each}
       </Select>
 
       <div class="full">
-        <Checkbox name="syncBeats" labelText={t('createMusic.sync')} bind:checked={syncBeats} disabled={!hasFile}
-          helperText={hasFile ? t('createMusic.syncHint') : t('createMusic.syncLocked')} />
+        <Checkbox
+          name="syncBeats"
+          labelText={t('createMusic.sync')}
+          bind:checked={syncBeats}
+          disabled={!hasFile}
+          helperText={hasFile ? t('createMusic.syncHint') : t('createMusic.syncLocked')}
+        />
       </div>
 
       <div class="full">
         <div class="field-head">
           <label class="bx--label" for="topic">{t('createMusic.topic')}</label>
-          <Button kind="ghost" size="small" icon={ICONS['magic-wand']} type="button" disabled={aiBusy || !songText.trim() || !artistText.trim()} on:click={suggestIdea}>
+          <Button
+            kind="ghost"
+            size="small"
+            icon={ICONS['magic-wand']}
+            type="button"
+            disabled={aiBusy || !songText.trim() || !artistText.trim()}
+            on:click={suggestIdea}
+          >
             {aiBusy ? t('videoNew.busy') : t('createMusic.suggestAI')}
           </Button>
         </div>
-        <TextArea id="topic" name="topic" rows={4} bind:value={topicText} disabled={aiBusy}
-          labelText={t('createMusic.topic')} hideLabel placeholder={t('createMusic.topicPlaceholder')} helperText={t('createMusic.topicHint')} />
+        <TextArea
+          id="topic"
+          name="topic"
+          rows={4}
+          bind:value={topicText}
+          disabled={aiBusy}
+          labelText={t('createMusic.topic')}
+          hideLabel
+          placeholder={t('createMusic.topicPlaceholder')}
+          helperText={t('createMusic.topicHint')}
+        />
         {#if aiError}
           <InlineNotification kind="error" lowContrast hideCloseButton title={aiError} style="margin-top:8px" />
         {:else if aiMeta}
@@ -192,9 +271,23 @@
         {#if aiIdea}
           <div class="ai-suggest" role="status">
             <p style="margin:0 0 6px">{aiIdea.topic}</p>
-            <p class="small mute" style="margin:0 0 8px">{t('createMusic.suggestPicks', { style: aiIdea.styleName, mood: aiIdea.mood ? t(`createMusic.mood.${aiIdea.mood}` as MessageKey) : t('createMusic.moodAuto') })}{#if aiIdea.reason} · {aiIdea.reason}{/if}</p>
+            <p class="small mute" style="margin:0 0 8px">
+              {t('createMusic.suggestPicks', {
+                style: aiIdea.styleName,
+                mood: aiIdea.mood ? t(`createMusic.mood.${aiIdea.mood}` as MessageKey) : t('createMusic.moodAuto')
+              })}{#if aiIdea.reason}· {aiIdea.reason}{/if}
+            </p>
             <div class="row">
-              <Button size="small" type="button" on:click={() => { if (aiIdea) applyIdea(aiIdea); aiIdea = null; }}>{t('videoNew.useSuggestion')}</Button>
+              <Button
+                size="small"
+                type="button"
+                on:click={() => {
+                  if (aiIdea) applyIdea(aiIdea);
+                  aiIdea = null;
+                }}
+              >
+                {t('videoNew.useSuggestion')}
+              </Button>
               <Button kind="ghost" size="small" type="button" on:click={() => (aiIdea = null)}>{t('videoNew.ignore')}</Button>
             </div>
           </div>
@@ -203,13 +296,25 @@
 
       <Select id="styleId" name="styleId" labelText={t('videoNew.style')} required bind:selected={styleIdText}>
         {#each data.styles as style}
-          <SelectItem value={String(style.id)} text={`${style.name}${style.category ? ` · ${style.category}` : ''}${style.requires_image_gen ? ' ✦' : ''}`} />
+          <SelectItem
+            value={String(style.id)}
+            text={`${style.name}${style.category ? ` · ${style.category}` : ''}${style.requires_image_gen ? ' ✦' : ''}`}
+          />
         {/each}
       </Select>
 
       <div>
-        <Select id="nicheId" name="nicheId" labelText={t('videoNew.niche')} bind:selected={nicheIdText}
-          on:change={(event) => { const id = (event.currentTarget as HTMLSelectElement).value; presetIdText = presetForChannel(id, presetIdText); characterIdText = characterForChannel(id); }}>
+        <Select
+          id="nicheId"
+          name="nicheId"
+          labelText={t('videoNew.niche')}
+          bind:selected={nicheIdText}
+          on:change={(event) => {
+            const id = (event.currentTarget as HTMLSelectElement).value;
+            presetIdText = presetForChannel(id, presetIdText);
+            characterIdText = characterForChannel(id);
+          }}
+        >
           <SelectItem value="" text={t('videoNew.nicheAuto')} />
           {#each data.niches as niche}
             <SelectItem value={String(niche.id)} text={`${niche.name}${niche.handle ? ` · ${niche.handle}` : ''}`} />
@@ -238,12 +343,21 @@
       </div>
 
       <div class="full">
-        <Checkbox name="watermark" labelText={t('videoNew.watermark')} checked={v.watermark ?? true} disabled={!nicheIdText}
-          helperText={nicheIdText ? t('videoNew.watermarkHint') : t('videoNew.watermarkNoChannel')} />
+        <Checkbox
+          name="watermark"
+          labelText={t('videoNew.watermark')}
+          checked={v.watermark ?? true}
+          disabled={!nicheIdText}
+          helperText={nicheIdText ? t('videoNew.watermarkHint') : t('videoNew.watermarkNoChannel')}
+        />
       </div>
       <div class="full">
-        <Checkbox name="reviewMode" labelText={t('videoNew.review')} checked={v.reviewMode ?? data.defaults.review_mode}
-          helperText={t('videoNew.reviewHint')} />
+        <Checkbox
+          name="reviewMode"
+          labelText={t('videoNew.review')}
+          checked={v.reviewMode ?? data.defaults.review_mode}
+          helperText={t('videoNew.reviewHint')}
+        />
       </div>
     </div>
 

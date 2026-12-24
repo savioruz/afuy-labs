@@ -26,9 +26,7 @@ export function tokenize(text) {
     .filter(Boolean)
     .map((word) => {
       const stat = STAT.exec(word);
-      return stat
-        ? { text: word, lead: stat[1], value: stat[2], unit: stat[3], tail: stat[4] }
-        : { text: word.replace(/\u00A0/g, ' ') };
+      return stat ? { text: word, lead: stat[1], value: stat[2], unit: stat[3], tail: stat[4] } : { text: word.replace(/\u00A0/g, ' ') };
     });
 }
 

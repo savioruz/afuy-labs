@@ -19,7 +19,14 @@ interface ToolCommand extends ToolHooks {
 }
 
 /** Run one tool: stream its lines, sample CPU and memory, stop it when the job is cancelled. */
-export function runTool({ cmd, args, cwd = config.lemoDir, timeoutMs = TIMEOUT_MS, onLine = () => {}, shouldAbort = () => false }: ToolCommand): Promise<ToolRun> {
+export function runTool({
+  cmd,
+  args,
+  cwd = config.lemoDir,
+  timeoutMs = TIMEOUT_MS,
+  onLine = () => {},
+  shouldAbort = () => false
+}: ToolCommand): Promise<ToolRun> {
   return new Promise((resolve, reject) => {
     const started = Date.now();
     const windows = process.platform === 'win32';
@@ -43,19 +50,25 @@ export function runTool({ cmd, args, cwd = config.lemoDir, timeoutMs = TIMEOUT_M
     child.stdout.on('data', feed);
     child.stderr.on('data', feed);
 
-    const sampler = windows ? undefined : setInterval(() => {
-      const sample = spawnSync('ps', ['-o', '%cpu=,rss=', '-p', String(child.pid)], { encoding: 'utf8' });
-      const [percent, rss] = (sample.stdout ?? '').trim().split(/\s+/).map(Number);
-      if (Number.isFinite(percent)) cpu.push(percent);
-      if (Number.isFinite(rss)) maxMem = Math.max(maxMem, rss / 1024);
-    }, 1000);
+    const sampler = windows
+      ? undefined
+      : setInterval(() => {
+          const sample = spawnSync('ps', ['-o', '%cpu=,rss=', '-p', String(child.pid)], { encoding: 'utf8' });
+          const [percent, rss] = (sample.stdout ?? '').trim().split(/\s+/).map(Number);
+          if (Number.isFinite(percent)) cpu.push(percent);
+          if (Number.isFinite(rss)) maxMem = Math.max(maxMem, rss / 1024);
+        }, 1000);
     const terminate = () => {
       if (terminating || closed || !child.pid) return;
       terminating = true;
       if (windows) {
         const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-        killer.on('error', () => { if (!closed) child.kill(); });
-        killer.on('close', (code) => { if (code !== 0 && !closed) child.kill(); });
+        killer.on('error', () => {
+          if (!closed) child.kill();
+        });
+        killer.on('close', (code) => {
+          if (code !== 0 && !closed) child.kill();
+        });
         return;
       }
       const signalGroup = (signal: NodeJS.Signals) => {
@@ -91,7 +104,13 @@ export function runTool({ cmd, args, cwd = config.lemoDir, timeoutMs = TIMEOUT_M
     child.on('close', (code) => {
       stop();
       const mean = cpu.length ? cpu.reduce((sum, value) => sum + value, 0) / cpu.length : null;
-      resolve({ code: code ?? -1, out, ms: Date.now() - started, cpu: mean === null ? null : Math.round(mean * 10) / 10, memMb: maxMem ? Math.round(maxMem) : null });
+      resolve({
+        code: code ?? -1,
+        out,
+        ms: Date.now() - started,
+        cpu: mean === null ? null : Math.round(mean * 10) / 10,
+        memMb: maxMem ? Math.round(maxMem) : null
+      });
     });
     child.on('error', (error) => {
       stop();
@@ -104,11 +123,30 @@ interface FilmInput extends FrameSize, ToolHooks {
   projectDir: string;
 }
 
-export async function renderVideo({ projectDir, out, width, height, fps, workers, ...hooks }: FilmInput & { out: string; fps: number; workers: number }): Promise<ToolRun> {
+export async function renderVideo({
+  projectDir,
+  out,
+  width,
+  height,
+  fps,
+  workers,
+  ...hooks
+}: FilmInput & { out: string; fps: number; workers: number }): Promise<ToolRun> {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const run = await runTool({
     cmd: config.nodeBin,
-    args: ['core/render/video.mjs', path.resolve(projectDir), '--fps', String(fps), '--workers', String(workers), '--size', `${width}x${height}`, '--out', path.resolve(out)],
+    args: [
+      'core/render/video.mjs',
+      path.resolve(projectDir),
+      '--fps',
+      String(fps),
+      '--workers',
+      String(workers),
+      '--size',
+      `${width}x${height}`,
+      '--out',
+      path.resolve(out)
+    ],
     ...hooks
   });
   const label = t('errors.render.video');
@@ -118,23 +156,48 @@ export async function renderVideo({ projectDir, out, width, height, fps, workers
 }
 
 /** Stills named `t_<seconds>.jpg`, as listPreviews reads them. */
-export async function renderStills({ projectDir, times, outDir, width, height, ...hooks }: FilmInput & { times: number[]; outDir: string }) {
+export async function renderStills({
+  projectDir,
+  times,
+  outDir,
+  width,
+  height,
+  ...hooks
+}: FilmInput & { times: number[]; outDir: string }) {
   fs.mkdirSync(outDir, { recursive: true });
   const run = await runTool({
     cmd: config.nodeBin,
-    args: ['core/render/still.mjs', path.resolve(projectDir), ...times.map((t) => t.toFixed(2)), '--size', `${width}x${height}`, '--out', path.resolve(outDir), '--prefix', 't_'],
+    args: [
+      'core/render/still.mjs',
+      path.resolve(projectDir),
+      ...times.map((t) => t.toFixed(2)),
+      '--size',
+      `${width}x${height}`,
+      '--out',
+      path.resolve(outDir),
+      '--prefix',
+      't_'
+    ],
     ...hooks
   });
   assertPageRun(run, t('errors.render.stills'));
 }
 
 /** Join picture and sound into the final MP4. `grain` is the film grain strength, 0 for flat styles. */
-export async function mux({ video, mix, out, fps, grain, ...hooks }: ToolHooks & { video: string; mix: string; out: string; fps: number; grain: number }) {
+export async function mux({
+  video,
+  mix,
+  out,
+  fps,
+  grain,
+  ...hooks
+}: ToolHooks & { video: string; mix: string; out: string; fps: number; grain: number }) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const input = { video: path.resolve(video), mix: path.resolve(mix), out: path.resolve(out), fps, grain, ...hooks };
-  const run = process.platform === 'win32'
-    ? await muxWindows(input)
-    : await runTool({ cmd: 'sh', args: ['core/render/mux.sh', input.video, input.mix, input.out, String(fps), String(grain)], ...hooks });
+  const run =
+    process.platform === 'win32'
+      ? await muxWindows(input)
+      : await runTool({ cmd: 'sh', args: ['core/render/mux.sh', input.video, input.mix, input.out, String(fps), String(grain)], ...hooks });
   const label = t('errors.render.mux');
   assertExit(run, label);
   assertOutput(out, label);
@@ -153,27 +216,38 @@ export function imageSize(file: string): FrameSize | null {
 
 /** Share of a picture that is clearly brighter than black, 0..1. */
 export function litShare(file: string): number {
-  const { stdout } = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-frames:v', '1', '-vf', 'scale=36:64,format=gray', '-f', 'rawvideo', '-'], { env: envWithFfmpeg() });
+  const { stdout } = spawnSync(
+    'ffmpeg',
+    ['-v', 'error', '-i', file, '-frames:v', '1', '-vf', 'scale=36:64,format=gray', '-f', 'rawvideo', '-'],
+    { env: envWithFfmpeg() }
+  );
   return stdout.length ? stdout.filter((luma) => luma > 40).length / stdout.length : 0;
 }
 
 function probe(file: string, entries: string[]): string {
-  const run = spawnSync('ffprobe', ['-v', 'error', ...entries, '-of', 'default=nw=1:nk=1', file], { encoding: 'utf8', env: envWithFfmpeg() });
+  const run = spawnSync('ffprobe', ['-v', 'error', ...entries, '-of', 'default=nw=1:nk=1', file], {
+    encoding: 'utf8',
+    env: envWithFfmpeg()
+  });
   return (run.stdout ?? '').trim();
 }
 
 function assertExit({ code, out }: ToolRun, label: string) {
   if (code === 0) return;
-  throw new Error(
-    t('errors.render.failed', { label, code, tail: out.trim().split('\n').slice(-12).join('\n') }).trim()
-  );
+  throw new Error(t('errors.render.failed', { label, code, tail: out.trim().split('\n').slice(-12).join('\n') }).trim());
 }
 
 /** A page that logged a runtime error renders blank frames with exit code 0. */
 function assertPageRun(run: ToolRun, label: string) {
   assertExit(run, label);
   const broken = run.out.split('\n').find((line) => /^\s*\[page\].*(SyntaxError|TypeError|ReferenceError|Error:)/.test(line));
-  if (broken) throw new AppError('errors.render.pageFailed', { error: broken.trim().replace(/^\[page\]\s*/, '').slice(0, 300) });
+  if (broken)
+    throw new AppError('errors.render.pageFailed', {
+      error: broken
+        .trim()
+        .replace(/^\[page\]\s*/, '')
+        .slice(0, 300)
+    });
 }
 
 function assertOutput(file: string, label: string) {

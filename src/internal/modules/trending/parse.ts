@@ -36,7 +36,13 @@ export function parseTikTokDiscover(data: Json): NewTrend[] {
     const title = clean(music?.title, 160);
     if (title) {
       const key = String(music.id ?? `${title}|${music.author ?? ''}`);
-      const entry = songs.get(key) ?? { title, author: clean(music.author, 120) || null, link: music.link ?? null, durationS: Number.isFinite(music.duration) ? Math.round(music.duration) : null, uses: 0 };
+      const entry = songs.get(key) ?? {
+        title,
+        author: clean(music.author, 120) || null,
+        link: music.link ?? null,
+        durationS: Number.isFinite(music.duration) ? Math.round(music.duration) : null,
+        uses: 0
+      };
       entry.uses += 1;
       songs.set(key, entry);
     }
@@ -51,13 +57,26 @@ export function parseTikTokDiscover(data: Json): NewTrend[] {
 
   const topSongs = [...songs.values()].sort((a, b) => b.uses - a.uses).slice(0, 20);
   topSongs.forEach((song, index) =>
-    rows.push({ platform: 'tiktok', kind: 'song', title: song.title, author: song.author, link: song.link, durationS: song.durationS, rank: index + 1, raw: { uses: song.uses } })
+    rows.push({
+      platform: 'tiktok',
+      kind: 'song',
+      title: song.title,
+      author: song.author,
+      link: song.link,
+      durationS: song.durationS,
+      rank: index + 1,
+      raw: { uses: song.uses }
+    })
   );
   const topTags = [...hashtags.values()].sort((a, b) => b.uses - a.uses).slice(0, 20);
   topTags.forEach((tag, index) =>
     rows.push({ platform: 'tiktok', kind: 'hashtag', title: `#${tag.name}`, link: tag.link, rank: index + 1, raw: { uses: tag.uses } })
   );
-  return [...rows.filter((row) => row.kind === 'song'), ...rows.filter((row) => row.kind === 'hashtag'), ...rows.filter((row) => row.kind === 'video')].slice(0, 80);
+  return [
+    ...rows.filter((row) => row.kind === 'song'),
+    ...rows.filter((row) => row.kind === 'hashtag'),
+    ...rows.filter((row) => row.kind === 'video')
+  ].slice(0, 80);
 }
 
 /** YouTube Charts `shorts_songs`: one song per chart position. */

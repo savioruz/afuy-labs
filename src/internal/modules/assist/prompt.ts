@@ -27,7 +27,9 @@ export function briefRequest({ title, brief, duration }: BriefRequest): string {
   return [
     `Length: about ${duration} seconds, vertical 9:16.`,
     title ? `Working title: ${title}` : 'There is no title yet.',
-    brief ? `Improve this draft. Keep its subject and every fact in it, sharpen the opening and the order:\n${brief}` : 'Write a fresh brief.'
+    brief
+      ? `Improve this draft. Keep its subject and every fact in it, sharpen the opening and the order:\n${brief}`
+      : 'Write a fresh brief.'
   ].join('\n');
 }
 
@@ -93,8 +95,12 @@ export function classifySystem({ language, reference }: TopicRequest): string {
 Each channel is one account on YouTube, TikTok or Instagram with its own subject and audience. Pick the channel whose subject the topic belongs to and whose audience would want it. When none fits well, use null; never force a topic into a channel. Write the title and brief for that channel's audience.
 
 ${BRIEF_RULES}
-${reference ? `
-The topic comes from a reference video on ${reference.platform}. Take only its idea and what makes people watch it; write a fresh title, brief and angle in your own words, never copy the reference caption and never promise its claims as facts.` : ''}
+${
+  reference
+    ? `
+The topic comes from a reference video on ${reference.platform}. Take only its idea and what makes people watch it; write a fresh title, brief and angle in your own words, never copy the reference caption and never promise its claims as facts.`
+    : ''
+}
 
 ${JSON_ONLY}
 {

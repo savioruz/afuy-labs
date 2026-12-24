@@ -103,7 +103,12 @@ g.fillText = (value, x, y, ...rest) => {
     text,
     alpha: g.globalAlpha,
     size: (Number.parseFloat(/([\d.]+)px/.exec(g.font)?.[1] ?? '0') * Math.hypot(m.a, m.b)) / scale,
-    ...bounds(x - box.actualBoundingBoxLeft, y - box.actualBoundingBoxAscent, x + box.actualBoundingBoxRight, y + box.actualBoundingBoxDescent)
+    ...bounds(
+      x - box.actualBoundingBoxLeft,
+      y - box.actualBoundingBoxAscent,
+      x + box.actualBoundingBoxRight,
+      y + box.actualBoundingBoxDescent
+    )
   });
 };
 
@@ -151,7 +156,16 @@ function text(value, x, y, options = {}) {
 
 /** A figure as a designed stat: large value, smaller unit on the same baseline, optional label below. */
 function stat(value, unit, x, y, options = {}) {
-  const { weight = 800, font = art.fonts?.number ?? art.fonts?.display ?? 'sans-serif', color = art.palette?.accent ?? '#fff', align = 'left', label = '', labelColor, alpha = 1, maxWidth = safe.w } = options;
+  const {
+    weight = 800,
+    font = art.fonts?.number ?? art.fonts?.display ?? 'sans-serif',
+    color = art.palette?.accent ?? '#fff',
+    align = 'left',
+    label = '',
+    labelColor,
+    alpha = 1,
+    maxWidth = safe.w
+  } = options;
   let { size = 200 } = options;
   g.save();
   g.globalAlpha *= clamp(alpha);
@@ -175,7 +189,8 @@ function stat(value, unit, x, y, options = {}) {
   }
   g.restore();
   let bottom = y + size * 0.9;
-  if (label) bottom = text(label, x, bottom + 14, { size: Math.max(38, size * 0.2), align, color: labelColor, alpha, maxLines: 2, maxWidth }).y1;
+  if (label)
+    bottom = text(label, x, bottom + 14, { size: Math.max(38, size * 0.2), align, color: labelColor, alpha, maxLines: 2, maxWidth }).y1;
   return { x0: left, y0: y, x1: left + width, y1: bottom, size };
 }
 
@@ -184,7 +199,9 @@ function photo(key, x, y, w, h, options = {}) {
   const image = photos.get(key);
   if (!image) throw new Error(`photo "${key}" does not exist; available: ${[...photos.keys()].join(', ') || 'none'}`);
   const { zoom = 1, focus = [0.5, 0.5], radius = 0, alpha = 1, filter = 'none', fit = 'cover' } = { ...art.photoStyle, ...options };
-  const ratio = (fit === 'contain' ? Math.min : Math.max)(w / image.naturalWidth, h / image.naturalHeight) * Math.max(fit === 'contain' ? 0.1 : 1, zoom);
+  const ratio =
+    (fit === 'contain' ? Math.min : Math.max)(w / image.naturalWidth, h / image.naturalHeight) *
+    Math.max(fit === 'contain' ? 0.1 : 1, zoom);
   const dw = image.naturalWidth * ratio;
   const dh = image.naturalHeight * ratio;
   g.save();
@@ -197,7 +214,11 @@ function photo(key, x, y, w, h, options = {}) {
   const top = y + (h - dh) * clamp(focus[1]);
   g.drawImage(image, left, top, dw, dh);
   // Only the part that really shows: a photo fitted inside its box leaves bars beside it.
-  shownPhotos.push({ key, alpha: g.globalAlpha, ...bounds(Math.max(x, left), Math.max(y, top), Math.min(x + w, left + dw), Math.min(y + h, top + dh)) });
+  shownPhotos.push({
+    key,
+    alpha: g.globalAlpha,
+    ...bounds(Math.max(x, left), Math.max(y, top), Math.min(x + w, left + dw), Math.min(y + h, top + dh))
+  });
   g.restore();
 }
 
@@ -264,9 +285,11 @@ function drawScene(index, t, onBackground) {
     const expression = film.scenes[index].characterExpression || 'idle';
     const pose = film.scenes[index].characterPose ?? 'standing';
     const rig = film.character?.render_type === 'rig';
-    paint(() => rig
-      ? character.draw(g, expression, (W - 720) / 2, safe.bottom - 720, 720, 720, local, pose)
-      : character.draw(g, expression, safe.right - 300, safe.bottom - 420, 300, 420, local, pose));
+    paint(() =>
+      rig
+        ? character.draw(g, expression, (W - 720) / 2, safe.bottom - 720, 720, 720, local, pose)
+        : character.draw(g, expression, safe.right - 300, safe.bottom - 420, 300, 420, local, pose)
+    );
   }
   paint(() => art.overlay?.({ ...s, t, cache: artCache }));
 }
@@ -324,7 +347,9 @@ const thumbContext = thumb.getContext('2d', { willReadFrequently: true });
 function thumbnail() {
   thumbContext.drawImage(canvas, 0, 0, THUMB_W, THUMB_H);
   const { data } = thumbContext.getImageData(0, 0, THUMB_W, THUMB_H);
-  return Array.from({ length: THUMB_W * THUMB_H }, (_, i) => Math.round(data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11));
+  return Array.from({ length: THUMB_W * THUMB_H }, (_, i) =>
+    Math.round(data[i * 4] * 0.3 + data[i * 4 + 1] * 0.59 + data[i * 4 + 2] * 0.11)
+  );
 }
 
 function sourceLine(error) {
@@ -408,7 +433,16 @@ function drawCredits(t) {
     const x = creditsLogo ? left + logo : W / 2;
     const block = Math.min(2, rows.length) * NAME_SIZE * 1.14 + (handle ? 14 + HANDLE_SIZE * 1.14 : 0);
     const title = text(name, x, middle - block / 2, { size: NAME_SIZE, weight: 700, font: display, align, maxLines: 2, maxWidth: room });
-    if (handle) text(handle, x, title.y1 + 14, { size: HANDLE_SIZE, weight: 500, font: body, color: art.palette?.accent ?? art.palette?.text ?? '#fff', align, maxLines: 1, maxWidth: room });
+    if (handle)
+      text(handle, x, title.y1 + 14, {
+        size: HANDLE_SIZE,
+        weight: 500,
+        font: body,
+        color: art.palette?.accent ?? art.palette?.text ?? '#fff',
+        align,
+        maxLines: 1,
+        maxWidth: room
+      });
   });
 }
 
@@ -438,7 +472,13 @@ function drawWatermark() {
       const h = creditsLogo.naturalHeight * ratio;
       g.drawImage(creditsLogo, MARGIN + (MARK_LOGO - w) / 2 - 6, MARK_Y + (MARK_LOGO - h) / 2, w, h);
     }
-    text(label, MARGIN + logo, MARK_Y + MARK_LOGO / 2, { size: MARK_TEXT, weight: 600, valign: 'middle', maxLines: 1, maxWidth: width - logo - 30 });
+    text(label, MARGIN + logo, MARK_Y + MARK_LOGO / 2, {
+      size: MARK_TEXT,
+      weight: 600,
+      valign: 'middle',
+      maxLines: 1,
+      maxWidth: width - logo - 30
+    });
   });
 }
 
@@ -447,7 +487,14 @@ window.TEXTS = (t) => {
   drawFilm(t);
   drawWatermark();
   drawCredits(t);
-  return texts.map((item, id) => ({ id: String(id), text: item.text, x0: item.x0 * scale, y0: item.y0 * scale, x1: item.x1 * scale, y1: item.y1 * scale }));
+  return texts.map((item, id) => ({
+    id: String(id),
+    text: item.text,
+    x0: item.x0 * scale,
+    y0: item.y0 * scale,
+    x1: item.x1 * scale,
+    y1: item.y1 * scale
+  }));
 };
 window.render = (t) => {
   drawFilm(t);

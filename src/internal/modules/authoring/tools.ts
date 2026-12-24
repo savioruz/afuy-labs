@@ -47,7 +47,8 @@ export function researchTools({ search, fetch, language, research, log }: Resear
       readOnly: true,
       async run({ query }) {
         searches += 1;
-        if (searches > MAX_SEARCHES) return { content: 'No searches left. Open the best pages you found with web_fetch, then submit the plan.' };
+        if (searches > MAX_SEARCHES)
+          return { content: 'No searches left. Open the best pages you found with web_fetch, then submit the plan.' };
         const rows = await searchWeb({ query: String(query ?? ''), limit: 6, language, provider: search, notice });
         research.found += rows.length;
         return { content: rows.map((row) => `${row.title}\n${row.url}\n${row.snippet}`).join('\n\n') || 'No results. Try other words.' };
@@ -72,34 +73,54 @@ export function researchTools({ search, fetch, language, research, log }: Resear
 const PLAN_SCHEMA = {
   type: 'object',
   properties: {
-    look: string('art direction for every scene: ground, light, colour roles, type, texture; on illustration-only channels: 2D flat cel-shaded cartoon with dark ink #1C1B1A, no photographs'),
+    look: string(
+      'art direction for every scene: ground, light, colour roles, type, texture; on illustration-only channels: 2D flat cel-shaded cartoon with dark ink #1C1B1A, no photographs'
+    ),
     transition: { type: 'string', enum: TRANSITIONS, description: 'how scenes hand over' },
     narration: list(object({ id: string('short id, e.g. l1'), text: string('the words the narrator speaks') }), 'spoken lines in order'),
     images: list(
       object({
         key: string('short id, e.g. hero'),
-        source: { type: 'string', enum: ['search', 'generate', 'user'], description: 'user for a photo the user supplied (given key, empty query and prompt); search for real subjects; generate for things no photo can show. On illustration-only channels use only "generate"' },
-        query: string('image search words naming the exact subject, place or product; still required on illustration-only channels but never searched'),
-        prompt: string('prompt for the image generator: subject, setting, light, framing; vertical; no text/logos/watermarks. On illustration-only channels: 2D flat cel-shaded cartoon with thick dark ink outline #1C1B1A'),
+        source: {
+          type: 'string',
+          enum: ['search', 'generate', 'user'],
+          description:
+            'user for a photo the user supplied (given key, empty query and prompt); search for real subjects; generate for things no photo can show. On illustration-only channels use only "generate"'
+        },
+        query: string(
+          'image search words naming the exact subject, place or product; still required on illustration-only channels but never searched'
+        ),
+        prompt: string(
+          'prompt for the image generator: subject, setting, light, framing; vertical; no text/logos/watermarks. On illustration-only channels: 2D flat cel-shaded cartoon with thick dark ink outline #1C1B1A'
+        ),
         shows: string('what the viewer should recognise')
       }),
       'pictures; images[0] opens the film'
     ),
     scenes: list(
-      object({
-        id: string('short id, e.g. eruption'),
-        lines: list({ type: 'string' }, 'ids of the narration lines spoken in this scene'),
-        beat: string('what the viewer understands after it'),
-        picture: string('the one dominant picture, where it sits and how large it is'),
-        motion: string('what moves and which words trigger it'),
-        onScreen: list({ type: 'string' }, 'short texts drawn in the picture; may be empty; never repeat narration/captions (including figures) and never duplicate a label in a scene'),
-        images: list({ type: 'string' }, 'keys of the photos shown; may be empty'),
-        characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent'),
-        characterPose: { type: 'string', enum: CHARACTER_POSES, description: 'pose for a rig character; defaults to standing' }
-      }, ['id', 'lines', 'beat', 'picture', 'motion', 'onScreen', 'images']),
+      object(
+        {
+          id: string('short id, e.g. eruption'),
+          lines: list({ type: 'string' }, 'ids of the narration lines spoken in this scene'),
+          beat: string('what the viewer understands after it'),
+          picture: string('the one dominant picture, where it sits and how large it is'),
+          motion: string('what moves and which words trigger it'),
+          onScreen: list(
+            { type: 'string' },
+            'short texts drawn in the picture; may be empty; never repeat narration/captions (including figures) and never duplicate a label in a scene'
+          ),
+          images: list({ type: 'string' }, 'keys of the photos shown; may be empty'),
+          characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent'),
+          characterPose: { type: 'string', enum: CHARACTER_POSES, description: 'pose for a rig character; defaults to standing' }
+        },
+        ['id', 'lines', 'beat', 'picture', 'motion', 'onScreen', 'images']
+      ),
       'scenes in order'
     ),
-    sources: list(object({ url: string('page that confirms the fact'), title: string('its title'), claim: string('the fact') }), 'one entry per fact taken from the web'),
+    sources: list(
+      object({ url: string('page that confirms the fact'), title: string('its title'), claim: string('the fact') }),
+      'one entry per fact taken from the web'
+    ),
     changed: {
       type: 'object',
       properties: { art: { type: 'boolean' }, scenes: { type: 'array', items: { type: 'string' } } },
@@ -110,16 +131,25 @@ const PLAN_SCHEMA = {
 };
 
 /** `research` is null for a revision, whose facts were checked when the film was first planned. */
-export function submitPlanTool(durationS: number, research: Research | null, rules: PlanRules, accept: (plan: FilmPlan, redraw: Redraw) => void): AgentTool {
+export function submitPlanTool(
+  durationS: number,
+  research: Research | null,
+  rules: PlanRules,
+  accept: (plan: FilmPlan, redraw: Redraw) => void
+): AgentTool {
   return {
     name: 'submit_plan',
-    description: 'Hand over the complete plan. Subagents start drawing at once. Problems come back as a list; fix all of them and submit again.',
+    description:
+      'Hand over the complete plan. Subagents start drawing at once. Problems come back as a list; fix all of them and submit again.',
     parameters: PLAN_SCHEMA,
     readOnly: false,
     async run(input) {
       const { plan, redraw, problems } = parsePlan(input, durationS, rules);
       // Only when the web answered: a film must still be possible while search is down.
-      if (research?.found && !research.opened) problems.push('research: no page was opened yet. Read the two or three best results with web_fetch and use their concrete facts and figures.');
+      if (research?.found && !research.opened)
+        problems.push(
+          'research: no page was opened yet. Read the two or three best results with web_fetch and use their concrete facts and figures.'
+        );
       if (research?.opened && !plan.sources.length) problems.push('sources: list the pages that confirm what the narrator says.');
       if (problems.length) return { content: `Not accepted:\n- ${problems.join('\n- ')}` };
       accept(plan, redraw);
@@ -185,34 +215,49 @@ export function fileTools({ projectDir, file, check, onProblems }: FileJob): Age
 const MUSIC_PLAN_SCHEMA = {
   type: 'object',
   properties: {
-    look: string('art direction shared by every scene: ground, light, colour roles, type, texture, motion language; on illustration-only channels: 2D flat cel-shaded cartoon with dark ink #1C1B1A, no photographs'),
+    look: string(
+      'art direction shared by every scene: ground, light, colour roles, type, texture, motion language; on illustration-only channels: 2D flat cel-shaded cartoon with dark ink #1C1B1A, no photographs'
+    ),
     transition: { type: 'string', enum: TRANSITIONS, description: 'how scenes hand over' },
     mood: string('the emotional direction of the film, one or two sentences'),
     images: list(
       object({
         key: string('short id, e.g. hero'),
-        source: { type: 'string', enum: ['search', 'generate', 'user'], description: 'user for a photo the user supplied (given key, empty query and prompt); search or generate otherwise; on illustration-only channels use only "generate". May be empty: draw everything in code.' },
+        source: {
+          type: 'string',
+          enum: ['search', 'generate', 'user'],
+          description:
+            'user for a photo the user supplied (given key, empty query and prompt); search or generate otherwise; on illustration-only channels use only "generate". May be empty: draw everything in code.'
+        },
         query: string('image search words naming the exact subject; still required on illustration-only channels but never searched'),
-        prompt: string('prompt for the image generator; no text/logos/watermarks. On illustration-only channels: 2D flat cel-shaded cartoon with thick dark ink outline #1C1B1A'),
+        prompt: string(
+          'prompt for the image generator; no text/logos/watermarks. On illustration-only channels: 2D flat cel-shaded cartoon with thick dark ink outline #1C1B1A'
+        ),
         shows: string('what the viewer should recognise')
       }),
       'optional pictures; empty when everything is drawn in code'
     ),
     scenes: list(
-      object({
-        id: string('short id, e.g. open'),
-        beats: { type: 'integer', minimum: 1, description: 'length of this scene in beats (or even units without tempo sync)' },
-        beat: string('what the viewer sees and feels in this scene'),
-        picture: string('the one dominant picture, where it sits and how large it is'),
-        motion: string('what moves and how it lands on the beat'),
-        onScreen: list({ type: 'string' }, '0 to 3 very short labels; may be empty; never repeat the same label in a scene'),
-        images: list({ type: 'string' }, 'keys of the photos shown; may be empty'),
-        characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent'),
-        characterPose: { type: 'string', enum: CHARACTER_POSES, description: 'pose for a rig character; defaults to standing' }
-      }, ['id', 'beats', 'beat', 'picture', 'motion', 'onScreen', 'images']),
+      object(
+        {
+          id: string('short id, e.g. open'),
+          beats: { type: 'integer', minimum: 1, description: 'length of this scene in beats (or even units without tempo sync)' },
+          beat: string('what the viewer sees and feels in this scene'),
+          picture: string('the one dominant picture, where it sits and how large it is'),
+          motion: string('what moves and how it lands on the beat'),
+          onScreen: list({ type: 'string' }, '0 to 3 very short labels; may be empty; never repeat the same label in a scene'),
+          images: list({ type: 'string' }, 'keys of the photos shown; may be empty'),
+          characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent'),
+          characterPose: { type: 'string', enum: CHARACTER_POSES, description: 'pose for a rig character; defaults to standing' }
+        },
+        ['id', 'beats', 'beat', 'picture', 'motion', 'onScreen', 'images']
+      ),
       'scenes in order; beats must sum to the total'
     ),
-    sources: list(object({ url: string('page that confirms the theme'), title: string('its title'), claim: string('what it says') }), 'only when web research was used'),
+    sources: list(
+      object({ url: string('page that confirms the theme'), title: string('its title'), claim: string('what it says') }),
+      'only when web research was used'
+    ),
     changed: {
       type: 'object',
       properties: { art: { type: 'boolean' }, scenes: { type: 'array', items: { type: 'string' } } },
@@ -223,15 +268,22 @@ const MUSIC_PLAN_SCHEMA = {
 };
 
 /** Music shorts have no narration; their plan is checked against the beat total and photo rules. */
-export function submitMusicPlanTool(units: number, research: Research | null, rules: Omit<MusicPlanRules, 'units'>, accept: (plan: MusicPlan, redraw: Redraw) => void): AgentTool {
+export function submitMusicPlanTool(
+  units: number,
+  research: Research | null,
+  rules: Omit<MusicPlanRules, 'units'>,
+  accept: (plan: MusicPlan, redraw: Redraw) => void
+): AgentTool {
   return {
     name: 'submit_music_plan',
-    description: 'Hand over the complete music-short plan. Subagents start drawing at once. Problems come back as a list; fix all of them and submit again.',
+    description:
+      'Hand over the complete music-short plan. Subagents start drawing at once. Problems come back as a list; fix all of them and submit again.',
     parameters: MUSIC_PLAN_SCHEMA,
     readOnly: false,
     async run(input) {
       const { plan, redraw, problems } = parseMusicPlan(input, { units, ...rules });
-      if (research?.found && !research.opened) problems.push('research: no page was opened yet. Read the one or two best results with web_fetch before choosing the mood.');
+      if (research?.found && !research.opened)
+        problems.push('research: no page was opened yet. Read the one or two best results with web_fetch before choosing the mood.');
       if (research?.opened && !plan.sources.length) problems.push('sources: list the pages that tell you what the song is about.');
       if (problems.length) return { content: `Not accepted:\n- ${problems.join('\n- ')}` };
       accept(plan, redraw);

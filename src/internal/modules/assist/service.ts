@@ -6,8 +6,26 @@ import { clientFor } from '../llm/service.ts';
 import { providerFor, requireProviderFor } from '../providers/service.ts';
 import { styleWithVersions } from '../styles/service.ts';
 import { parseBrief, parseClassification, parseMusicIdea, parseSetup } from './dto.ts';
-import type { Answered, BriefRequest, MusicIdea, MusicIdeaRequest, SetupRequest, SetupSuggestion, TopicClassification, TopicRequest } from './model.ts';
-import { briefRequest, briefSystem, classifyRequest, classifySystem, musicIdeaRequest, musicIdeaSystem, setupRequest, setupSystem } from './prompt.ts';
+import type {
+  Answered,
+  BriefRequest,
+  MusicIdea,
+  MusicIdeaRequest,
+  SetupRequest,
+  SetupSuggestion,
+  TopicClassification,
+  TopicRequest
+} from './model.ts';
+import {
+  briefRequest,
+  briefSystem,
+  classifyRequest,
+  classifySystem,
+  musicIdeaRequest,
+  musicIdeaSystem,
+  setupRequest,
+  setupSystem
+} from './prompt.ts';
 
 const STYLE_CHARS = 2200;
 /** Enough voices to choose from without filling the prompt. */
@@ -19,7 +37,10 @@ const voiceCache = new Map<number, { at: number; voices: Voice[] }>();
 async function ask(system: string, text: string): Promise<{ text: string; answered: Answered }> {
   const provider = requireProviderFor('agent');
   const reply = await clientFor(provider).send(system, [{ role: 'user', text }]);
-  return { text: reply.text, answered: { provider: provider.label, model: provider.model, tokensIn: reply.usage.in, tokensOut: reply.usage.out } };
+  return {
+    text: reply.text,
+    answered: { provider: provider.label, model: provider.model, tokensIn: reply.usage.in, tokensOut: reply.usage.out }
+  };
 }
 
 /** Voices of the routed TTS provider. A suggestion works without them, so an outage yields none. */
@@ -40,7 +61,10 @@ async function routedVoices(): Promise<Voice[]> {
 export async function suggestBrief(request: BriefRequest): Promise<Answered & { brief: string }> {
   const style = styleWithVersions(request.styleId);
   if (!style) throw new AppError('errors.model.styleFirst');
-  const { text, answered } = await ask(briefSystem(request, { name: style.style.name, content: style.content.slice(0, STYLE_CHARS) }), briefRequest(request));
+  const { text, answered } = await ask(
+    briefSystem(request, { name: style.style.name, content: style.content.slice(0, STYLE_CHARS) }),
+    briefRequest(request)
+  );
   return { brief: parseBrief(text), ...answered };
 }
 

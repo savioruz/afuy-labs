@@ -15,7 +15,16 @@ const VIDEO_SELECT = `
   LEFT JOIN niche_topics t ON t.id = v.topic_id
   LEFT JOIN platform_presets p ON p.id = v.preset_id`;
 
-const SETTING_DEFAULTS: VideoSettings = { language: 'id', duration_s: 30, review_mode: true, watermark: true, photo_source: 'web', voice: null, music: null, feedback: null };
+const SETTING_DEFAULTS: VideoSettings = {
+  language: 'id',
+  duration_s: 30,
+  review_mode: true,
+  watermark: true,
+  photo_source: 'web',
+  voice: null,
+  music: null,
+  feedback: null
+};
 
 function toVideo(row: VideoRow): Video {
   return { ...row, settings: { ...SETTING_DEFAULTS, ...parseJson<Partial<VideoSettings>>(row.settings, {}) } };
@@ -69,7 +78,9 @@ export function findVideo(id: number): Video | null {
 }
 
 export function countByStatus(): Partial<Record<VideoStatus, number>> {
-  return Object.fromEntries(all<{ status: VideoStatus; n: number }>('SELECT status, COUNT(*) AS n FROM videos GROUP BY status').map((row) => [row.status, row.n]));
+  return Object.fromEntries(
+    all<{ status: VideoStatus; n: number }>('SELECT status, COUNT(*) AS n FROM videos GROUP BY status').map((row) => [row.status, row.n])
+  );
 }
 
 export const countVideos = () => count('SELECT COUNT(*) AS n FROM videos');
@@ -108,11 +119,21 @@ export function listAssets(videoId: number) {
 }
 
 export function insertPhoto(photo: Omit<VideoPhoto, 'id' | 'created_at'>) {
-  run('INSERT INTO video_photos (video_id, position, path, caption, source) VALUES (?, ?, ?, ?, ?)', photo.video_id, photo.position, photo.path, photo.caption, photo.source);
+  run(
+    'INSERT INTO video_photos (video_id, position, path, caption, source) VALUES (?, ?, ?, ?, ?)',
+    photo.video_id,
+    photo.position,
+    photo.path,
+    photo.caption,
+    photo.source
+  );
 }
 
 export function listVideoPhotos(videoId: number) {
-  return all<Omit<VideoPhoto, 'created_at'>>('SELECT id, video_id, position, path, caption, source FROM video_photos WHERE video_id = ? ORDER BY position, id', videoId);
+  return all<Omit<VideoPhoto, 'created_at'>>(
+    'SELECT id, video_id, position, path, caption, source FROM video_photos WHERE video_id = ? ORDER BY position, id',
+    videoId
+  );
 }
 
 export function insertSong(song: VideoSong) {
@@ -133,7 +154,10 @@ export function insertSong(song: VideoSong) {
 }
 
 export function findSong(videoId: number) {
-  return get<VideoSong>('SELECT video_id, title, artist, file, duration_s, song_duration_s, bpm, sync_beats, mood, topic, source_link, created_at FROM video_songs WHERE video_id = ?', videoId);
+  return get<VideoSong>(
+    'SELECT video_id, title, artist, file, duration_s, song_duration_s, bpm, sync_beats, mood, topic, source_link, created_at FROM video_songs WHERE video_id = ?',
+    videoId
+  );
 }
 
 export function deleteVideo(id: number) {

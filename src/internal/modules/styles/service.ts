@@ -9,7 +9,21 @@ import { AppError } from '../../shared/errors.ts';
 import { t } from '../../shared/i18n.ts';
 import { parseStyleForm, toStyleMetadata, type LibraryStyleMeta } from './dto.ts';
 import type { DiffLine, LibraryInfo, StyleVersion } from './model.ts';
-import { findActiveVersion, findExampleStyle, findLatestVersion, findStyle, findStyleBySlug, findVersion, insertStyle, insertVersion, listVersions, markCustomStyle, moveCustomSlug, saveStyleMetadata, setActiveVersion } from './repository.ts';
+import {
+  findActiveVersion,
+  findExampleStyle,
+  findLatestVersion,
+  findStyle,
+  findStyleBySlug,
+  findVersion,
+  insertStyle,
+  insertVersion,
+  listVersions,
+  markCustomStyle,
+  moveCustomSlug,
+  saveStyleMetadata,
+  setActiveVersion
+} from './repository.ts';
 
 export function libraryInfo(): LibraryInfo {
   const dir = config.lemoDir;
@@ -74,7 +88,8 @@ export function createCustomStyle(form: FormData, sourceStyleId: number | null =
   const slug = customSlug();
   const meta = source ? { ...source, slug } : parseStyleForm(form, slug);
   const content = version ? versionContent(version) : t('styles.custom.template');
-  const note = source && version ? t('styles.custom.forkNote', { name: source.name, version: version.version_no }) : t('styles.custom.initial');
+  const note =
+    source && version ? t('styles.custom.forkNote', { name: source.name, version: version.version_no }) : t('styles.custom.initial');
   return tx(() => {
     const id = insertStyle(meta);
     markCustomStyle(id, source?.id ?? null);
@@ -117,7 +132,15 @@ Keep the world grounded in everyday reality. No futuristic technology, space tra
 `;
   tx(() => {
     if (findExampleStyle('everyday-toon')) return;
-    const id = insertStyle({ ...source, slug: customSlug(), name: 'Everyday Sitcom Toon', name_cn: null, film: null, line: 'Dialogue-driven cartoon comedy grounded in everyday life.', uses: JSON.stringify(['Comedy', 'Everyday stories', 'Social shorts']) });
+    const id = insertStyle({
+      ...source,
+      slug: customSlug(),
+      name: 'Everyday Sitcom Toon',
+      name_cn: null,
+      film: null,
+      line: 'Dialogue-driven cartoon comedy grounded in everyday life.',
+      uses: JSON.stringify(['Comedy', 'Everyday stories', 'Social shorts'])
+    });
     markCustomStyle(id, source.id, 'everyday-toon');
     appendVersion(id, content, t('styles.custom.forkNote', { name: source.name, version: version.version_no }), version.id);
   });

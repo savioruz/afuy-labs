@@ -11,14 +11,14 @@ export const config = {
   ffmpegDir: process.env.FFMPEG_DIR ? abs(process.env.FFMPEG_DIR) : '',
   secretKeyPath: abs(process.env.STUDIO_SECRET_KEY_FILE ?? 'data/secret.key'),
   nodeBin: process.env.STUDIO_NODE ?? 'node',
-  pythonBin: process.env.STUDIO_PYTHON ?? 'python3',
+  pythonBin: process.env.STUDIO_PYTHON ?? 'python3'
 };
 
 export const paths = {
   styles: path.join(config.dataDir, 'styles'),
   jobs: path.join(config.dataDir, 'jobs'),
   videos: path.join(config.dataDir, 'videos'),
-  channels: path.join(config.dataDir, 'channels'),
+  channels: path.join(config.dataDir, 'channels')
 };
 
 /** Store paths relative to the data folder so the database moves with its assets. */

@@ -39,7 +39,9 @@
   });
 </script>
 
-<svelte:head><title>{t('job.pageTitle', { id: job.id })}</title></svelte:head>
+<svelte:head>
+  <title>{t('job.pageTitle', { id: job.id })}</title>
+</svelte:head>
 
 <Breadcrumb noTrailingSlash style="margin-bottom:12px">
   <BreadcrumbItem href="/jobs">{t('nav.jobs')}</BreadcrumbItem>
@@ -51,7 +53,9 @@
     <h1>{t('job.heading', { id: job.id })}</h1>
     <div class="row" style="margin-top:8px">
       <Tag status={job.status} />
-      <span class="mute small">{t('job.stageLabel', { stage: job.stage ?? '—', attempt: job.attempt, cost: money(job.cost_estimate) })}</span>
+      <span class="mute small">
+        {t('job.stageLabel', { stage: job.stage ?? '—', attempt: job.attempt, cost: money(job.cost_estimate) })}
+      </span>
     </div>
   </div>
   <div class="page-actions">
@@ -75,7 +79,10 @@
 <div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px" class="job-layout">
   <div>
     <Tile>
-      <div class="tile-head"><h2>{t('job.logTitle')}</h2><span class="mute small">{t('job.noSecret')}</span></div>
+      <div class="tile-head">
+        <h2>{t('job.logTitle')}</h2>
+        <span class="mute small">{t('job.noSecret')}</span>
+      </div>
       {#if job.log}
         <pre class="log">{job.log}</pre>
       {:else}
@@ -84,7 +91,10 @@
     </Tile>
 
     <Tile style="margin-top:16px">
-      <div class="tile-head"><h2>{t('job.stagesTitle')}</h2><span class="mute small">{t('job.recorded', { n: data.stages.length })}</span></div>
+      <div class="tile-head">
+        <h2>{t('job.stagesTitle')}</h2>
+        <span class="mute small">{t('job.recorded', { n: data.stages.length })}</span>
+      </div>
       {#if data.stages.length === 0}
         <p class="mute" style="margin:0">{t('job.notStarted')}</p>
       {:else}
@@ -124,12 +134,26 @@
   <aside class="stack">
     <Tile>
       <table class="kv">
-      <tbody>
-        <tr><th>{t('job.meta.video')}</th><td>{#if data.video}<a href="/videos/{data.video.id}">{truncate(data.video.title, 40)}</a>{:else}—{/if}</td></tr>
-        <tr><th>{t('job.meta.created')}</th><td>{fmtDate(job.created_at, data.locale)}</td></tr>
-        <tr><th>{t('job.meta.started')}</th><td>{fmtDate(job.started_at, data.locale)}</td></tr>
-        <tr><th>{t('job.meta.finished')}</th><td>{fmtDate(job.finished_at, data.locale)}</td></tr>
-      </tbody>
+        <tbody>
+          <tr>
+            <th>{t('job.meta.video')}</th>
+            <td>
+              {#if data.video}<a href="/videos/{data.video.id}">{truncate(data.video.title, 40)}</a>{:else}—{/if}
+            </td>
+          </tr>
+          <tr>
+            <th>{t('job.meta.created')}</th>
+            <td>{fmtDate(job.created_at, data.locale)}</td>
+          </tr>
+          <tr>
+            <th>{t('job.meta.started')}</th>
+            <td>{fmtDate(job.started_at, data.locale)}</td>
+          </tr>
+          <tr>
+            <th>{t('job.meta.finished')}</th>
+            <td>{fmtDate(job.finished_at, data.locale)}</td>
+          </tr>
+        </tbody>
       </table>
     </Tile>
 
@@ -137,14 +161,32 @@
       <Tile>
         <h3 style="margin-bottom:8px">{t('job.usage.title')}</h3>
         <table class="kv">
-        <tbody>
-          <tr><th>{t('job.usage.token')}</th><td>{data.stats.tokens_in} / {data.stats.tokens_out}</td></tr>
-          <tr><th>{t('job.usage.tts')}</th><td>{t('common.characters', { n: data.stats.tts_chars })}</td></tr>
-          <tr><th>{t('job.usage.images')}</th><td>{data.stats.images}</td></tr>
-          <tr><th>{t('job.usage.render')}</th><td>{fmtDuration(data.stats.render_ms, data.locale)}</td></tr>
-          <tr><th>{t('job.usage.cpu')}</th><td>{data.stats.cpu ?? '—'}%</td></tr>
-          <tr><th>{t('job.usage.memory')}</th><td>{data.stats.mem_mb ?? '—'} MB</td></tr>
-        </tbody>
+          <tbody>
+            <tr>
+              <th>{t('job.usage.token')}</th>
+              <td>{data.stats.tokens_in} / {data.stats.tokens_out}</td>
+            </tr>
+            <tr>
+              <th>{t('job.usage.tts')}</th>
+              <td>{t('common.characters', { n: data.stats.tts_chars })}</td>
+            </tr>
+            <tr>
+              <th>{t('job.usage.images')}</th>
+              <td>{data.stats.images}</td>
+            </tr>
+            <tr>
+              <th>{t('job.usage.render')}</th>
+              <td>{fmtDuration(data.stats.render_ms, data.locale)}</td>
+            </tr>
+            <tr>
+              <th>{t('job.usage.cpu')}</th>
+              <td>{data.stats.cpu ?? '—'}%</td>
+            </tr>
+            <tr>
+              <th>{t('job.usage.memory')}</th>
+              <td>{data.stats.mem_mb ?? '—'} MB</td>
+            </tr>
+          </tbody>
         </table>
       </Tile>
     {/if}
@@ -164,7 +206,20 @@
 </div>
 
 <style>
-  .tile-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .tile-head h2 { font-size: 16px; }
-  @media (max-width: 1000px) { .job-layout { grid-template-columns: 1fr !important; } }
+  .tile-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .tile-head h2 {
+    font-size: 16px;
+  }
+  @media (max-width: 1000px) {
+    .job-layout {
+      grid-template-columns: 1fr !important;
+    }
+  }
 </style>

@@ -54,7 +54,12 @@ function parseChannel(form: FormData, id: number | null) {
   if (!channel.presetIds.every((presetId) => findPreset(presetId)?.enabled)) throw new AppError('errors.niche.platforms');
   const selected = form.get('characterId');
   const characterId = selected === null ? undefined : String(selected) === '' ? null : Number(selected);
-  if (characterId !== undefined && characterId !== null && (!Number.isSafeInteger(characterId) || characterId <= 0 || !findCharacter(characterId))) throw new AppError('errors.generic');
+  if (
+    characterId !== undefined &&
+    characterId !== null &&
+    (!Number.isSafeInteger(characterId) || characterId <= 0 || !findCharacter(characterId))
+  )
+    throw new AppError('errors.generic');
   return { ...channel, characterId };
 }
 

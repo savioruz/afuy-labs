@@ -17,7 +17,10 @@ export function pageTitle(html: string): string {
 
 /** One line of plain text, at most `max` characters. */
 export function clean(value: unknown, max = 300): string {
-  return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  return String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
 }
 
 const IMAGE_FILE = /\.(jpe?g|png|webp|avif)(\?|$)/i;
@@ -36,7 +39,9 @@ export function photoUrl(value: string | undefined, pageUrl?: string): string | 
 export function extractImages(html: string, pageUrl: string): string[] {
   const attribute = (tag: string, name: string) => new RegExp(`\\s${name}=["']([^"']+)["']`, 'i').exec(tag)?.[1];
   const found = [
-    ...[...html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)[^"']*["'][^>]*>/gi)].map(([tag]) => attribute(tag, 'content')),
+    ...[...html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)[^"']*["'][^>]*>/gi)].map(([tag]) =>
+      attribute(tag, 'content')
+    ),
     ...[...html.matchAll(/"image"\s*:\s*\[?\s*"([^"]+)"/g)].map((match) => match[1]),
     ...[...html.matchAll(/<img\b[^>]*>/gi)]
       .filter(([tag]) => ['width', 'height'].every((side) => Number.parseInt(attribute(tag, side) ?? '9999', 10) >= 320))

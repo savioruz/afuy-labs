@@ -17,7 +17,13 @@ export function parseKind(value: FormDataEntryValue | null): ProviderKind {
 
 export function parseProvider(form: FormData, kind: ProviderKind): ProviderInput {
   const text = (name: string) => String(form.get(name) ?? '').trim();
-  const input = { protocol: text('protocol'), label: text('label'), base_url: text('baseUrl').replace(/\/+$/, ''), model: text('model'), voice: text('voice') || null };
+  const input = {
+    protocol: text('protocol'),
+    label: text('label'),
+    base_url: text('baseUrl').replace(/\/+$/, ''),
+    model: text('model'),
+    voice: text('voice') || null
+  };
   if (!input.label) throw new AppError('errors.provider.label');
   if (!input.base_url) throw new AppError('errors.provider.baseUrl');
   if (!input.model && MODEL_REQUIRED.includes(kind)) throw new AppError('errors.provider.model');
@@ -51,5 +57,11 @@ export function parseBackup(text: string): ProviderBackup {
     throw new AppError('errors.provider.badJson');
   }
   if (!Array.isArray(data.providers) || !data.providers.length) throw new AppError('errors.provider.emptyBackup');
-  return { version: 1, exportedAt: data.exportedAt ?? '', providers: data.providers, credentials: data.credentials ?? [], routes: data.routes ?? [] };
+  return {
+    version: 1,
+    exportedAt: data.exportedAt ?? '',
+    providers: data.providers,
+    credentials: data.credentials ?? [],
+    routes: data.routes ?? []
+  };
 }

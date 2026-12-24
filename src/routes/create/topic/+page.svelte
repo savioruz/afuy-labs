@@ -1,6 +1,18 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Breadcrumb, BreadcrumbItem, Button, Checkbox, FileUploaderButton, InlineNotification, Select, SelectItem, TextArea, TextInput, Tile } from 'carbon-components-svelte';
+  import {
+    Breadcrumb,
+    BreadcrumbItem,
+    Button,
+    Checkbox,
+    FileUploaderButton,
+    InlineNotification,
+    Select,
+    SelectItem,
+    TextArea,
+    TextInput,
+    Tile
+  } from 'carbon-components-svelte';
   import { ICONS } from '#lib/icons.js';
   import PhotoInput from '#lib/components/PhotoInput.svelte';
   import { useT } from '#lib/i18n/context.ts';
@@ -42,13 +54,22 @@
   let aiMeta = $state<string | null>(null);
   let autoBusy = $state(false);
   let autoError = $state<string | null>(null);
-  let autoResult = $state<{ reason: string | null; styleName: string | null; voice: string | null; voiceLabel: string | null; nicheName: string | null; newNiche: string | null } | null>(null);
+  let autoResult = $state<{
+    reason: string | null;
+    styleName: string | null;
+    voice: string | null;
+    voiceLabel: string | null;
+    nicheName: string | null;
+    newNiche: string | null;
+  } | null>(null);
   let newNicheText = $state('');
   const channel = $derived(data.niches.find((niche) => String(niche.id) === nicheIdText) ?? null);
 
   /** A channel publishes on its platforms: keep the chosen preset when it is one of them, else take the first. */
   function presetForChannel(nicheId: string, current: string): string {
-    const ids = (data.niches.find((niche) => String(niche.id) === nicheId)?.platform_ids ?? []).filter((id) => data.presets.some((p) => p.id === id));
+    const ids = (data.niches.find((niche) => String(niche.id) === nicheId)?.platform_ids ?? []).filter((id) =>
+      data.presets.some((p) => p.id === id)
+    );
     return !ids.length || ids.includes(Number(current)) ? current : String(ids[0]);
   }
 
@@ -126,7 +147,9 @@
   }
 </script>
 
-<svelte:head><title>{t('videoNew.pageTitle')}</title></svelte:head>
+<svelte:head>
+  <title>{t('videoNew.pageTitle')}</title>
+</svelte:head>
 
 <Breadcrumb noTrailingSlash style="margin-bottom:12px">
   <BreadcrumbItem href="/videos">{t('nav.videos')}</BreadcrumbItem>
@@ -149,7 +172,13 @@
   <form method="POST" enctype="multipart/form-data">
     {#if data.prefill?.topicId}
       <input type="hidden" name="topicId" value={data.prefill.topicId} />
-      <InlineNotification kind="info" lowContrast hideCloseButton title={t('videoNew.fromTopic', { id: data.prefill.topicId })} style="margin-bottom:16px" />
+      <InlineNotification
+        kind="info"
+        lowContrast
+        hideCloseButton
+        title={t('videoNew.fromTopic', { id: data.prefill.topicId })}
+        style="margin-bottom:16px"
+      />
     {/if}
 
     <div class="full" style="margin-bottom:16px">
@@ -159,13 +188,30 @@
           {autoBusy ? t('videoNew.busy') : t('videoNew.autoFill')}
         </Button>
       </div>
-      <TextArea id="topic" name="topic" labelText={t('videoNew.topic')} hideLabel bind:value={topicText}
-        rows={4} disabled={autoBusy} placeholder={t('videoNew.topicPlaceholder')} helperText={t('videoNew.topicHint')} />
+      <TextArea
+        id="topic"
+        name="topic"
+        labelText={t('videoNew.topic')}
+        hideLabel
+        bind:value={topicText}
+        rows={4}
+        disabled={autoBusy}
+        placeholder={t('videoNew.topicPlaceholder')}
+        helperText={t('videoNew.topicHint')}
+      />
       {#if autoError}
         <InlineNotification kind="error" lowContrast hideCloseButton title={autoError} style="margin-top:8px" />
       {:else if autoResult}
         <div class="ai-suggest" role="status">
-          <p style="margin:0 0 4px">{t('videoNew.autoResult', { style: autoResult.styleName ?? '—', niche: autoResult.nicheName ?? '—', duration: durationText, language: languageText, voice: autoResult.voiceLabel ?? t('video.meta.voiceDefault') })}</p>
+          <p style="margin:0 0 4px">
+            {t('videoNew.autoResult', {
+              style: autoResult.styleName ?? '—',
+              niche: autoResult.nicheName ?? '—',
+              duration: durationText,
+              language: languageText,
+              voice: autoResult.voiceLabel ?? t('video.meta.voiceDefault')
+            })}
+          </p>
           {#if autoResult.reason}<p class="mute small" style="margin:0">{autoResult.reason}</p>{/if}
         </div>
       {/if}
@@ -173,8 +219,16 @@
 
     <div class="form-grid">
       <div class="full">
-        <TextInput id="title" name="title" labelText={t('videoNew.titleLabel')} required minlength={3} maxlength={120}
-          bind:value={titleText} placeholder={t('videoNew.titlePlaceholder')} />
+        <TextInput
+          id="title"
+          name="title"
+          labelText={t('videoNew.titleLabel')}
+          required
+          minlength={3}
+          maxlength={120}
+          bind:value={titleText}
+          placeholder={t('videoNew.titlePlaceholder')}
+        />
       </div>
       <div class="full">
         <div class="field-head">
@@ -183,8 +237,19 @@
             {aiBusy ? t('videoNew.busy') : t('videoNew.suggestAI')}
           </Button>
         </div>
-        <TextArea id="brief" name="brief" labelText={t('videoNew.briefLabel')} hideLabel required minlength={10} rows={6}
-          bind:value={briefText} disabled={aiBusy} placeholder={t('videoNew.briefPlaceholder')} helperText={t('videoNew.briefHint')} />
+        <TextArea
+          id="brief"
+          name="brief"
+          labelText={t('videoNew.briefLabel')}
+          hideLabel
+          required
+          minlength={10}
+          rows={6}
+          bind:value={briefText}
+          disabled={aiBusy}
+          placeholder={t('videoNew.briefPlaceholder')}
+          helperText={t('videoNew.briefHint')}
+        />
         {#if aiError}
           <InlineNotification kind="error" lowContrast hideCloseButton title={aiError} style="margin-top:8px" />
         {:else if aiMeta}
@@ -194,8 +259,26 @@
           <div class="ai-suggest" role="status">
             <p style="margin:0 0 8px">{aiSuggestion}</p>
             <div class="row">
-              <Button size="small" type="button" on:click={() => { briefText = aiSuggestion ?? ''; aiSuggestion = null; }}>{t('videoNew.useSuggestion')}</Button>
-              <Button kind="ghost" size="small" type="button" on:click={() => { aiSuggestion = null; }}>{t('videoNew.ignore')}</Button>
+              <Button
+                size="small"
+                type="button"
+                on:click={() => {
+                  briefText = aiSuggestion ?? '';
+                  aiSuggestion = null;
+                }}
+              >
+                {t('videoNew.useSuggestion')}
+              </Button>
+              <Button
+                kind="ghost"
+                size="small"
+                type="button"
+                on:click={() => {
+                  aiSuggestion = null;
+                }}
+              >
+                {t('videoNew.ignore')}
+              </Button>
             </div>
           </div>
         {/if}
@@ -203,13 +286,25 @@
 
       <Select id="styleId" name="styleId" labelText={t('videoNew.style')} required bind:selected={styleIdText}>
         {#each data.styles as style}
-          <SelectItem value={String(style.id)} text={`${style.name}${style.category ? ` · ${style.category}` : ''}${style.requires_image_gen ? ' ✦' : ''}`} />
+          <SelectItem
+            value={String(style.id)}
+            text={`${style.name}${style.category ? ` · ${style.category}` : ''}${style.requires_image_gen ? ' ✦' : ''}`}
+          />
         {/each}
       </Select>
 
       <div>
-        <Select id="nicheId" name="nicheId" labelText={t('videoNew.niche')} bind:selected={nicheIdText}
-          on:change={(event) => { const id = (event.currentTarget as HTMLSelectElement).value; presetIdText = presetForChannel(id, presetIdText); characterIdText = characterForChannel(id); }}>
+        <Select
+          id="nicheId"
+          name="nicheId"
+          labelText={t('videoNew.niche')}
+          bind:selected={nicheIdText}
+          on:change={(event) => {
+            const id = (event.currentTarget as HTMLSelectElement).value;
+            presetIdText = presetForChannel(id, presetIdText);
+            characterIdText = characterForChannel(id);
+          }}
+        >
           <SelectItem value="" text={t('videoNew.nicheAuto')} />
           {#each data.niches as niche}
             <SelectItem value={String(niche.id)} text={`${niche.name}${niche.handle ? ` · ${niche.handle}` : ''}`} />
@@ -230,25 +325,54 @@
         {/each}
       </Select>
 
-
       <Select id="presetId" name="presetId" labelText={t('videoNew.preset')} required bind:selected={presetIdText}>
         {#each data.presets as p}
           <SelectItem value={String(p.id)} text={`${p.name} · ${p.width}×${p.height} · ${p.fps} fps`} />
         {/each}
       </Select>
 
-      <TextInput id="duration" name="duration" type="number" min="5" max="600" step="1" required
-        labelText={t('videoNew.duration')} value={durationText} helperText={t('videoNew.durationHint')}
-        on:input={(event) => (durationText = event.detail == null ? '' : String(event.detail))} />
-      <TextInput id="language" name="language" type="text" labelText={t('videoNew.language')}
-        bind:value={languageText} placeholder="id, en, zh…" helperText={t('videoNew.languageHint')} />
+      <TextInput
+        id="duration"
+        name="duration"
+        type="number"
+        min="5"
+        max="600"
+        step="1"
+        required
+        labelText={t('videoNew.duration')}
+        value={durationText}
+        helperText={t('videoNew.durationHint')}
+        on:input={(event) => (durationText = event.detail == null ? '' : String(event.detail))}
+      />
+      <TextInput
+        id="language"
+        name="language"
+        type="text"
+        labelText={t('videoNew.language')}
+        bind:value={languageText}
+        placeholder="id, en, zh…"
+        helperText={t('videoNew.languageHint')}
+      />
 
-      <TextInput id="voice" name="voice" type="text" labelText={t('videoNew.voice')}
-        bind:value={voiceText} placeholder={t('videoNew.voicePlaceholder')} helperText={t('videoNew.voiceHint')} />
+      <TextInput
+        id="voice"
+        name="voice"
+        type="text"
+        labelText={t('videoNew.voice')}
+        bind:value={voiceText}
+        placeholder={t('videoNew.voicePlaceholder')}
+        helperText={t('videoNew.voiceHint')}
+      />
       <div>
         <label class="bx--label" for="music">{t('videoNew.music')}</label>
-        <FileUploaderButton id="music" name="music" labelText={t('videoNew.music')} kind="tertiary" size="small"
-          accept={['.mp3', '.wav', '.m4a', '.flac', '.ogg', 'audio/*']} />
+        <FileUploaderButton
+          id="music"
+          name="music"
+          labelText={t('videoNew.music')}
+          kind="tertiary"
+          size="small"
+          accept={['.mp3', '.wav', '.m4a', '.flac', '.ogg', 'audio/*']}
+        />
         <p class="small mute">{t('videoNew.musicHint')}</p>
       </div>
 
@@ -261,13 +385,23 @@
       </div>
 
       <div class="full">
-        <Checkbox id="watermark" name="watermark" labelText={t('videoNew.watermark')}
+        <Checkbox
+          id="watermark"
+          name="watermark"
+          labelText={t('videoNew.watermark')}
           helperText={nicheIdText ? t('videoNew.watermarkHint') : t('videoNew.watermarkNoChannel')}
-          checked={v.watermark ?? true} disabled={!nicheIdText} />
+          checked={v.watermark ?? true}
+          disabled={!nicheIdText}
+        />
       </div>
       <div class="full">
-        <Checkbox id="reviewMode" name="reviewMode" labelText={t('videoNew.review')}
-          helperText={t('videoNew.reviewHint')} checked={v.reviewMode ?? data.defaults.review_mode} />
+        <Checkbox
+          id="reviewMode"
+          name="reviewMode"
+          labelText={t('videoNew.review')}
+          helperText={t('videoNew.reviewHint')}
+          checked={v.reviewMode ?? data.defaults.review_mode}
+        />
       </div>
     </div>
 

@@ -39,8 +39,7 @@ export const load = (({ params }) => {
 }) satisfies ServerLoad;
 
 export const actions = {
-  addProvider: ({ request }) =>
-    respond(async () => ({ ok: t('settings.ok.addProvider', { id: addProvider(await request.formData()) }) })),
+  addProvider: ({ request }) => respond(async () => ({ ok: t('settings.ok.addProvider', { id: addProvider(await request.formData()) }) })),
 
   updateProvider: ({ request }) =>
     respond(async () => {
@@ -103,7 +102,15 @@ export const actions = {
       const summary = await fetchTrending({ force: true });
       if (summary.skipped === 'running') return { ok: t('settings.trending.alreadyRunning') };
       const notes = summary.notes.length ? ` ${summary.notes.slice(0, 3).join(' · ')}` : '';
-      return { ok: t('settings.trending.fetched', { queries: summary.queries, items: summary.items, credits: summary.credits, classified: summary.classified }) + notes };
+      return {
+        ok:
+          t('settings.trending.fetched', {
+            queries: summary.queries,
+            items: summary.items,
+            credits: summary.credits,
+            classified: summary.classified
+          }) + notes
+      };
     }),
 
   saveStudio: ({ request }) =>

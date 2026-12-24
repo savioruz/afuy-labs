@@ -43,7 +43,9 @@ export async function runAgent({ name, client, system, task, tools, maxTurns, lo
     if (!reply.calls.length) {
       idle += 1;
       if (idle >= MAX_IDLE) return false;
-      const nudge = reply.truncated ? 'Your reply hit the output limit before any tool call. Send the tool call right away, with a shorter result.' : `Nothing happens without a tool call. Use ${specs.at(-1)?.name} or another tool now.`;
+      const nudge = reply.truncated
+        ? 'Your reply hit the output limit before any tool call. Send the tool call right away, with a shorter result.'
+        : `Nothing happens without a tool call. Use ${specs.at(-1)?.name} or another tool now.`;
       messages.push({ role: 'user', text: nudge });
       continue;
     }

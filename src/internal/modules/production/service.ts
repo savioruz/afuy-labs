@@ -18,7 +18,20 @@ import { creditsStart, scheduleScenes } from '../authoring/runtime/schedule.js';
 import { writeCaptions } from '../captions/service.ts';
 import { findCharacterVersion } from '../characters/service.ts';
 import type { Job } from '../jobs/model.ts';
-import { addCost, appendLog, doneStages, findStats, finishStage, isCancelled, listEarlierJobIds, markAwaitingReview, mergeStats, setJobPayload, setJobStage, startStage } from '../jobs/repository.ts';
+import {
+  addCost,
+  appendLog,
+  doneStages,
+  findStats,
+  finishStage,
+  isCancelled,
+  listEarlierJobIds,
+  markAwaitingReview,
+  mergeStats,
+  setJobPayload,
+  setJobStage,
+  startStage
+} from '../jobs/repository.ts';
 import type { ChannelBrief } from '../niches/model.ts';
 import { channelBrief } from '../niches/service.ts';
 import { estimateCost, providerFor, requireProviderFor, webProviderFor } from '../providers/service.ts';
@@ -128,9 +141,18 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
   async author({ job, video, settings, workspace, size, channel, log, hooks }) {
     const illustrationOnly = Boolean(channel?.illustrationOnly);
     const agent = requireProviderFor('agent');
-    const web = illustrationOnly ? { search: null, fetch: null } : { search: webProviderFor('web_search'), fetch: webProviderFor('web_fetch') };
+    const web = illustrationOnly
+      ? { search: null, fetch: null }
+      : { search: webProviderFor('web_search'), fetch: webProviderFor('web_fetch') };
     const images = { search: illustrationOnly ? null : webProviderFor('image_search'), generator: providerFor('image_gen') };
-    log(t('logs.agent', { label: agent.label, model: agent.model, search: images.search?.label ?? t('logs.webPages'), generator: images.generator?.label ?? t('logs.none') }));
+    log(
+      t('logs.agent', {
+        label: agent.label,
+        model: agent.model,
+        search: images.search?.label ?? t('logs.webPages'),
+        generator: images.generator?.label ?? t('logs.none')
+      })
+    );
     const started = Date.now();
     const spentBefore = webUsage.usd;
     const total = { in: 0, out: 0 };
@@ -151,7 +173,7 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
       channel,
       watermark: video.settings.watermark,
       photos,
-      photoSource: (illustrationOnly ? 'user' : video.settings.photo_source ?? 'web') as 'user' | 'web',
+      photoSource: (illustrationOnly ? 'user' : (video.settings.photo_source ?? 'web')) as 'user' | 'web',
       agent,
       web,
       images,
@@ -171,7 +193,15 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
           ? await authorMusicForMusicVideo(video, shared, log)
           : await authorFilm({ ...shared, durationS: video.settings.duration_s, captions: settings.captions_mode === 'burn' });
       mergeStats(job.id, { images: result.images });
-      log(t(video.kind === 'music' ? 'logs.music.authorDone' : 'logs.authorDone', { scenes: result.scenes, images: result.images, seconds: ((Date.now() - started) / 1000).toFixed(0), tokensIn: total.in, tokensOut: total.out }));
+      log(
+        t(video.kind === 'music' ? 'logs.music.authorDone' : 'logs.authorDone', {
+          scenes: result.scenes,
+          images: result.images,
+          seconds: ((Date.now() - started) / 1000).toFixed(0),
+          tokensIn: total.in,
+          tokensOut: total.out
+        })
+      );
     } finally {
       addCost(job.id, webUsage.usd - spentBefore);
     }
@@ -181,7 +211,10 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
   async preview({ job, video, settings, workspace, size, channel, log, hooks }) {
     const outDir = path.join(workspace, 'preview');
     fs.rmSync(outDir, { recursive: true, force: true });
-    const times = video.kind === 'music' ? previewTimesMusic(workspace, video.id, channel !== null) : previewTimes(workspace, video.settings.duration_s, channel !== null);
+    const times =
+      video.kind === 'music'
+        ? previewTimesMusic(workspace, video.id, channel !== null)
+        : previewTimes(workspace, video.settings.duration_s, channel !== null);
     await renderStills({ projectDir: workspace, times, outDir, ...size, ...hooks });
     log(t('logs.preview', { n: listPreviews(outDir).length }));
     if (!settings.review_mode || !video.settings.review_mode) return { artifact: 'preview' };
@@ -230,7 +263,14 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
       fs.copyFileSync(path.join(workspace, 'out', 'picture.mp4'), out);
       return { artifact: toDataRef(out) };
     }
-    await mux({ video: path.join(workspace, 'out', 'picture.mp4'), mix: path.join(workspace, 'out', 'mix.wav'), out, fps, grain: NO_GRAIN.test(video.style_slug) ? 0 : 2, ...hooks });
+    await mux({
+      video: path.join(workspace, 'out', 'picture.mp4'),
+      mix: path.join(workspace, 'out', 'mix.wav'),
+      out,
+      fps,
+      grain: NO_GRAIN.test(video.style_slug) ? 0 : 2,
+      ...hooks
+    });
     return { artifact: toDataRef(out) };
   },
 
@@ -250,7 +290,10 @@ const RUN: Record<Stage, (production: Production) => Promise<StageResult>> = {
       ['timeline', path.join(workspace, 'out', 'timeline.json')],
       ['sources', path.join(workspace, 'sources.json')]
     ];
-    saveOutput(video.id, files.filter(([, file]) => fs.existsSync(file)).map(([kind, file]) => ({ kind, path: toDataRef(file) })));
+    saveOutput(
+      video.id,
+      files.filter(([, file]) => fs.existsSync(file)).map(([kind, file]) => ({ kind, path: toDataRef(file) }))
+    );
     // scripts/restore-from-artifacts.mjs rebuilds a lost database from this file.
     const stats = findStats(job.id);
     const manifest = {
@@ -293,7 +336,16 @@ function authorMusicForMusicVideo(video: Video, shared: Omit<AuthorInput, 'durat
   const song = findSong(video.id);
   if (!song) throw new AppError('errors.video.musicNoSong');
   const grid = musicGrid(song.duration_s, song.bpm, song.sync_beats === 1);
-  log(t('logs.music.author', { song: song.title, artist: song.artist, bpm: song.bpm ?? '—', sync: song.sync_beats === 1 ? 'on' : 'off', units: grid.units, unitS: grid.unitS.toFixed(2) }));
+  log(
+    t('logs.music.author', {
+      song: song.title,
+      artist: song.artist,
+      bpm: song.bpm ?? '—',
+      sync: song.sync_beats === 1 ? 'on' : 'off',
+      units: grid.units,
+      unitS: grid.unitS.toFixed(2)
+    })
+  );
   return authorMusic({
     ...shared,
     durationS: song.duration_s,
@@ -330,7 +382,12 @@ function previewTimesMusic(workspace: string, videoId: number, credits: boolean)
 }
 
 /** The uploaded score, a generated one, or none. */
-async function score({ video, settings, workspace, log }: Pick<Production, 'video' | 'settings' | 'workspace' | 'log'>): Promise<string | null> {
+async function score({
+  video,
+  settings,
+  workspace,
+  log
+}: Pick<Production, 'video' | 'settings' | 'workspace' | 'log'>): Promise<string | null> {
   const uploaded = video.settings.music && path.join(config.dataDir, video.settings.music);
   if (uploaded && fs.existsSync(uploaded)) return uploaded;
   if (settings.music_mode === 'off') return null;

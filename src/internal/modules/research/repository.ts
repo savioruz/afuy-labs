@@ -40,7 +40,13 @@ const SEARCH: Record<string, SearchAdapter> = {
     return (data.results ?? []).map((row: Row) => ({ title: clean(row.title, 200), url: row.url, snippet: clean(row.content) }));
   },
   async serpapi({ base, provider }, query, limit, language) {
-    const params = new URLSearchParams({ engine: 'google', q: query, num: String(limit), hl: language.slice(0, 5), api_key: provider.secret });
+    const params = new URLSearchParams({
+      engine: 'google',
+      q: query,
+      num: String(limit),
+      hl: language.slice(0, 5),
+      api_key: provider.secret
+    });
     const data = await requestJson<Row>(`${base}/search.json?${params}`);
     bill(0);
     return (data.organic_results ?? []).map((row: Row) => ({ title: clean(row.title, 200), url: row.link, snippet: clean(row.snippet) }));
@@ -50,20 +56,33 @@ const SEARCH: Record<string, SearchAdapter> = {
     return (data.results ?? []).map((row: Row) => ({ title: clean(row.title, 200), url: row.url, snippet: clean(row.content) }));
   },
   async brave({ base, provider }, query, limit) {
-    const data = await requestJson<Row>(`${base}/res/v1/web/search?${new URLSearchParams({ q: query, count: String(limit) })}`, { headers: { 'x-subscription-token': provider.secret } });
+    const data = await requestJson<Row>(`${base}/res/v1/web/search?${new URLSearchParams({ q: query, count: String(limit) })}`, {
+      headers: { 'x-subscription-token': provider.secret }
+    });
     return (data.web?.results ?? []).map((row: Row) => ({ title: clean(row.title, 200), url: row.url, snippet: clean(row.description) }));
   },
   async exa({ base, provider }, query, limit) {
-    const data = await requestJson<Row>(`${base}/search`, { headers: { 'x-api-key': provider.secret }, body: { query, numResults: limit, contents: { text: { maxCharacters: 400 } } } });
+    const data = await requestJson<Row>(`${base}/search`, {
+      headers: { 'x-api-key': provider.secret },
+      body: { query, numResults: limit, contents: { text: { maxCharacters: 400 } } }
+    });
     return (data.results ?? []).map((row: Row) => ({ title: clean(row.title, 200), url: row.url, snippet: clean(row.text) }));
   },
   async gateway({ base, provider, bearer }, query, limit) {
     const root = base.endsWith('/v1') ? base : `${base}/v1`;
-    const data = await requestJson<Row>(`${root}/search`, { headers: bearer, body: { model: provider.model || 'search', query, search_type: 'web', max_results: limit }, timeout: 60_000 });
+    const data = await requestJson<Row>(`${root}/search`, {
+      headers: bearer,
+      body: { model: provider.model || 'search', query, search_type: 'web', max_results: limit },
+      timeout: 60_000
+    });
     bill(data.usage?.search_cost_usd);
     return (data.results ?? []).map((row: Row) => {
       const credit = [row.metadata?.author, row.published_at?.slice(0, 10)].filter(Boolean).join(', ');
-      return { title: clean(row.title, 200), url: row.url, snippet: clean([row.snippet || row.content, credit && `(${credit})`].filter(Boolean).join(' ')) };
+      return {
+        title: clean(row.title, 200),
+        url: row.url,
+        snippet: clean([row.snippet || row.content, credit && `(${credit})`].filter(Boolean).join(' '))
+      };
     });
   },
   /** Responses API with the hosted web_search tool: its citations are the results. */
@@ -81,23 +100,38 @@ const SEARCH: Record<string, SearchAdapter> = {
     });
     const parts: Row[] = (data.output ?? []).flatMap((item: Row) => item.content ?? []);
     const answer = clean(parts.map((part) => part.text ?? '').join(' '));
-    const cited = new Map<string, Row>(parts.flatMap((part) => part.annotations ?? []).filter((note: Row) => note.type === 'url_citation').map((note: Row) => [note.url, note]));
+    const cited = new Map<string, Row>(
+      parts
+        .flatMap((part) => part.annotations ?? [])
+        .filter((note: Row) => note.type === 'url_citation')
+        .map((note: Row) => [note.url, note])
+    );
     return [...cited.values()].map((note, index) => ({ title: clean(note.title, 200), url: note.url, snippet: index === 0 ? answer : '' }));
   }
 };
 
 const FETCH: Record<string, (target: Target, url: string) => Promise<FetchedPage>> = {
   async firecrawl({ base, bearer }, url) {
-    const { data } = await requestJson<Row>(`${base}/scrape`, { headers: bearer, body: { url, formats: ['markdown'], onlyMainContent: true } });
+    const { data } = await requestJson<Row>(`${base}/scrape`, {
+      headers: bearer,
+      body: { url, formats: ['markdown'], onlyMainContent: true }
+    });
     return toPage(data?.metadata?.sourceURL || url, data?.metadata?.title, data?.markdown ?? '');
   },
   async exa({ base, provider }, url) {
-    const data = await requestJson<Row>(`${base}/contents`, { headers: { 'x-api-key': provider.secret }, body: { urls: [url], text: { maxCharacters: TEXT_LIMIT } } });
+    const data = await requestJson<Row>(`${base}/contents`, {
+      headers: { 'x-api-key': provider.secret },
+      body: { urls: [url], text: { maxCharacters: TEXT_LIMIT } }
+    });
     return toPage(data.results?.[0]?.url || url, data.results?.[0]?.title, data.results?.[0]?.text ?? '');
   },
   async gateway({ base, provider, bearer }, url) {
     const root = base.endsWith('/v1') ? base : `${base}/v1`;
-    const data = await requestJson<Row>(`${root}/web/fetch`, { headers: bearer, body: { model: provider.model || 'fetch', url, format: 'markdown' }, timeout: 60_000 });
+    const data = await requestJson<Row>(`${root}/web/fetch`, {
+      headers: bearer,
+      body: { model: provider.model || 'fetch', url, format: 'markdown' },
+      timeout: 60_000
+    });
     bill(data.usage?.fetch_cost_usd);
     return toPage(data.url || url, data.title, data.content?.text ?? '');
   },
@@ -111,13 +145,27 @@ const FETCH: Record<string, (target: Target, url: string) => Promise<FetchedPage
 
 const IMAGES: Record<string, (target: Target, query: string, limit: number) => Promise<ImageCandidate[]>> = {
   async serpapi({ base, provider }, query) {
-    const data = await requestJson<Row>(`${base}/search.json?${new URLSearchParams({ engine: 'google_images', q: query, api_key: provider.secret })}`);
+    const data = await requestJson<Row>(
+      `${base}/search.json?${new URLSearchParams({ engine: 'google_images', q: query, api_key: provider.secret })}`
+    );
     bill(0);
-    return (data.images_results ?? []).map((row: Row) => ({ imageUrl: row.original, pageUrl: row.link, title: clean(row.title, 160), via: 'serpapi' }));
+    return (data.images_results ?? []).map((row: Row) => ({
+      imageUrl: row.original,
+      pageUrl: row.link,
+      title: clean(row.title, 160),
+      via: 'serpapi'
+    }));
   },
   async searxng({ base }, query) {
-    const data = await requestJson<Row>(`${base}/search?${new URLSearchParams({ q: query, format: 'json', categories: 'images', safesearch: '1' })}`);
-    return (data.results ?? []).map((row: Row) => ({ imageUrl: row.img_src, pageUrl: row.url, title: clean(row.title, 160), via: 'searxng' }));
+    const data = await requestJson<Row>(
+      `${base}/search?${new URLSearchParams({ q: query, format: 'json', categories: 'images', safesearch: '1' })}`
+    );
+    return (data.results ?? []).map((row: Row) => ({
+      imageUrl: row.img_src,
+      pageUrl: row.url,
+      title: clean(row.title, 160),
+      via: 'searxng'
+    }));
   },
   async tavily({ base, bearer }, query, limit) {
     const data = await requestJson<Row>(`${base}/search`, { headers: bearer, body: { query, include_images: true, max_results: limit } });
@@ -129,7 +177,12 @@ const IMAGES: Record<string, (target: Target, query: string, limit: number) => P
   async brave({ base, provider }, query, limit) {
     const params = new URLSearchParams({ q: query, count: String(limit), safesearch: 'strict' });
     const data = await requestJson<Row>(`${base}/res/v1/images/search?${params}`, { headers: { 'x-subscription-token': provider.secret } });
-    return (data.results ?? []).map((row: Row) => ({ imageUrl: row.properties?.url, pageUrl: row.url, title: clean(row.title, 160), via: 'brave' }));
+    return (data.results ?? []).map((row: Row) => ({
+      imageUrl: row.properties?.url,
+      pageUrl: row.url,
+      title: clean(row.title, 160),
+      via: 'brave'
+    }));
   }
 };
 
@@ -165,7 +218,9 @@ export async function duckDuckGo(query: string, limit: number): Promise<SearchRe
 
 export async function wikipedia(query: string, limit: number, language: string): Promise<SearchResult[]> {
   const host = `https://${language === 'en' ? 'en' : 'id'}.wikipedia.org`;
-  const data = await requestJson<Row>(`${host}/w/api.php?${new URLSearchParams({ action: 'query', list: 'search', srsearch: query, srlimit: String(limit), format: 'json' })}`);
+  const data = await requestJson<Row>(
+    `${host}/w/api.php?${new URLSearchParams({ action: 'query', list: 'search', srsearch: query, srlimit: String(limit), format: 'json' })}`
+  );
   return (data.query?.search ?? []).map((row: Row) => ({
     title: row.title,
     url: `${host}/wiki/${encodeURIComponent(row.title.replace(/ /g, '_'))}`,

@@ -3,7 +3,12 @@ import type { NicheChoice } from '../assist/model.ts';
 /** One call sorts every trending video into its channel (or none). */
 export function batchClassifySystem(niches: NicheChoice[], language: string): string {
   const channels = niches.length
-    ? niches.map((niche) => `${niche.id} ${niche.name}${niche.description ? `: ${niche.description}` : ''}${niche.audience ? `; audience: ${niche.audience}` : ''}`).join('\n')
+    ? niches
+        .map(
+          (niche) =>
+            `${niche.id} ${niche.name}${niche.description ? `: ${niche.description}` : ''}${niche.audience ? `; audience: ${niche.audience}` : ''}`
+        )
+        .join('\n')
     : '(no channels exist; every nicheId is null)';
   return `You sort trending short videos into the channels of a video studio. Each channel is one account with its own subject and audience.
 Channels (id name: about; audience):

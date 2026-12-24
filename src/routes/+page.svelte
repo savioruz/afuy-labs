@@ -27,7 +27,9 @@
   const noRoutes = $derived(!data.routes.agent || !data.routes.tts);
 </script>
 
-<svelte:head><title>{t('dashboard.pageTitle')}</title></svelte:head>
+<svelte:head>
+  <title>{t('dashboard.pageTitle')}</title>
+</svelte:head>
 
 <div class="page-head">
   <div class="titles">
@@ -41,7 +43,14 @@
 </div>
 
 {#if !data.check.ok}
-  <InlineNotification kind="warning" lowContrast hideCloseButton role="alert" title={t('dashboard.toolchainIncompleteTitle')} subtitle={t('dashboard.toolchainIncompleteBody')}>
+  <InlineNotification
+    kind="warning"
+    lowContrast
+    hideCloseButton
+    role="alert"
+    title={t('dashboard.toolchainIncompleteTitle')}
+    subtitle={t('dashboard.toolchainIncompleteBody')}
+  >
     <div class="small" style="margin-top:4px">
       {missing.map((c: { label: string; detail: string }) => `${c.label}: ${c.detail}`).join(' · ')}
     </div>
@@ -52,7 +61,9 @@
 {#if noRoutes}
   <InlineNotification kind="info" lowContrast hideCloseButton title={t('dashboard.routesIncompleteTitle')}>
     <svelte:fragment slot="subtitleChildren">
-      {!data.routes.agent ? `${t('provider.kind.agent')} ` : ''}{!data.routes.tts ? `${t('provider.kind.tts')} ` : ''}{t('dashboard.routesNeeds')}
+      {!data.routes.agent ? `${t('provider.kind.agent')} ` : ''}{!data.routes.tts ? `${t('provider.kind.tts')} ` : ''}{t(
+        'dashboard.routesNeeds'
+      )}
       <Link href="/settings/providers" inline size="sm">{t('dashboard.routesConfigure')}</Link>
     </svelte:fragment>
   </InlineNotification>
@@ -120,7 +131,10 @@
 
 {#if data.failures.length}
   <section class="section">
-    <div class="section-head"><h2>{t('dashboard.failures.title')}</h2><CarbonTag type="red" size="sm">{t('dashboard.failures.attention')}</CarbonTag></div>
+    <div class="section-head">
+      <h2>{t('dashboard.failures.title')}</h2>
+      <CarbonTag type="red" size="sm">{t('dashboard.failures.attention')}</CarbonTag>
+    </div>
     <TableContainer>
       <Table>
         <TableHead>
@@ -175,11 +189,16 @@
                   {#if video.poster_path}
                     <img class="thumb portrait" src="/files/{video.poster_path}" alt="" loading="lazy" />
                   {:else}
-                    <span class="thumb portrait" aria-hidden="true" style="display:grid;place-items:center;color:#8d8d8d"><Icon name="video" /></span>
+                    <span class="thumb portrait" aria-hidden="true" style="display:grid;place-items:center;color:#8d8d8d">
+                      <Icon name="video" />
+                    </span>
                   {/if}
                   <span style="min-width:0">
                     <a href="/videos/{video.id}">{truncate(video.title, 60)}</a>
-                    <div class="mute small">{video.width}×{video.height} · {video.fps} fps · {t('common.targetDuration', { seconds: video.settings.duration_s ?? '—' })}</div>
+                    <div class="mute small">
+                      {video.width}×{video.height} · {video.fps} fps ·
+                      {t('common.targetDuration', { seconds: video.settings.duration_s ?? '—' })}
+                    </div>
                   </span>
                 </div>
               </TableCell>
@@ -203,8 +222,13 @@
   <div class="preflight">
     {#each data.check.checks as c}
       <div class="preflight-row">
-        <span>{#if c.ok}<Icon name="checkmark--filled" size={16} />{:else}<Icon name="warning--filled" size={16} />{/if}</span>
-        <div><b>{c.label}</b><div class="detail">{c.detail}</div></div>
+        <span>
+          {#if c.ok}<Icon name="checkmark--filled" size={16} />{:else}<Icon name="warning--filled" size={16} />{/if}
+        </span>
+        <div>
+          <b>{c.label}</b>
+          <div class="detail">{c.detail}</div>
+        </div>
         <CarbonTag type={c.ok ? 'green' : 'red'} size="sm">{c.ok ? t('check.ready') : t('check.missing')}</CarbonTag>
       </div>
     {/each}
@@ -212,7 +236,21 @@
 </section>
 
 <style>
-  .stat-label { font-size: 12px; color: var(--text-2); letter-spacing: .32px; }
-  .stat-value { font-size: 28px; line-height: 36px; font-weight: 300; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .stat-hint { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+  .stat-label {
+    font-size: 12px;
+    color: var(--text-2);
+    letter-spacing: 0.32px;
+  }
+  .stat-value {
+    font-size: 28px;
+    line-height: 36px;
+    font-weight: 300;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-hint {
+    font-size: 12px;
+    color: var(--text-3);
+    margin-top: 2px;
+  }
 </style>

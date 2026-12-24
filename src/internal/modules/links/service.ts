@@ -80,7 +80,13 @@ function text(value: unknown) {
 }
 
 /** Store the edited draft as a topic in the inbox; returns its id. */
-export function createTopicFromLink(input: LinkTopicInput): { id: number; nicheId: number | null; title: string; brief: string; duration: number } {
+export function createTopicFromLink(input: LinkTopicInput): {
+  id: number;
+  nicheId: number | null;
+  title: string;
+  brief: string;
+  duration: number;
+} {
   const link = parseLink(input.url);
   const title = text(input.title).slice(0, 120);
   const brief = text(input.brief).slice(0, 900);

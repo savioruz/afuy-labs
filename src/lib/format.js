@@ -20,7 +20,10 @@ const dateFormatters = new Map();
 function formatter(locale, withTime) {
   const key = `${locale}:${withTime}`;
   if (!dateFormatters.has(key)) {
-    dateFormatters.set(key, new Intl.DateTimeFormat(intlLocale(locale), withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }));
+    dateFormatters.set(
+      key,
+      new Intl.DateTimeFormat(intlLocale(locale), withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' })
+    );
   }
   return dateFormatters.get(key);
 }

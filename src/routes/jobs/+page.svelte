@@ -35,12 +35,16 @@
 
   const active = $derived(data.jobs.some((job: { status: string }) => ['queued', 'running'].includes(job.status)));
   onMount(() => {
-    const timer = setInterval(() => { if (active) invalidateAll(); }, 3000);
+    const timer = setInterval(() => {
+      if (active) invalidateAll();
+    }, 3000);
     return () => clearInterval(timer);
   });
 </script>
 
-<svelte:head><title>{t('jobs.pageTitle')}</title></svelte:head>
+<svelte:head>
+  <title>{t('jobs.pageTitle')}</title>
+</svelte:head>
 
 <div class="page-head">
   <div class="titles">
@@ -56,7 +60,7 @@
 <Tabs navigation aria-label={t('nav.jobs')} selectedId="jobs-tab-{data.status}">
   {#each tabs as [key, labelKey] (key)}
     <Tab id="jobs-tab-{key}" href="/jobs{key === 'all' ? '' : `?status=${key}`}">
-      {t(labelKey)}{#if key === 'all' || data.counts[key]}<span class="mute"> ({key === 'all' ? data.total : data.counts[key]})</span>{/if}
+      {t(labelKey)}{#if key === 'all' || data.counts[key]}<span class="mute">({key === 'all' ? data.total : data.counts[key]})</span>{/if}
     </Tab>
   {/each}
 </Tabs>
@@ -86,7 +90,9 @@
           {#each data.jobs as job}
             <TableRow>
               <TableCell class="mono"><a href="/jobs/{job.id}">#{job.id}</a></TableCell>
-              <TableCell>{#if job.video_id}<a href="/videos/{job.video_id}">{truncate(job.video_title ?? '—', 44)}</a>{:else}—{/if}</TableCell>
+              <TableCell>
+                {#if job.video_id}<a href="/videos/{job.video_id}">{truncate(job.video_title ?? '—', 44)}</a>{:else}—{/if}
+              </TableCell>
               <TableCell><Tag status={job.status} /></TableCell>
               <TableCell class="mono">{job.stage ?? '—'}</TableCell>
               <TableCell class="mute">{job.attempt}</TableCell>

@@ -2,8 +2,24 @@ import type { Actions, ServerLoad } from '@sveltejs/kit';
 import { listCharacters } from '../modules/characters/service.ts';
 import { classifyTopic } from '../modules/assist/service.ts';
 import type { TopicScope } from '../modules/niches/model.ts';
-import { countTopicsByStatus, countUnassigned, deleteTopic, findNiche, findTopic, listNiches, listTopics } from '../modules/niches/repository.ts';
-import { applyClassification, createChannel, createTopics, moveTopic, removeChannel, setTopicStatus, updateChannel } from '../modules/niches/service.ts';
+import {
+  countTopicsByStatus,
+  countUnassigned,
+  deleteTopic,
+  findNiche,
+  findTopic,
+  listNiches,
+  listTopics
+} from '../modules/niches/repository.ts';
+import {
+  applyClassification,
+  createChannel,
+  createTopics,
+  moveTopic,
+  removeChannel,
+  setTopicStatus,
+  updateChannel
+} from '../modules/niches/service.ts';
 import { listPresets } from '../modules/presets/repository.ts';
 import { getSettings } from '../modules/settings/repository.ts';
 import { AppError } from '../shared/errors.ts';
@@ -64,7 +80,19 @@ export const actions = {
       applyClassification(id, result);
       const { nicheId, newNiche, confidence, reason, title, brief, duration, classifier } = result;
       return {
-        classified: { id, topic: topic.topic, nicheId, channelName: nicheId ? (findNiche(nicheId)?.name ?? null) : null, suggested: newNiche, confidence, reason, title, brief, duration, classifier }
+        classified: {
+          id,
+          topic: topic.topic,
+          nicheId,
+          channelName: nicheId ? (findNiche(nicheId)?.name ?? null) : null,
+          suggested: newNiche,
+          confidence,
+          reason,
+          title,
+          brief,
+          duration,
+          classifier
+        }
       };
     }),
 

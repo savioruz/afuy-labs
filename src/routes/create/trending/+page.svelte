@@ -1,5 +1,22 @@
 <script lang="ts">
-  import { Breadcrumb, BreadcrumbItem, Button, EmptyState, InlineNotification, Select, SelectItem, Table, TableBody, TableCell, TableContainer, TableHead, TableHeader, TableRow, Tag, Tile } from 'carbon-components-svelte';
+  import {
+    Breadcrumb,
+    BreadcrumbItem,
+    Button,
+    EmptyState,
+    InlineNotification,
+    Select,
+    SelectItem,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableHeader,
+    TableRow,
+    Tag,
+    Tile
+  } from 'carbon-components-svelte';
   import { ICONS } from '#lib/icons.js';
   import { useT } from '#lib/i18n/context.ts';
   import type { MessageKey } from '#lib/i18n/index.ts';
@@ -16,13 +33,28 @@
   };
   const musicLink = (trend: (typeof data.songs)[number]) =>
     `/create/music?${new URLSearchParams(
-      Object.entries({ song: trend.title, artist: trend.author ?? '', duration: trend.duration_s ?? '', channelId: trend.channel_id ?? '', link: trend.link ?? '' }).flatMap(([key, value]) => (value === '' ? [] : [[key, String(value)]]))
+      Object.entries({
+        song: trend.title,
+        artist: trend.author ?? '',
+        duration: trend.duration_s ?? '',
+        channelId: trend.channel_id ?? '',
+        link: trend.link ?? ''
+      }).flatMap(([key, value]) => (value === '' ? [] : [[key, String(value)]]))
     )}`;
-  const plays = (value: number | null) => (value == null ? '—' : value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)} jt` : value >= 1000 ? `${(value / 1000).toFixed(0)} rb` : String(value));
+  const plays = (value: number | null) =>
+    value == null
+      ? '—'
+      : value >= 1_000_000
+        ? `${(value / 1_000_000).toFixed(1)} jt`
+        : value >= 1000
+          ? `${(value / 1000).toFixed(0)} rb`
+          : String(value);
   const fmt = (value: string | null) => (value ? value.slice(0, 16) : '—');
 </script>
 
-<svelte:head><title>{t('trending.pageTitle')}</title></svelte:head>
+<svelte:head>
+  <title>{t('trending.pageTitle')}</title>
+</svelte:head>
 
 <div class="page-head">
   <div class="titles">
@@ -39,7 +71,9 @@
 </div>
 
 {#if form?.ok}<InlineNotification kind="success" lowContrast hideCloseButton title={form.ok} style="margin-bottom:16px" />{/if}
-{#if form?.error}<InlineNotification kind="error" lowContrast hideCloseButton title={form.error} role="alert" style="margin-bottom:16px" />{/if}
+{#if form?.error}
+  <InlineNotification kind="error" lowContrast hideCloseButton title={form.error} role="alert" style="margin-bottom:16px" />
+{/if}
 
 <Tile style="margin-bottom:16px">
   <form method="GET">
@@ -52,7 +86,13 @@
         <SelectItem value="tiktok" text="TikTok" />
         <SelectItem value="youtube" text="YouTube" />
       </Select>
-      <Select id="channel" name="channel" labelText={t('trending.channel')} selected={data.channelId ? String(data.channelId) : ''} style="flex:0 1 260px">
+      <Select
+        id="channel"
+        name="channel"
+        labelText={t('trending.channel')}
+        selected={data.channelId ? String(data.channelId) : ''}
+        style="flex:0 1 260px"
+      >
         <SelectItem value="" text={t('trending.allChannels')} />
         {#each data.channels as channel}<SelectItem value={String(channel.id)} text={channel.name} />{/each}
       </Select>
@@ -70,13 +110,16 @@
 
 {#if data.songs.length === 0 && data.topics.length === 0}
   <Tile>
-    <EmptyState titleText={t("trending.emptyTitle")} subtitleText={t("trending.emptyBody")}>
+    <EmptyState titleText={t('trending.emptyTitle')} subtitleText={t('trending.emptyBody')}>
       <Button href="/settings/trending">{t('trending.settings')}</Button>
     </EmptyState>
   </Tile>
 {:else}
   <section class="section" style="margin-top:0">
-    <div class="section-head"><h2>{t('trending.songsTitle')}</h2><span class="mute small">{t('trending.songsHint')}</span></div>
+    <div class="section-head">
+      <h2>{t('trending.songsTitle')}</h2>
+      <span class="mute small">{t('trending.songsHint')}</span>
+    </div>
     {#if data.songs.length === 0}
       <Tile><p class="mute" style="margin:0">{t('trending.noSongs')}</p></Tile>
     {:else}
@@ -98,9 +141,17 @@
                 <TableCell class="mono">{trend.rank ?? '—'}</TableCell>
                 <TableCell>
                   <b>{trend.title}</b>
-                  <div class="mute small">{trend.author ?? '—'}{#if trend.link} · <a href={trend.link} target="_blank" rel="noreferrer">{t('trending.open')}</a>{/if}</div>
+                  <div class="mute small">
+                    {trend.author ?? '—'}{#if trend.link}
+                      · <a href={trend.link} target="_blank" rel="noreferrer">{t('trending.open')}</a>
+                    {/if}
+                  </div>
                 </TableCell>
-                <TableCell><Tag type={trend.platform === 'youtube' ? 'red' : 'gray'} size="sm">{trend.platform === 'youtube' ? 'YouTube' : 'TikTok'}</Tag></TableCell>
+                <TableCell>
+                  <Tag type={trend.platform === 'youtube' ? 'red' : 'gray'} size="sm">
+                    {trend.platform === 'youtube' ? 'YouTube' : 'TikTok'}
+                  </Tag>
+                </TableCell>
                 <TableCell class="mute">{trend.channel_name ?? '—'}</TableCell>
                 <TableCell class="mute nowrap">{trend.duration_s ? `${trend.duration_s} s` : '—'}</TableCell>
                 <TableCell style="text-align:right;white-space:nowrap">
@@ -115,7 +166,10 @@
   </section>
 
   <section class="section">
-    <div class="section-head"><h2>{t('trending.topicsTitle')}</h2><span class="mute small">{t('trending.topicsHint')}</span></div>
+    <div class="section-head">
+      <h2>{t('trending.topicsTitle')}</h2>
+      <span class="mute small">{t('trending.topicsHint')}</span>
+    </div>
     {#if data.topics.length === 0}
       <Tile><p class="mute" style="margin:0">{t('trending.noTopics')}</p></Tile>
     {:else}
@@ -138,14 +192,24 @@
                 <TableCell class="mono">{trend.rank ?? '—'}</TableCell>
                 <TableCell>
                   <div>{trend.title}</div>
-                  <div class="mute small">{trend.author ? `@${trend.author}` : trend.query}{#if trend.link} · <a href={trend.link} target="_blank" rel="noreferrer">{t('trending.open')}</a>{/if}</div>
+                  <div class="mute small">
+                    {trend.author ? `@${trend.author}` : trend.query}{#if trend.link}
+                      · <a href={trend.link} target="_blank" rel="noreferrer">{t('trending.open')}</a>
+                    {/if}
+                  </div>
                 </TableCell>
                 <TableCell><Tag type="gray" size="sm">{t(`trending.kind.${trend.kind}` as MessageKey)}</Tag></TableCell>
-                <TableCell><Tag type={trend.platform === 'youtube' ? 'red' : 'gray'} size="sm">{trend.platform === 'youtube' ? 'YouTube' : 'TikTok'}</Tag></TableCell>
+                <TableCell>
+                  <Tag type={trend.platform === 'youtube' ? 'red' : 'gray'} size="sm">
+                    {trend.platform === 'youtube' ? 'YouTube' : 'TikTok'}
+                  </Tag>
+                </TableCell>
                 <TableCell class="mute">{trend.channel_name ?? '—'}</TableCell>
                 <TableCell class="mute nowrap">{plays(trend.plays)}</TableCell>
                 <TableCell style="text-align:right;white-space:nowrap">
-                  {#if trend.used_at}<span style="margin-right:8px"><Tag type="green" size="sm">{t('trending.used')}</Tag></span>{/if}
+                  {#if trend.used_at}
+                    <span style="margin-right:8px"><Tag type="green" size="sm">{t('trending.used')}</Tag></span>
+                  {/if}
                   <div class="row" style="justify-content:flex-end;gap:4px;flex-wrap:nowrap">
                     <form method="POST" action={action('saveTopic')} class="inline-form">
                       <input type="hidden" name="id" value={trend.id} />

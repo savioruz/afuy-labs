@@ -11,6 +11,10 @@ export function getSettings(): StudioSettings {
 
 export function saveSettings(settings: StudioSettings) {
   for (const [key, value] of Object.entries(settings)) {
-    run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, JSON.stringify(value));
+    run(
+      'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      key,
+      JSON.stringify(value)
+    );
   }
 }

@@ -23,7 +23,12 @@ export function messageOf(error: unknown, fallback?: string): string {
 /** Trim upstream errors to something safe for the UI: no payloads, no key-shaped tokens. */
 export function safeErrorText(error: unknown): string {
   const raw = error instanceof Error && 'safeMessage' in error ? String(error.safeMessage) : messageOf(error);
-  return raw.split('\n').slice(0, 4).join('\n').replace(/[A-Za-z0-9_-]{28,}/g, '…').slice(0, 600);
+  return raw
+    .split('\n')
+    .slice(0, 4)
+    .join('\n')
+    .replace(/[A-Za-z0-9_-]{28,}/g, '…')
+    .slice(0, 600);
 }
 
 /** Translate a message key in the server's current locale. */

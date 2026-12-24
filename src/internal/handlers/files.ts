@@ -27,6 +27,7 @@ const TYPES: Record<string, string> = {
 export const GET: RequestHandler = ({ params, request }) => {
   const full = path.resolve(config.dataDir, params.path ?? '');
   const type = TYPES[path.extname(full).toLowerCase()];
-  if (!type || !full.startsWith(config.dataDir + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) error(404, t('errors.file.notFound'));
+  if (!type || !full.startsWith(config.dataDir + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile())
+    error(404, t('errors.file.notFound'));
   return serveFile(full, type, request);
 };

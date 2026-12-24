@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 140,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": true,
+  "trailingComma": "none",
+  "arrowParens": "always",
+  "ignorePatterns": [
+    "build/**",
+    ".svelte-kit/**",
+    "vendor/**",
+    "node_modules/**",
+    "src-tauri/target/**",
+    "desktop-stage/**",
+    "data/**"
+  ]
+}

@@ -4,8 +4,16 @@ export type CharacterExpressions = Partial<Record<CharacterExpression, string>>;
 export type CharacterRenderType = 'code' | 'sprite' | 'rig';
 
 export const RIG_PART_NAMES = [
-  'torso', 'head', 'upperArmLeft', 'lowerArmLeft', 'upperArmRight', 'lowerArmRight',
-  'upperLegLeft', 'lowerLegLeft', 'upperLegRight', 'lowerLegRight'
+  'torso',
+  'head',
+  'upperArmLeft',
+  'lowerArmLeft',
+  'upperArmRight',
+  'lowerArmRight',
+  'upperLegLeft',
+  'lowerLegLeft',
+  'upperLegRight',
+  'lowerLegRight'
 ] as const;
 export type RigPartName = (typeof RIG_PART_NAMES)[number];
 export interface RigPart {

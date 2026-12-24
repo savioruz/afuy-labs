@@ -75,7 +75,9 @@ export async function searchImages({ query, limit, language, provider, notice = 
     const harvested = await Promise.allSettled(
       pages.map(async (page) => {
         const { body, url } = await getPage(page.url);
-        return extractImages(body, url).slice(0, 2).map((imageUrl) => ({ imageUrl, pageUrl: url, title: page.title, via: 'page' }));
+        return extractImages(body, url)
+          .slice(0, 2)
+          .map((imageUrl) => ({ imageUrl, pageUrl: url, title: page.title, via: 'page' }));
       })
     );
     for (const result of harvested) if (result.status === 'fulfilled') result.value.forEach(add);
