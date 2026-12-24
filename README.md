@@ -107,9 +107,12 @@ A module has only the files it needs. Import it as `#internal/modules/…`.
 ## Setup
 
 ```sh
-sh scripts/setup.sh     # clone the pinned bundle, bun install, bundle deps + Chrome
+bun run setup           # set git pre-commit hook (.githooks), clone bundle, bun install, deps + Chrome
 bun run dev             # web on http://localhost:5173 and the queue worker
-bun run test            # captions, plan and scene checks
+bun run lint            # oxlint check
+bun run format:check    # oxfmt check on src/
+bun run test:unit       # unit tests only (isolated temp dir)
+bun run test            # all tests including integration flows
 ```
 
 First visit creates the single account. Provider keys are added in
