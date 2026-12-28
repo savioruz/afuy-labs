@@ -1,6 +1,6 @@
 import { redirect, type Actions, type ServerLoad } from '@sveltejs/kit';
 import { countBundledStyles, countStyles, listCategories, listStyles } from '../modules/styles/repository.ts';
-import { createCustomStyle, ensureEverydayToonExample, libraryInfo, syncStyles } from '../modules/styles/service.ts';
+import { createCustomStyle, ensureStyleExamples, libraryInfo, syncStyles } from '../modules/styles/service.ts';
 import { parseJson } from '../shared/json.ts';
 import { t } from '../shared/i18n.ts';
 import { respond } from './respond.ts';
@@ -8,7 +8,7 @@ import { respond } from './respond.ts';
 export const load = (({ url }) => {
   const library = libraryInfo();
   if (library.exists && !countBundledStyles()) syncStyles();
-  ensureEverydayToonExample();
+  ensureStyleExamples();
   const q = (url.searchParams.get('q') ?? '').trim();
   const category = url.searchParams.get('category') ?? '';
   const styles = listStyles({ q, category }).map((style) => ({

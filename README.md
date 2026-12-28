@@ -276,6 +276,18 @@ planner ─▶ plan.json ─┬─▶ pictures (studio)  ─┐
   is then retried once, and is dropped at once when the job is cancelled.
 - **Retries resume**: finished scenes are kept. A revision replans and redraws only what changed.
 
+## Motion kit
+
+- The stage gives every scene cartoon and 2.5D tools, so agents do not rebuild them per scene:
+  `s.figure` (a jointed person with named actions and moods, fixed bone lengths and a hand that
+  reaches a prop), `s.depth` (planes of a layered set that share one camera), `s.trace` (a line that
+  draws itself), `s.twos` (12 drawings a second) and `s.spring`.
+- The planner picks one transition per film: `cut`, `dissolve`, `push`, `wipe`, `slide`, `zoom` or
+  `iris`.
+- **Stickman Notebook** and **Layered Cartoon 2.5D** are editable example styles written for these
+  tools. They are created when the Styles page is opened.
+- `s.figure` is the supporting cast. The character chosen for a video is still drawn by the studio.
+
 ## Creating a video
 
 - The sidebar groups the create flows under **Buat video** (Create video). Stage 1 ships

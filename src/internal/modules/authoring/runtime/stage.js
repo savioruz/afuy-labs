@@ -5,7 +5,9 @@
 import { BPM, DUR, FACTS, LINES, UNIT_S } from '../timing.js';
 import { mountCaptions } from './captions.js';
 import { loadCharacter } from './character.js';
+import { drawFigure } from './figures.js';
 import { clamp, ease, lerp, noise, rnd, seg, wrapText } from './kit.js';
+import { drawPlane, spring, tracePath, twos } from './motion.js';
 import { creditsStart, scheduleScenes } from './schedule.js';
 
 const W = 1080;
@@ -233,7 +235,28 @@ function layer(w, h, paint) {
   return sheet;
 }
 
-const tools = { g, W, H, safe, ease, seg, clamp, lerp, rnd, noise, art, text, stat, photo, layer };
+const tools = {
+  g,
+  W,
+  H,
+  safe,
+  ease,
+  seg,
+  clamp,
+  lerp,
+  rnd,
+  noise,
+  art,
+  text,
+  stat,
+  photo,
+  layer,
+  twos,
+  spring,
+  figure: (x, y, height, options) => drawFigure(g, x, y, height, options),
+  depth: (camera, z, draw) => drawPlane(g, W, H, camera, z, draw),
+  trace: (points, progress, options) => tracePath(g, points, progress, options)
+};
 
 const memo = () => {
   const store = new Map();
@@ -315,6 +338,30 @@ const BLENDS = {
   wipe(p) {
     const edge = canvas.height * (1 - p);
     if (edge >= 1) g.drawImage(held, 0, 0, canvas.width, edge, 0, 0, canvas.width, edge);
+  },
+  slide(p) {
+    const offset = Math.round(canvas.width * p);
+    nextContext.drawImage(canvas, 0, 0);
+    g.drawImage(held, -offset, 0);
+    g.drawImage(next, canvas.width - offset, 0);
+  },
+  // The old picture grows past the viewer over the new one, which fills the frame throughout so no edge shows.
+  zoom(p) {
+    const w = canvas.width * (1 + p * 0.7);
+    const h = canvas.height * (1 + p * 0.7);
+    g.globalAlpha = 1 - seg(p, 0.2, 0.9);
+    g.drawImage(held, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+  },
+  iris(p) {
+    nextContext.drawImage(canvas, 0, 0);
+    const closing = p < 0.5;
+    const radius = (Math.hypot(canvas.width, canvas.height) / 2) * Math.abs(1 - 2 * p);
+    g.fillStyle = art.palette?.ink ?? '#000';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.beginPath();
+    g.arc(canvas.width / 2, canvas.height / 2, radius, 0, Math.PI * 2);
+    g.clip();
+    g.drawImage(closing ? held : next, 0, 0);
   }
 };
 

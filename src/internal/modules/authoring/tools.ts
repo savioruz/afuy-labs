@@ -76,7 +76,12 @@ const PLAN_SCHEMA = {
     look: string(
       'art direction for every scene: ground, light, colour roles, type, texture; on illustration-only channels: 2D flat cel-shaded cartoon with dark ink #1C1B1A, no photographs'
     ),
-    transition: { type: 'string', enum: TRANSITIONS, description: 'how scenes hand over' },
+    transition: {
+      type: 'string',
+      enum: TRANSITIONS,
+      description:
+        'how scenes hand over, for the whole film: cut; dissolve; push (upwards); wipe; slide (sideways, for a story moving on); zoom (through the picture, for going deeper); iris (a closing circle, for cartoons)'
+    },
     narration: list(object({ id: string('short id, e.g. l1'), text: string('the words the narrator speaks') }), 'spoken lines in order'),
     images: list(
       object({
@@ -218,7 +223,12 @@ const MUSIC_PLAN_SCHEMA = {
     look: string(
       'art direction shared by every scene: ground, light, colour roles, type, texture, motion language; on illustration-only channels: 2D flat cel-shaded cartoon with dark ink #1C1B1A, no photographs'
     ),
-    transition: { type: 'string', enum: TRANSITIONS, description: 'how scenes hand over' },
+    transition: {
+      type: 'string',
+      enum: TRANSITIONS,
+      description:
+        'how scenes hand over, for the whole film: cut; dissolve; push (upwards); wipe; slide (sideways, for a story moving on); zoom (through the picture, for going deeper); iris (a closing circle, for cartoons)'
+    },
     mood: string('the emotional direction of the film, one or two sentences'),
     images: list(
       object({

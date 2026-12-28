@@ -104,7 +104,7 @@ export function saveImages(projectDir: string, images: ProjectImage[], plan: { s
 function copyRuntime(projectDir: string) {
   fs.mkdirSync(path.join(projectDir, 'runtime'), { recursive: true });
   fs.copyFileSync(path.join(RUNTIME, 'index.html'), path.join(projectDir, 'index.html'));
-  for (const file of ['stage.js', 'schedule.js', 'kit.js', 'character.js'])
+  for (const file of ['stage.js', 'schedule.js', 'kit.js', 'figures.js', 'motion.js', 'character.js'])
     fs.copyFileSync(path.join(RUNTIME, file), path.join(projectDir, 'runtime', file));
   fs.copyFileSync(path.join(MODULES, 'captions', 'runtime', 'captions.js'), path.join(projectDir, 'runtime', 'captions.js'));
 }
