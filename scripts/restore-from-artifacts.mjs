@@ -4,7 +4,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../src/internal/shared/config.ts';
-import { t } from './i18n.mjs';
 import { db, get, run } from '../src/internal/shared/db.ts';
 import { syncStyles } from '../src/internal/modules/styles/service.ts';
 
@@ -21,7 +20,7 @@ const STATUS = { 1: 'approved', 2: 'ready_for_review', 3: 'ready_for_review' };
 const PRESET = { 1: 1, 2: 3, 3: 3 };
 
 const synced = syncStyles();
-console.log(t('cli.restore.styles', { summary: JSON.stringify(synced) }));
+console.log(`Styles synced: ${JSON.stringify(synced)}`);
 
 const manifests = [];
 for (const dir of fs.readdirSync(jobsRoot)) {
@@ -35,14 +34,14 @@ for (const manifest of manifests) {
   const brief = manifest.title ? manifest : JSON.parse(fs.readFileSync(path.join(jobsRoot, String(manifest.job), 'brief.json'), 'utf8'));
   const style = get('SELECT id FROM styles WHERE name = ?', manifest.style.name);
   if (!style) {
-    console.warn(t('cli.restore.styleMissing', { name: manifest.style.name, id: videoId }));
+    console.warn(`! style "${manifest.style.name}" not found; skipping video ${videoId}`);
     continue;
   }
   const version =
     get('SELECT id FROM style_versions WHERE style_id = ? AND version_no = ?', style.id, manifest.style.version ?? 1) ??
     get('SELECT id FROM style_versions WHERE style_id = ? AND is_active = 1', style.id);
   if (!version) {
-    console.warn(t('cli.restore.versionMissing', { id: videoId }));
+    console.warn(`! no style version for video ${videoId}; skipping`);
     continue;
   }
 
@@ -108,9 +107,9 @@ for (const manifest of manifests) {
   for (const [kind, ref] of assets) {
     if (fs.existsSync(path.join(config.dataDir, ref))) run('INSERT INTO assets (video_id, kind, path) VALUES (?, ?, ?)', videoId, kind, ref);
   }
-  console.log(t('cli.restore.video', { id: videoId, title: brief.title, style: manifest.style.name, version: manifest.style.version }));
+  console.log(`${videoId} ← ${brief.title} (${manifest.style.name} v${manifest.style.version})`);
 }
 
 const videos = db.prepare('SELECT id, title, status, output_path FROM videos ORDER BY id').all();
 console.log(videos);
-console.log(t('cli.restore.done', { n: videos.length }));
+console.log(`Done: ${videos.length} videos restored.`);

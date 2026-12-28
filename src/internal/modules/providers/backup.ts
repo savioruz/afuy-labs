@@ -6,7 +6,6 @@ import path from 'node:path';
 import { config } from '../../shared/config.ts';
 import { tx } from '../../shared/db.ts';
 import { messageOf } from '../../shared/errors.ts';
-import { t } from '../../shared/i18n.ts';
 import { parseJson } from '../../shared/json.ts';
 import { keyId } from '../../shared/secretbox.ts';
 import { parseBackup } from './dto.ts';
@@ -50,8 +49,10 @@ export function restoreProvidersIfEmpty() {
   if (countProviders() > 0 || !backupInfo()?.providers) return;
   try {
     const result = importProviders(fs.readFileSync(file, 'utf8'));
-    console.warn(t('logs.providers.restored', { file, providers: result.providers, keys: result.keys, skipped: result.skippedKeys }));
+    console.warn(
+      `providers restored from ${file}: ${result.providers} providers, ${result.keys} keys, ${result.skippedKeys} keys skipped (different encryption key)`
+    );
   } catch (error) {
-    console.warn(t('logs.providers.restoreFailed', { reason: messageOf(error) }));
+    console.warn(`provider backup could not be restored: ${messageOf(error)}`);
   }
 }

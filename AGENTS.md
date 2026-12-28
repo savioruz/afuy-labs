@@ -17,7 +17,7 @@ Talk to the user in Indonesian, tersely. Interface copy is Indonesian first.
 - TypeScript strict with `.ts` import specifiers and `import type` for types. Export a named type from the owning module as the contract, instead of `ReturnType<typeof fn>`.
 - Write a helper function when it names a real contract or has three or more callers; otherwise inline the expression.
 - Schema changes are a new `src/migrations/NNNN_name.sql`, numbered after the latest. Applied migrations stay as they are.
-- Every user-facing string goes through the catalogues in `src/lib/i18n/messages/`: `id.ts` is the source of keys and `en.ts` must define each one. Server code throws `AppError(key, params)` and logs with `t(key)`. LLM prompts, tool descriptions and checker feedback to the model stay in English.
+- Every user-facing string goes through the catalogues in `src/lib/i18n/messages/`: `id.ts` is the source of keys and `en.ts` must define each one. Server code throws `AppError(key, params)`; job log lines shown in the UI use `t(key)`; terminal-only output (console logs, CLI scripts, hooks, build scripts, desktop shell) and code comments are plain English and never use the catalogues. LLM prompts, tool descriptions and checker feedback to the model stay in English.
 - A replaced API is a clean cutover: migrate every caller and delete the old code.
 
 ## Working on the running studio

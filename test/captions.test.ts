@@ -15,21 +15,21 @@ function wordsOf(layout: CaptionLayout) {
 }
 
 const cases: Record<string, string> = {
-  'kalimat tanpa angka': 'Perekaman ini terjadi di wilayah gunung Merapi',
-  'kalimat sangat panjang':
+  'sentence without numbers': 'Perekaman ini terjadi di wilayah gunung Merapi',
+  'very long sentence':
     'Perekaman ini terjadi di wilayah gunung Merapi ketika para peneliti sedang menyiapkan peralatan untuk pengamatan malam hari yang panjang',
-  'satu kata lebih lebar dari frame': 'https://contoh.example/halaman-yang-sangat-panjang-sekali-sampai-tidak-muat'
+  'one word wider than the frame': 'https://contoh.example/halaman-yang-sangat-panjang-sekali-sampai-tidak-muat'
 };
 
 for (const [name, text] of Object.entries(cases)) {
-  test(`caption: ${name} tetap utuh dan di dalam frame`, () => {
+  test(`caption: ${name} stays whole and inside the frame`, () => {
     const layout = layoutCue(text, options);
     assert.equal(wordsOf(layout).join(' '), text);
-    for (const row of layout.rows) assert.ok(row.width <= options.maxWidth, `baris ${row.width.toFixed(0)} px > ${options.maxWidth.toFixed(0)} px`);
+    for (const row of layout.rows) assert.ok(row.width <= options.maxWidth, `row ${row.width.toFixed(0)} px > ${options.maxWidth.toFixed(0)} px`);
   });
 }
 
-test('caption: angka dan satuan tidak pernah terpisah baris', () => {
+test('caption: a number and its unit never split across rows', () => {
   const words = wordsOf(layoutCue('Yang kita ganti cuma satu benda yaitu piston 62 milimeter, naik dari 50% standar.', options));
   assert.ok(words.includes('62milimeter,'), words.join('|'));
   assert.ok(words.includes('50%'), words.join('|'));

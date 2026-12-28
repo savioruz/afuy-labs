@@ -1,10 +1,7 @@
 #!/bin/sh
-# Afuy Labs setup (Bun). Safe to re-run.
-#   sh scripts/setup.sh
-# 1. clone the pinned Lemo-Opuscar bundle if missing
-# 2. install app dependencies with Bun
-# 3. install the bundle's Node packages, Python audio tier and headless Chrome
-# 4. create .env from the example
+# Afuy Labs setup (Bun). Safe to re-run: `sh scripts/setup.sh`.
+# Clones the pinned Lemo-Opuscar bundle when missing, installs the app and bundle
+# dependencies (Node packages, Python audio tier, headless Chrome) and creates .env.
 set -e
 cd "$(dirname "$0")/.."
 LIB=vendor/lemo-opuscar
@@ -44,8 +41,7 @@ bun install
 
 cat <<'MSG'
 
-Setup selesai.
-  bun run dev        # web
-  bun run worker     # worker, terminal kedua
-Buka http://127.0.0.1:5173 — halaman pertama membuat akun tunggal.
+Setup done.
+  bun run dev        # web + worker
+Open http://127.0.0.1:5173; the first page creates the single account.
 MSG
