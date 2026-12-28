@@ -7,7 +7,7 @@ import type { WebProvider } from '../research/model.ts';
 import type { NarrationLine } from '../timeline/model.ts';
 import type { Source } from '../videos/model.ts';
 
-export const TRANSITIONS = ['cut', 'dissolve', 'push', 'wipe'] as const;
+export const TRANSITIONS = ['cut', 'dissolve', 'push', 'wipe', 'slide', 'zoom', 'iris'] as const;
 export type Transition = (typeof TRANSITIONS)[number];
 
 export const CHARACTER_POSES = ['standing', 'sitting', 'riding'] as const;

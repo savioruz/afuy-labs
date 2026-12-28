@@ -48,6 +48,10 @@ ${character.render_type === 'code' ? 'The studio uses the fixed Bang Jo rig; vis
 ${placement}`;
 }
 
+/** What the planner may count on from the stage's own people and layered sets. */
+const CAST = `- When the style is a cartoon, stickman or illustrated one, simple cartoon people can act in a scene. Name who is there, what each one does (stand, walk, run, sit, point, wave, think, phone, carry, celebrate, slump, recoil) and the mood, and let a reaction follow the action. One to three people; the main character of the bible, when there is one, is not among them.
+- A layered set (far background, middle, subject, foreground) with one slow camera move gives depth. Plan it where the place matters, not in every scene.`;
+
 // ---- planner
 
 export function plannerSystem(input: AuthorInput): string {
@@ -87,14 +91,16 @@ ${photoGuidance({ photos, photoSource })}`;
 - motion: say what moves and on which words, so picture and voice meet. Something moves for the whole scene.
 - onScreen: at most three short texts of up to five words. Labels and figures only, never a phrase already spoken in the narration or shown in captions (including the same figure or number), and never the same text twice in one scene; captions already show the words.
 - The first scene opens on images[0], large, from the first frame.
-- Illustrations are either generated full-bleed pictures or drawn in code on a 2D canvas. Plan cartoon shapes, characters, objects, diagrams, maps and textures in the flat cel-shaded style. Never plan photographs, photo cut-outs or stock imagery.`
+- Illustrations are either generated full-bleed pictures or drawn in code on a 2D canvas. Plan cartoon shapes, characters, objects, diagrams, maps and textures in the flat cel-shaded style. Never plan photographs, photo cut-outs or stock imagery.
+${CAST}`
     : `SCENES
 - A scene lasts one to three lines, about 4 to 9 seconds, and makes one point with one dominant picture. Change the kind of picture between neighbours: photo, close detail, diagram, figure, map, comparison.
 - picture: name the subject, its size and its place in the frame, and what stands around it. "A cross-section of the crater fills the lower two thirds, magma rising through the vent" can be drawn. "Illustrate the danger" cannot.
 - motion: say what moves and on which words, so picture and voice meet. Something moves for the whole scene.
 - onScreen: at most three short texts of up to five words. Labels and figures only, never a phrase already spoken in the narration or shown in captions (including the same figure or number), and never the same text twice in one scene; captions already show the words.
 - The first scene opens on images[0], large, from the first frame.
-- Drawings are made in code on a 2D canvas. Plan shapes, diagrams, maps, textures and photographs. Do not plan realistic faces, hands or crowds as drawings; use a picture for those.`;
+- Drawings are made in code on a 2D canvas. Plan shapes, diagrams, maps, textures and photographs. Do not plan realistic faces, hands or crowds as drawings; use a picture for those.
+${CAST}`;
   const look = illustrationOnly
     ? `LOOK
 - Translate the style below into a 2D flat cel-shaded cartoon direction for this subject: ground, light, colour roles, type, texture and character acting. Use thick dark ink outlines #1C1B1A and flat cel shading. No photographs or photographic treatments anywhere.
@@ -213,6 +219,13 @@ s.stat(value, unit, x, y, {size, color, align, label, labelColor, alpha, maxWidt
              a large figure with a smaller unit and an optional label; y is the top. Returns its box.
 s.photo(key, x, y, w, h, {zoom, focus: [fx, fy], radius, alpha, filter, fit})
              a photo cropped to fill the box; zoom 1 and up, focus 0..1 chooses the visible part. fit "contain" shows all of it but leaves bars; use it only for a small framed picture.
+s.twos(t)    t held on 12 drawings a second, for hand-drawn acting; keep camera moves on s.t
+s.spring(p, bounce)       0..1 that overshoots and settles; bounce 0 to 0.9. For things and characters, never for text
+s.figure(x, y, height, {action, mood, t, facing, speed, phase, ink, skin, shirt, pants, hair, line, talking, look, reach})
+             a jointed cartoon person standing on (x, y). action: stand, walk, run, sit, point, wave, think, phone, carry, celebrate, slump, recoil. mood: neutral, happy, sad, angry, shocked, smug, sleepy. facing 1 right, -1 left. Without shirt and pants it is a stickman. Pass t (s.t or s.twos(s.t)); give each person another phase. reach [x, y] puts the leading hand on a point. Walk and run stay in place: move x yourself.
+             Returns the joints in your units: {head: {x, y, r}, neck, hip, handLeft, handRight, footLeft, footRight, …}, each {x, y}. The leading hand is handRight when facing right, handLeft when facing left; an arm is 0.34 of the height long. Draw a held prop at a hand; phone brings its own handset, carry leaves the load to you. A sitting person needs a seat with its top at y - 0.23 * height; draw the seat and any shadow before the person.
+s.depth({x, y, zoom, roll}, z, () => {…})      draws one plane of a layered set. z 1 is the subject, 2 to 4 behind, 0.5 to 0.8 in front. Share one camera between all planes and draw far to near; moving x then gives parallax. Paint planes about 15% past the frame so no edge shows. Labels and figures (numbers) stay outside s.depth.
+s.trace([[x, y], …], progress, {color, width, smooth, closed, dash, arrow})      a line that draws itself; returns its tip {x, y, angle}
 s.art        the exports of src/art.js
 
 Each frame stands alone: compute everything from s.t. No variables that change between frames, no clocks, no Math.random.`;
@@ -302,6 +315,7 @@ DIRECTION
 - The first frame already shows a composed picture. Do not start empty and do not fade in from nothing.
 - Something always moves: a slow push on the ${illustrationOnly ? 'illustration' : 'photo'} (zoom 1.04 to 1.14 over the scene), drifting layers, a line that draws itself. Entrances take 0.4 to 0.7 s with s.ease.out, staggered, and then settle. Nothing bounces without a reason.
 - Build drawings from many parts: outline, inner structure, shading towards one light, small detail. A few bare circles and rectangles do not count as a picture. Use the helpers and colours of art.js.
+- Draw cartoon people with s.figure, never from loose shapes, and give one person the same colours in every shot. Draw a held prop at the returned hand.
 - Every figure the narrator says appears as s.stat when it is spoken (s.facts[i].at) and stays until its line ends. If two values are compared, show both to the same scale.
 - Few words: labels and figures of 36 units and up, titles of 72 and up. Never repeat the narration or captions; never draw duplicate overlays or the same text twice; captions are added below s.safe.bottom. Texts never overlap each other, and text on a${illustrationOnly ? 'n illustration' : ' photograph'} sits on a panel or a darkened area.
 ${photoRule}
@@ -415,12 +429,14 @@ export function musicPlannerSystem(input: MusicAuthorInput): string {
 - beat: what the viewer sees and feels in this scene. picture: the one dominant picture, its size and place in the frame, and what stands around it ("a cutaway of the engine fills the lower two thirds, sparks drifting up past the camshaft" can be drawn; "show the feeling" cannot).
 - motion: what moves and how it lands on the beat (a pulse, a flash, a wipe, a push on each beat). Every scene moves for its whole length.
 - onScreen: 0 to 3 very short labels of at most 4 words. Most scenes should have none; a single word on a beat is strong. Never repeat the same label twice in a scene.
-- Illustrations are generated full-bleed 2D pictures or drawings made in code on a 2D canvas: flat cel-shaded cartoon shapes, characters, objects, textures, diagrams and motion. Never plan photographs, realistic faces, hands, crowds, photo cut-outs or stock imagery.`
+- Illustrations are generated full-bleed 2D pictures or drawings made in code on a 2D canvas: flat cel-shaded cartoon shapes, characters, objects, textures, diagrams and motion. Never plan photographs, realistic faces, hands, crowds, photo cut-outs or stock imagery.
+${CAST}`
     : `SCENES
 - beat: what the viewer sees and feels in this scene. picture: the one dominant picture, its size and place in the frame, and what stands around it ("a cutaway of the engine fills the lower two thirds, sparks drifting up past the camshaft" can be drawn; "show the feeling" cannot).
 - motion: what moves and how it lands on the beat (a pulse, a flash, a wipe, a push on each beat). Every scene moves for its whole length.
 - onScreen: 0 to 3 very short labels of at most 4 words. Most scenes should have none; a single word on a beat is strong. Never repeat the same label twice in a scene.
-- Drawings are made in code on a 2D canvas: shapes, textures, motion, typography, illustrations. Do not plan realistic faces, hands or crowds as drawings; use a picture for those.`;
+- Drawings are made in code on a 2D canvas: shapes, textures, motion, typography, illustrations. Do not plan realistic faces, hands or crowds as drawings; use a picture for those.
+${CAST}`;
   const pictures = illustrationOnly
     ? `PICTURES
 - ${ILLUSTRATION_RULES} Every entry in images must use source "generate"; never use source "search" or "user".
@@ -510,7 +526,7 @@ MUSIC SHORT
 - In on-screen labels use only the texts assigned to this scene (short, 36 units and up, on the beat), once each and never repeated, never a line of lyrics and never narration.
 - One dominant picture per scene. It must be readable within half a second of the cut: an incoming scene does not start empty or fade in from black.
 - Something always moves, and the motion should sync with the beat grid; vary how neighbours move so the film does not feel like one effect repeated.
-- Build drawings from many parts and use the helpers and colours of art.js.
+- Build drawings from many parts and use the helpers and colours of art.js. Draw cartoon people with s.figure, never from loose shapes.
 
 ${illustrationNote}${characterBlock(input.character)}
 

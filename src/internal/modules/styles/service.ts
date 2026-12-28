@@ -7,7 +7,8 @@ import { config, paths, toDataRef } from '../../shared/config.ts';
 import { tx } from '../../shared/db.ts';
 import { AppError } from '../../shared/errors.ts';
 import { t } from '../../shared/i18n.ts';
-import { parseStyleForm, toStyleMetadata, type LibraryStyleMeta } from './dto.ts';
+import { parseStyleForm, toStyleMetadata, type LibraryStyleMeta, type StyleMetadata } from './dto.ts';
+import { STYLE_EXAMPLES } from './examples.ts';
 import type { DiffLine, LibraryInfo, StyleVersion } from './model.ts';
 import {
   findActiveVersion,
@@ -104,45 +105,37 @@ export function updateCustomStyle(styleId: number, form: FormData) {
   saveStyleMetadata(styleId, parseStyleForm(form, style.slug));
 }
 
-/** Create the example once, after the original library style is available. */
-export function ensureEverydayToonExample() {
-  if (findExampleStyle('everyday-toon')) return;
-  const source = findStyleBySlug('scifi-toon');
-  const version = source?.origin === 'bundled' ? findActiveVersion(source.id) : null;
-  if (!source || !version) return;
-  const content = `# Everyday Sitcom Toon — Style Prompt
-
-## Essence
-Hand-drawn adult sitcom animation about ordinary life, awkward conversations and small problems that grow into comic disasters. Use original characters and settings. Never reproduce an existing show's characters, names, costumes, catchphrases or distinctive compositions.
-
-## Drawing and colour
-- Use thick, near-black outlines with a subtle three-frame line boil at 12 fps, flat colour and hard-edged shadows. Keep line weight constant on screen.
-- Design expressive faces with large white eyes, small pupils, elastic mouths and brows. Silhouettes should be recognizable in solid black.
-- Set scenes in familiar places such as kitchens, offices and neighbourhood shops. Use ordinary objects, clothing and furniture. Choose a distinct but coherent palette for each location.
-- Avoid gradients and keep text, faces and important action clear of the caption area.
-
-## Performance and storytelling
-- Build comedy from dialogue, contrasting reactions, interruptions, awkward pauses and reversals. Follow an absurd situation with a reaction close-up.
-- Animate poses, mouths and blinks on twos at 12 fps; use anticipation, squash and stretch, and subtle breathing to keep held poses alive. Keep camera moves smooth.
-- Choose shots for the story: medium two-shots, reaction close-ups, object inserts and occasional wide shots. Use hard cuts or simple wipes between locations.
-- Use chunky readable titles and high-contrast subtitles. Keep dialogue clear over a light, playful score; silence can carry a punchline.
-
-## Boundaries
-Keep the world grounded in everyday reality. No futuristic technology, space travel, portals, aliens or supernatural devices. Invent a fresh cast and visual identity for each production.
-`;
+/** Create each missing example once. A forked example waits until its bundled base style is available. */
+export function ensureStyleExamples() {
   tx(() => {
-    if (findExampleStyle('everyday-toon')) return;
-    const id = insertStyle({
-      ...source,
-      slug: customSlug(),
-      name: 'Everyday Sitcom Toon',
-      name_cn: null,
-      film: null,
-      line: 'Dialogue-driven cartoon comedy grounded in everyday life.',
-      uses: JSON.stringify(['Comedy', 'Everyday stories', 'Social shorts'])
-    });
-    markCustomStyle(id, source.id, 'everyday-toon');
-    appendVersion(id, content, t('styles.custom.forkNote', { name: source.name, version: version.version_no }), version.id);
+    for (const example of STYLE_EXAMPLES) {
+      if (findExampleStyle(example.key)) continue;
+      const base = example.base === null ? null : findStyleBySlug(example.base);
+      const version = base?.origin === 'bundled' ? findActiveVersion(base.id) : null;
+      if (example.base !== null && (!base || !version)) continue;
+      const inherited: Omit<StyleMetadata, 'slug' | 'name' | 'name_cn' | 'film' | 'line' | 'uses'> = base ?? {
+        category: null,
+        needs: '[]',
+        requires_image_gen: 0,
+        source_url: null,
+        license: null,
+        attribution: null
+      };
+      const id = insertStyle({
+        ...inherited,
+        slug: customSlug(),
+        name: example.name,
+        name_cn: null,
+        category: example.category ?? inherited.category,
+        film: null,
+        line: example.line,
+        uses: JSON.stringify(example.uses)
+      });
+      markCustomStyle(id, base?.id ?? null, example.key);
+      const note =
+        base && version ? t('styles.custom.forkNote', { name: base.name, version: version.version_no }) : t('styles.custom.initial');
+      appendVersion(id, example.content, note, version?.id ?? null);
+    }
   });
 }
 
