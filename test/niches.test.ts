@@ -10,7 +10,9 @@ const channelForm = (fields: Record<string, string | string[]>) => {
 const about = 'Sains sehari-hari lewat eksperimen dapur dan angka yang mudah dibayangkan.';
 
 test('a channel keeps one @ on its handle and needs a description and a platform', () => {
-  const channel = parseNiche(channelForm({ name: 'Sains Ringkas', handle: '@@sains.ringkas', description: about, platforms: ['2', '1', '2'] }));
+  const channel = parseNiche(
+    channelForm({ name: 'Sains Ringkas', handle: '@@sains.ringkas', description: about, platforms: ['2', '1', '2'] })
+  );
   assert.equal(channel.handle, '@sains.ringkas');
   assert.deepEqual(channel.presetIds, [2, 1]);
   assert.equal(parseNiche(channelForm({ name: 'Sains Ringkas', handle: '', description: about, platforms: '1' })).handle, null);
@@ -20,7 +22,9 @@ test('a channel keeps one @ on its handle and needs a description and a platform
 });
 
 test('pasted topic lists lose blank lines, list markers and repeats, but keep leading years', () => {
-  const topics = parseTopics('- Kenapa langit senja oranye\n\n2. Turbin angin terbesar\n2010 erupsi Merapi\n* Kenapa langit senja oranye\n  ');
+  const topics = parseTopics(
+    '- Kenapa langit senja oranye\n\n2. Turbin angin terbesar\n2010 erupsi Merapi\n* Kenapa langit senja oranye\n  '
+  );
   assert.deepEqual(topics, ['Kenapa langit senja oranye', 'Turbin angin terbesar', '2010 erupsi Merapi']);
   assert.throws(() => parseTopics('\n \n'));
   assert.throws(() => parseTopics(Array.from({ length: 51 }, (_, i) => `Topik nomor ${i}`).join('\n')));

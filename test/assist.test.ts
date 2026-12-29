@@ -15,6 +15,12 @@ test('music idea suggestion keeps one of the offered moods and resolves the styl
 });
 
 test('music idea suggestion refuses an unknown style and a too short topic', () => {
-  assert.throws(() => parseMusicIdea(`{"topic":"${topic}","styleId":999}`, { styles }), (error: unknown) => error instanceof AppError && error.key === 'errors.model.styleMissing');
-  assert.throws(() => parseMusicIdea('{"topic":"short","styleId":22}', { styles }), (error: unknown) => error instanceof AppError && error.key === 'errors.model.badStory');
+  assert.throws(
+    () => parseMusicIdea(`{"topic":"${topic}","styleId":999}`, { styles }),
+    (error: unknown) => error instanceof AppError && error.key === 'errors.model.styleMissing'
+  );
+  assert.throws(
+    () => parseMusicIdea('{"topic":"short","styleId":22}', { styles }),
+    (error: unknown) => error instanceof AppError && error.key === 'errors.model.badStory'
+  );
 });

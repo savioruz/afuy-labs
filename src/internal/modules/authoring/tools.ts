@@ -2,7 +2,16 @@ import { clean } from '../research/html.ts';
 import type { WebProvider } from '../research/model.ts';
 import { fetchPage, searchWeb } from '../research/service.ts';
 import { parseMusicPlan, parsePlan, type MusicPlanRules, type PlanRules } from './dto.ts';
-import { CHARACTER_POSES, TRANSITIONS, type AgentTool, type FilmPlan, type MusicPlan, type Problem, type Redraw } from './model.ts';
+import {
+  CHARACTER_POSES,
+  MEDIUMS,
+  TRANSITIONS,
+  type AgentTool,
+  type FilmPlan,
+  type MusicPlan,
+  type Problem,
+  type Redraw
+} from './model.ts';
 import { readProjectFile, writeProjectFile } from './repository.ts';
 import { sourceProblems } from './validator.ts';
 
@@ -76,11 +85,17 @@ const PLAN_SCHEMA = {
     look: string(
       'art direction for every scene: ground, light, colour roles, type, texture; on illustration-only channels: 2D flat cel-shaded cartoon with dark ink #1C1B1A, no photographs'
     ),
+    medium: {
+      type: 'string',
+      enum: MEDIUMS,
+      description:
+        'visual medium for the whole film: photo for real subjects and photographic styles; cartoon for flat 2D drawn styles; world for 2D characters in a lit 3D world'
+    },
     transition: {
       type: 'string',
       enum: TRANSITIONS,
       description:
-        'how scenes hand over, for the whole film: cut; dissolve; push (upwards); wipe; slide (sideways, for a story moving on); zoom (through the picture, for going deeper); iris (a closing circle, for cartoons)'
+        'default transition between scenes: cut (default); dissolve; push (upwards); wipe; slide (sideways, for a story moving on); zoom (through the picture, for going deeper); iris (a closing circle, for cartoons)'
     },
     narration: list(object({ id: string('short id, e.g. l1'), text: string('the words the narrator speaks') }), 'spoken lines in order'),
     images: list(
@@ -90,17 +105,21 @@ const PLAN_SCHEMA = {
           type: 'string',
           enum: ['search', 'generate', 'user'],
           description:
-            'user for a photo the user supplied (given key, empty query and prompt); search for real subjects; generate for things no photo can show. On illustration-only channels use only "generate"'
+            'user for a photo the user supplied (given key, empty query and prompt); search for real subjects (photo medium only); generate for things no photo can show or backgrounds/objects in cartoon/world films. On illustration-only channels use only "generate"'
         },
         query: string(
-          'image search words naming the exact subject, place or product; still required on illustration-only channels but never searched'
+          'image search words naming the exact subject, place or product; still required on illustration-only, cartoon and world films even though never searched'
         ),
         prompt: string(
           'prompt for the image generator: subject, setting, light, framing; vertical; no text/logos/watermarks. On illustration-only channels: 2D flat cel-shaded cartoon with thick dark ink outline #1C1B1A'
         ),
-        shows: string('what the viewer should recognise')
+        shows: string('what the viewer should recognise'),
+        people: {
+          type: 'boolean',
+          description: 'whether the picture shows people; must be false for generated pictures in cartoon and world films'
+        }
       }),
-      'pictures; images[0] opens the film'
+      'pictures; images[0] opens a photo film, optional in cartoon and world films'
     ),
     scenes: list(
       object(
@@ -115,6 +134,7 @@ const PLAN_SCHEMA = {
             'short texts drawn in the picture; may be empty; never repeat narration/captions (including figures) and never duplicate a label in a scene'
           ),
           images: list({ type: 'string' }, 'keys of the photos shown; may be empty'),
+          transition: { type: 'string', enum: TRANSITIONS, description: 'how this scene comes in; omit to use the film transition' },
           characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent'),
           characterPose: { type: 'string', enum: CHARACTER_POSES, description: 'pose for a rig character; defaults to standing' }
         },
@@ -132,7 +152,7 @@ const PLAN_SCHEMA = {
       description: 'revisions only: parts to draw again although their plan entry stays the same'
     }
   },
-  required: ['look', 'transition', 'narration', 'images', 'scenes', 'sources']
+  required: ['look', 'medium', 'transition', 'narration', 'images', 'scenes', 'sources']
 };
 
 /** `research` is null for a revision, whose facts were checked when the film was first planned. */
@@ -223,11 +243,17 @@ const MUSIC_PLAN_SCHEMA = {
     look: string(
       'art direction shared by every scene: ground, light, colour roles, type, texture, motion language; on illustration-only channels: 2D flat cel-shaded cartoon with dark ink #1C1B1A, no photographs'
     ),
+    medium: {
+      type: 'string',
+      enum: MEDIUMS,
+      description:
+        'visual medium for the whole film: photo for real subjects and photographic styles; cartoon for flat 2D drawn styles; world for 2D characters in a lit 3D world'
+    },
     transition: {
       type: 'string',
       enum: TRANSITIONS,
       description:
-        'how scenes hand over, for the whole film: cut; dissolve; push (upwards); wipe; slide (sideways, for a story moving on); zoom (through the picture, for going deeper); iris (a closing circle, for cartoons)'
+        'default transition between scenes: cut (default); dissolve; push (upwards); wipe; slide (sideways, for a story moving on); zoom (through the picture, for going deeper); iris (a closing circle, for cartoons)'
     },
     mood: string('the emotional direction of the film, one or two sentences'),
     images: list(
@@ -237,13 +263,19 @@ const MUSIC_PLAN_SCHEMA = {
           type: 'string',
           enum: ['search', 'generate', 'user'],
           description:
-            'user for a photo the user supplied (given key, empty query and prompt); search or generate otherwise; on illustration-only channels use only "generate". May be empty: draw everything in code.'
+            'user for a photo the user supplied (given key, empty query and prompt); search (photo medium only) or generate otherwise; on illustration-only channels use only "generate". May be empty: draw everything in code.'
         },
-        query: string('image search words naming the exact subject; still required on illustration-only channels but never searched'),
+        query: string(
+          'image search words naming the exact subject; still required on illustration-only, cartoon and world films even though never searched'
+        ),
         prompt: string(
           'prompt for the image generator; no text/logos/watermarks. On illustration-only channels: 2D flat cel-shaded cartoon with thick dark ink outline #1C1B1A'
         ),
-        shows: string('what the viewer should recognise')
+        shows: string('what the viewer should recognise'),
+        people: {
+          type: 'boolean',
+          description: 'whether the picture shows people; must be false for generated pictures in cartoon and world films'
+        }
       }),
       'optional pictures; empty when everything is drawn in code'
     ),
@@ -257,6 +289,7 @@ const MUSIC_PLAN_SCHEMA = {
           motion: string('what moves and how it lands on the beat'),
           onScreen: list({ type: 'string' }, '0 to 3 very short labels; may be empty; never repeat the same label in a scene'),
           images: list({ type: 'string' }, 'keys of the photos shown; may be empty'),
+          transition: { type: 'string', enum: TRANSITIONS, description: 'how this scene comes in; omit to use the film transition' },
           characterExpression: string('character expression: idle, shocked, confused, smug, explaining, talking, or none when absent'),
           characterPose: { type: 'string', enum: CHARACTER_POSES, description: 'pose for a rig character; defaults to standing' }
         },
@@ -274,7 +307,7 @@ const MUSIC_PLAN_SCHEMA = {
       description: 'revisions only: parts to draw again although their plan entry stays the same'
     }
   },
-  required: ['look', 'transition', 'mood', 'images', 'scenes']
+  required: ['look', 'medium', 'transition', 'mood', 'images', 'scenes']
 };
 
 /** Music shorts have no narration; their plan is checked against the beat total and photo rules. */

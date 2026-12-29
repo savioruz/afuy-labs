@@ -28,6 +28,20 @@ function difference(a, b) {
 }
 
 const litShare = (thumb) => thumb.filter((luma) => luma > 40).length / thumb.length;
+
+/** Largest share of thumbnail cells that fall within a single 16-luma band. */
+function flatShare(thumb) {
+  const counts = new Array(256).fill(0);
+  for (const luma of thumb) counts[Math.max(0, Math.min(255, Math.round(luma)))] += 1;
+  let windowSum = 0;
+  for (let i = 0; i < 16; i += 1) windowSum += counts[i];
+  let best = windowSum;
+  for (let i = 16; i < 256; i += 1) {
+    windowSum += counts[i] - counts[i - 16];
+    if (windowSum > best) best = windowSum;
+  }
+  return best / thumb.length;
+}
 const area = (box) => Math.max(0, box.x1 - box.x0) * Math.max(0, box.y1 - box.y0);
 const overlap = (a, b) => ({ x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) });
 
@@ -47,10 +61,10 @@ function settled(sample, previous) {
 /**
  * @param {{loaded: boolean, hasDraw: boolean, dur: number, images: string[], facts: {value: string, unit: string, at: number, end: number}[]}} scene
  * @param {{t: number, error?: string, texts: any[], photos: any[], thumb: number[], bare: number[]}[]} samples
- * @param {{H: number, opening: boolean}} film
+ * @param {{H: number, opening: boolean, medium?: 'photo' | 'cartoon' | 'world'}} film
  * @returns {Problem[]}
  */
-export function inspectScene(scene, samples, { H, opening }) {
+export function inspectScene(scene, samples, { H, opening, medium = 'photo' }) {
   if (!scene.hasDraw) return [must('the file must export function draw(s)')];
   const crash = samples.find((sample) => sample.error);
   if (crash) return [must(`draw() throws at t=${seconds(crash.t)}: ${crash.error}`)];
@@ -73,17 +87,18 @@ export function inspectScene(scene, samples, { H, opening }) {
     problems.push(opening ? must(text) : should(text));
   }
 
+  const openingPhoto = opening && medium === 'photo';
   for (const [index, key] of scene.images.entries()) {
-    const needed = opening && index === 0 ? OPENING_SHARE : PHOTO_SHARE;
-    const frames = opening && index === 0 ? samples.filter((sample) => sample.t <= 1) : samples;
+    const needed = openingPhoto && index === 0 ? OPENING_SHARE : PHOTO_SHARE;
+    const frames = openingPhoto && index === 0 ? samples.filter((sample) => sample.t <= 1) : samples;
     const best = Math.max(
       0,
       ...frames.flatMap((sample) => sample.photos.filter((photo) => photo.key === key).map((photo) => coverage(photo, H)))
     );
-    if (best >= needed) continue;
+    if (Math.round(best * 100) >= Math.round(needed * 100)) continue;
     problems.push(
       must(
-        opening && index === 0
+        openingPhoto && index === 0
           ? `the film must open on photo "${key}": s.photo("${key}", …) has to cover at least ${percent(OPENING_SHARE)} of the frame within the first second (now ${percent(best)}); crop it with fit "cover" and choose the visible part with focus`
           : `photo "${key}" belongs to this scene but is never shown at a useful size (at least ${percent(PHOTO_SHARE)} of the frame, now ${percent(best)})`
       )
@@ -146,6 +161,23 @@ export function inspectScene(scene, samples, { H, opening }) {
         `nothing moves for ${seconds(longest.length)} from t=${seconds(longest.from)}; add a slow camera move or a new beat timed to the narration`
       )
     );
+
+  if (medium !== 'photo') {
+    if (settledFrames.length >= 2) {
+      const change = difference(settledFrames[0].thumb, settledFrames.at(-1).thumb);
+      if (change < 0.15)
+        problems.push(
+          should(
+            `the camera or picture hardly changes over the scene (only ${percent(change)} of the frame differs between start and end); pan, dolly or orbit the camera or animate the background`
+          )
+        );
+    }
+    const flat = Math.max(0, ...settledFrames.map((sample) => flatShare(sample.thumb)));
+    if (flat > 0.7)
+      problems.push(
+        should(`the frame is too uniform (${percent(flat)} is one flat tone); add varied lighting, props, ground detail or contrast`)
+      );
+  }
   return problems;
 }
 

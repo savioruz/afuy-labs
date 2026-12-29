@@ -27,7 +27,11 @@ test('muxWindows uses real ffmpeg and cleans up failures and cancelled children'
   const silence = path.join(dir, 'silent audio.wav');
   const out = path.join(dir, 'finished film.mp4');
   const args = { video, mix: tone, out, fps: 25, grain: 0 };
-  const noParts = () => assert.deepEqual(readdirSync(dir).filter((name) => name.includes('.part')), []);
+  const noParts = () =>
+    assert.deepEqual(
+      readdirSync(dir).filter((name) => name.includes('.part')),
+      []
+    );
   try {
     ffmpeg(['-y', '-f', 'lavfi', '-i', 'color=c=blue:s=64x64:r=25:d=0.8', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', video]);
     ffmpeg(['-y', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=0.8', '-c:a', 'pcm_s16le', tone]);
@@ -36,7 +40,9 @@ test('muxWindows uses real ffmpeg and cleans up failures and cancelled children'
     await t.test('writes a playable film with audible tone using paths with spaces', async () => {
       const result = await muxWindows(args);
       assert.equal(result.code, 0, result.out);
-      const streams = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'json', out], { encoding: 'utf8' }));
+      const streams = JSON.parse(
+        execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'json', out], { encoding: 'utf8' })
+      );
       assert.deepEqual(streams.streams.map((stream: { codec_type: string }) => stream.codec_type).sort(), ['audio', 'video']);
       ffmpeg(['-i', out, '-map', '0:v:0', '-f', 'null', '-']);
       assert.ok(peak(out) > 500, 'tone must remain audible');
@@ -82,7 +88,11 @@ test('muxWindows uses real ffmpeg and cleans up failures and cancelled children'
               pid = candidate;
               abort = true;
               clearInterval(poll);
-              resume = setTimeout(() => { try { process.kill(candidate, 'SIGCONT'); } catch {} }, 1200);
+              resume = setTimeout(() => {
+                try {
+                  process.kill(candidate, 'SIGCONT');
+                } catch {}
+              }, 1200);
             } catch {}
             break;
           }
@@ -93,12 +103,19 @@ test('muxWindows uses real ffmpeg and cleans up failures and cancelled children'
         assert.ok(pid, 'a running ffmpeg or ffprobe child must be observed');
         assert.notEqual(result.code, 0, 'cancellation must fail the mux');
         const childPid = pid;
-        assert.throws(() => process.kill(childPid, 0), (error: NodeJS.ErrnoException) => error.code === 'ESRCH');
+        assert.throws(
+          () => process.kill(childPid, 0),
+          (error: NodeJS.ErrnoException) => error.code === 'ESRCH'
+        );
         noParts();
       } finally {
         clearInterval(poll);
         clearTimeout(resume);
-        if (pid) { try { process.kill(pid, 'SIGCONT'); } catch {} }
+        if (pid) {
+          try {
+            process.kill(pid, 'SIGCONT');
+          } catch {}
+        }
       }
     });
   } finally {

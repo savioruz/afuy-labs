@@ -11,6 +11,7 @@ import { clientFor } from '../llm/service.ts';
 import type { Timeline } from '../timeline/model.ts';
 import { writeTiming } from '../timeline/service.ts';
 import { runAgent } from './agent.ts';
+import { reviewSceneStills } from './director.ts';
 import type { AuthorState, MusicAuthorInput, MusicPlan, MusicScene, Problem, Redraw } from './model.ts';
 import { musicPlannerSystem, musicPlannerTask, musicSceneSystem, musicSceneTask } from './prompt.ts';
 import {
@@ -185,7 +186,10 @@ async function drawMusicScenes(studio: MusicStudio, scenes: MusicScene[], known:
     const started = Date.now();
     try {
       if (!windows.some((item) => item.id === scene.id)) throw new AppError('errors.authoring.sceneNoWindow');
-      await drawMusicScene(studio, system, scene, input.song.unitS, known[scene.id] ?? []);
+      const earlier = studio.plan.scenes.indexOf(scene);
+      const previousId = earlier > 0 ? studio.plan.scenes[earlier - 1].id : null;
+      const previous = previousId ? { id: previousId, window: windows.find((item) => item.id === previousId)! } : null;
+      await drawMusicScene(studio, system, scene, input.song.unitS, known[scene.id] ?? [], previous);
       state.scenes = [...new Set([...state.scenes, scene.id])];
       saveState(input.projectDir, state);
       input.log(t('logs.authoring.sceneDone', { id: scene.id, seconds: ((Date.now() - started) / 1000).toFixed(0) }));
@@ -201,12 +205,22 @@ async function drawMusicScenes(studio: MusicStudio, scenes: MusicScene[], known:
     throw new AppError('errors.authoring.scenesFailed', { failed: failed.length, total: scenes.length, reason: failed[0] });
 }
 
-async function drawMusicScene(studio: MusicStudio, system: string, scene: MusicScene, unitS: number, known: Problem[]) {
+async function drawMusicScene(
+  studio: MusicStudio,
+  system: string,
+  scene: MusicScene,
+  unitS: number,
+  known: Problem[],
+  previous: { id: string; window: { start: number; end: number } } | null
+) {
   const { input, client, plan, images, note } = studio;
   const { projectDir, size, log, shouldAbort } = input;
   const file = sceneFile(scene.id);
   const bpm = input.song.sync ? input.song.bpm : null;
+  const windows = sceneWindows(plan, unitS);
+  const window = windows.find((item) => item.id === scene.id)!;
   let problems: Problem[] | null = null;
+  let reviewed = false;
   for (const attempt of [1, 2]) {
     const finished = await runAgent({
       name: attempt === 1 ? scene.id : `${scene.id} #2`,
@@ -233,7 +247,28 @@ async function drawMusicScene(studio: MusicStudio, system: string, scene: MusicS
       log,
       shouldAbort
     });
-    if (finished || usable(problems)) return;
+    if (!(finished || usable(problems))) continue;
+    if (attempt === 1 && !reviewed) {
+      reviewed = true;
+      const findings = await reviewSceneStills({
+        projectDir,
+        size,
+        client,
+        log,
+        shouldAbort,
+        plan,
+        medium: plan.medium ?? 'photo',
+        scene,
+        narration: '',
+        window,
+        previous
+      });
+      if (findings.length) {
+        problems = [...(problems ?? []), ...findings.map((text) => ({ fatal: false, text }))];
+        continue;
+      }
+    }
+    return;
   }
   throwNotDrawable(scene.id, problems);
 }

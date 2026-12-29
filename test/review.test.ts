@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { LlmClient, Message, Reply, ToolSpec } from '../src/internal/modules/llm/model.ts';
+import { normaliseReview } from '../src/internal/modules/review/dto.ts';
+import { reviewScene } from '../src/internal/modules/review/service.ts';
+import { AppError } from '../src/internal/shared/errors.ts';
+
+const assignment = {
+  id: 's1',
+  picture: 'hero stands on a wooden pier',
+  motion: 'hero waves and camera pushes in',
+  onScreen: ['Pier'],
+  narration: 'Morning on the pier.'
+};
+
+function fakeClient(handler: (system: string, messages: Message[], tools?: ToolSpec[]) => Promise<Reply> | Reply): LlmClient {
+  return {
+    send(system, messages, tools) {
+      return Promise.resolve(handler(system, messages, tools));
+    }
+  };
+}
+
+test('normaliseReview handles pass, fix caps, blank dropping and malformed payloads', () => {
+  assert.deepEqual(normaliseReview({ verdict: 'pass', problems: [{ where: 'top', what: 'ignored', fix: 'ignored' }] }), {
+    status: 'ok',
+    problems: []
+  });
+
+  assert.deepEqual(
+    normaliseReview({
+      verdict: 'fix',
+      problems: [
+        { where: '  ', what: '', fix: '' },
+        { where: 'center', what: 'hero too small', fix: 'set height to 1.9' },
+        { where: 'bottom', what: 'hand in caption band', fix: 'raise hero y by 0.2' },
+        { where: 'left', what: 'missing shadow', fix: 'enable shadow: true' },
+        { where: 'top', what: 'text clipped', fix: 'reduce font size' },
+        { where: 'right', what: 'extra 5th item', fix: 'should be dropped' }
+      ]
+    }),
+    {
+      status: 'problems',
+      problems: [
+        'center: hero too small — set height to 1.9',
+        'bottom: hand in caption band — raise hero y by 0.2',
+        'left: missing shadow — enable shadow: true',
+        'top: text clipped — reduce font size'
+      ]
+    }
+  );
+
+  assert.deepEqual(normaliseReview({ verdict: 'fix', problems: [{ where: 'top', what: ' ', fix: ' ' }] }), {
+    status: 'ok',
+    problems: []
+  });
+
+  assert.equal(normaliseReview({ verdict: 'maybe', problems: [] }), null);
+  assert.equal(normaliseReview({ verdict: 'fix', problems: 'not-an-array' }), null);
+});
+
+test('reviewScene sends stills and previous as images and returns normalised problems', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'review-test-'));
+  try {
+    const f1 = join(dir, 's1-0.jpg');
+    const f2 = join(dir, 's1-1.jpg');
+    const f3 = join(dir, 's1-2.jpg');
+    const prev = join(dir, 's0-end.jpg');
+    await Promise.all([writeFile(f1, 'img-1'), writeFile(f2, 'img-2'), writeFile(f3, 'img-3'), writeFile(prev, 'img-prev')]);
+
+    const seen: { messages: Message[]; tools?: ToolSpec[] }[] = [];
+    const logs: string[] = [];
+    const client = fakeClient((_system, messages, tools) => {
+      seen.push({ messages, tools });
+      return {
+        text: '',
+        calls: [
+          {
+            id: 'c1',
+            name: 'submit_review',
+            input: {
+              verdict: 'fix',
+              problems: [{ where: 'center', what: 'figure too small', fix: 'move camera closer' }]
+            }
+          }
+        ],
+        truncated: false,
+        usage: { in: 10, out: 5 }
+      };
+    });
+
+    const result = await reviewScene({
+      client,
+      stills: [
+        { t: 0.2, file: f1 },
+        { t: 1.0, file: f2 },
+        { t: 1.8, file: f3 }
+      ],
+      previous: { t: 2.0, file: prev },
+      assignment,
+      look: 'warm morning light',
+      medium: 'world',
+      log: (line) => logs.push(line)
+    });
+
+    assert.deepEqual(result, {
+      status: 'problems',
+      problems: ['center: figure too small — move camera closer']
+    });
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].tools?.length, 1);
+    assert.equal(seen[0].tools?.[0].name, 'submit_review');
+    const userMsg = seen[0].messages[0];
+    assert.equal(userMsg.role, 'user');
+    assert.deepEqual(userMsg.images, [
+      { mediaType: 'image/jpeg', base64: Buffer.from('img-1').toString('base64') },
+      { mediaType: 'image/jpeg', base64: Buffer.from('img-2').toString('base64') },
+      { mediaType: 'image/jpeg', base64: Buffer.from('img-3').toString('base64') },
+      { mediaType: 'image/jpeg', base64: Buffer.from('img-prev').toString('base64') }
+    ]);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0], /s1/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('reviewScene returns skipped on no tool call, malformed reply or provider error', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'review-skip-'));
+  try {
+    const f1 = join(dir, 's1-0.jpg');
+    await writeFile(f1, 'img-1');
+    const stills = [{ t: 0.5, file: f1 }];
+
+    const cases: LlmClient[] = [
+      fakeClient(() => ({ text: 'looks fine', calls: [], truncated: false, usage: { in: 1, out: 1 } })),
+      fakeClient(() => ({
+        text: '',
+        calls: [{ id: 'c1', name: 'submit_review', input: { verdict: 'bad' } }],
+        truncated: false,
+        usage: { in: 1, out: 1 }
+      })),
+      fakeClient(() => {
+        throw new Error('provider does not support images');
+      })
+    ];
+
+    for (const client of cases) {
+      const logs: string[] = [];
+      const result = await reviewScene({
+        client,
+        stills,
+        previous: null,
+        assignment,
+        look: 'warm',
+        medium: 'cartoon',
+        log: (line) => logs.push(line)
+      });
+      assert.deepEqual(result, { status: 'skipped', problems: [] });
+      assert.equal(logs.length, 1);
+      assert.match(logs[0], /s1/);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('reviewScene rethrows job cancellation', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'review-cancel-'));
+  try {
+    const f1 = join(dir, 's1-0.jpg');
+    await writeFile(f1, 'img-1');
+    const client = fakeClient(() => {
+      throw new AppError('errors.llm.cancelled');
+    });
+
+    await assert.rejects(
+      reviewScene({
+        client,
+        stills: [{ t: 0.5, file: f1 }],
+        previous: null,
+        assignment,
+        look: 'warm',
+        medium: 'photo',
+        log: () => {}
+      }),
+      (error: unknown) => error instanceof AppError && error.key === 'errors.llm.cancelled'
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

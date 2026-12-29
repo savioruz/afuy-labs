@@ -25,7 +25,8 @@ for (const [name, text] of Object.entries(cases)) {
   test(`caption: ${name} stays whole and inside the frame`, () => {
     const layout = layoutCue(text, options);
     assert.equal(wordsOf(layout).join(' '), text);
-    for (const row of layout.rows) assert.ok(row.width <= options.maxWidth, `row ${row.width.toFixed(0)} px > ${options.maxWidth.toFixed(0)} px`);
+    for (const row of layout.rows)
+      assert.ok(row.width <= options.maxWidth, `row ${row.width.toFixed(0)} px > ${options.maxWidth.toFixed(0)} px`);
   });
 }
 
@@ -36,7 +37,8 @@ test('caption: a number and its unit never split across rows', () => {
 });
 
 test('every word of a long line reaches the screen, in cues of at most two rows', () => {
-  const text = 'Perekaman ini terjadi di wilayah gunung Merapi, ketika kubah lava setinggi 2.930 m runtuh dan awan panas meluncur sejauh 7 km ke arah barat daya.';
+  const text =
+    'Perekaman ini terjadi di wilayah gunung Merapi, ketika kubah lava setinggi 2.930 m runtuh dan awan panas meluncur sejauh 7 km ke arah barat daya.';
   const cues = buildCues([{ id: 'l1', text, start: 1, end: 11, pauses: [[4.1, 4.4]] }]);
   assert.equal(cues.map((cue) => cue.text).join(' '), text);
   assert.ok(cues.every((cue) => cue.text.length <= 58));

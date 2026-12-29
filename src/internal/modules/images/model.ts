@@ -12,6 +12,8 @@ export interface ImageRequest {
   prompt: string;
   /** What the viewer should recognise in it. */
   shows: string;
+  /** Whether the picture shows people; generated pictures in cartoon and world films must set this to false. */
+  people?: boolean;
 }
 
 /** A picture stored in the project. */

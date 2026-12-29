@@ -15,7 +15,11 @@ function videoForm(extra: [string, string | File][] = []): FormData {
 }
 const parse = (form: FormData) => parseCreateVideo(readVideoForm(form), form);
 const png = (bytes = 1000, name = 'foto.png') => new File([new Uint8Array(bytes)], name, { type: 'image/png' });
-const failsWith = (form: FormData, key: string) => assert.throws(() => parse(form), (error: unknown) => error instanceof AppError && error.key === key);
+const failsWith = (form: FormData, key: string) =>
+  assert.throws(
+    () => parse(form),
+    (error: unknown) => error instanceof AppError && error.key === key
+  );
 
 test('photo rows line up by row id: upload wins over link, empty rows are skipped', () => {
   const input = parse(

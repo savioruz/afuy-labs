@@ -43,7 +43,11 @@ async function exerciseRenderer() {
   s.figure(540, 1500, 800, { action: 'walk', t: s.twos(s.t), shirt: '#ff00ff' });
 }\n`
   );
-  writeProjectFile(project, 'src/scenes/after.js', "export function draw(s) { s.g.fillStyle = '#222222'; s.g.fillRect(0, 0, s.W, s.H); }\n");
+  writeProjectFile(
+    project,
+    'src/scenes/after.js',
+    "export function draw(s) { s.g.fillStyle = '#222222'; s.g.fillRect(0, 0, s.W, s.H); }\n"
+  );
   const scenes = ['kit', 'after'].map((id) => ({ id, beats: 1, beat: 'b', picture: 'p', motion: 'm', onScreen: [], images: [] }));
   writeTiming(project, { duration: 4, lines: [] }, { bpm: 30, unitS: 2 });
   writeCaptions(project, []);
@@ -68,7 +72,10 @@ async function exerciseRenderer() {
         if (transition === 'cut') assert.deepEqual(middle, settled);
         else assert.notDeepEqual(middle, settled, `${transition} is visible halfway`);
         // Every frame is opaque: a gap at an edge would flash in the film.
-        assert.ok(middle.every((value, index) => index % 4 !== 3 || value === 255), `${transition} leaves no gap`);
+        assert.ok(
+          middle.every((value, index) => index % 4 !== 3 || value === 255),
+          `${transition} leaves no gap`
+        );
 
         if (transition === 'cut') {
           const count = (data: number[], match: (r: number, g: number, b: number) => boolean) => {
@@ -90,6 +97,41 @@ async function exerciseRenderer() {
       } finally {
         await browser.close();
       }
+    }
+
+    writeProjectFile(
+      project,
+      'src/scenes/third.js',
+      "export function draw(s) { s.g.fillStyle = '#00aa88'; s.g.fillRect(0, 0, s.W, s.H); }\n"
+    );
+    const mixed = [
+      { id: 'kit', beats: 1, beat: 'b', picture: 'p', motion: 'm', onScreen: [], images: [] },
+      { id: 'after', beats: 1, transition: 'wipe' as const, beat: 'b', picture: 'p', motion: 'm', onScreen: [], images: [] },
+      { id: 'third', beats: 1, transition: 'iris' as const, beat: 'b', picture: 'p', motion: 'm', onScreen: [], images: [] }
+    ];
+    writeTiming(project, { duration: 6, lines: [] }, { bpm: 30, unitS: 2 });
+    const mixedPlan: MusicPlan = { look: 'look', transition: 'cut', mood: 'mood', images: [], scenes: mixed, sources: [] };
+    writeMusicStage(project, mixedPlan, mixed, [], null, false, null);
+    const { browser, page } = await openDemo(project, { w: 270, h: 480, gl: false });
+    try {
+      const frame = (time: number) =>
+        page.evaluate((t: number) => {
+          (window as unknown as Window & { render: (time: number) => void }).render(t);
+          const canvas = document.querySelector('canvas') as HTMLCanvasElement;
+          return Array.from(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data);
+        }, time) as Promise<number[]>;
+      const at = (data: number[], x: number, y: number) => data.slice((y * 270 + x) * 4, (y * 270 + x) * 4 + 3);
+      const wipeMid = await frame(2.2);
+      const wipeSettled = await frame(2.6);
+      assert.notDeepEqual(wipeMid, wipeSettled, 'per-scene wipe transition is active');
+      assert.deepEqual(at(wipeSettled, 135, 240), [34, 34, 34]);
+      const irisMid = await frame(4.2);
+      const irisSettled = await frame(4.6);
+      assert.notDeepEqual(irisMid, irisSettled, 'per-scene iris transition is active');
+      assert.deepEqual(at(irisMid, 5, 5), [0, 0, 0], 'iris transition fills corners with ink');
+      assert.deepEqual(at(irisSettled, 135, 240), [0, 170, 136]);
+    } finally {
+      await browser.close();
     }
   } finally {
     closeServer();

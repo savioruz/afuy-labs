@@ -17,7 +17,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../../src/internal/shared/config.ts';
 
-const listen = (server: Server) => new Promise<string>((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)));
+const listen = (server: Server) =>
+  new Promise<string>((resolve) =>
+    server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`))
+  );
 
 const serpCalls: { engine: string | null; q: string | null; chart: string | null }[] = [];
 const discover = (videoDescription: string, musicTitle: string, musicId: string, tags: string[]) => ({
@@ -54,13 +57,29 @@ const serpServer = createServer((req, res) => {
   const chart = url.searchParams.get('chart');
   serpCalls.push({ engine, q, chart });
   let body: unknown = { error: 'unexpected request' };
-  if (engine === 'tiktok_discover' && q === 'tiktok trends') body = discover('Drag bike 201 meter #otomotif', 'Lagu Tren', 'm1', ['otomotif']);
-  else if (engine === 'tiktok_discover' && q === 'modifikasi motor') body = discover('Modifikasi motor custom #otomotif', 'Lagu Motor', 'm2', ['otomotif']);
+  if (engine === 'tiktok_discover' && q === 'tiktok trends')
+    body = discover('Drag bike 201 meter #otomotif', 'Lagu Tren', 'm1', ['otomotif']);
+  else if (engine === 'tiktok_discover' && q === 'modifikasi motor')
+    body = discover('Modifikasi motor custom #otomotif', 'Lagu Motor', 'm2', ['otomotif']);
   else if (engine === 'youtube_charts' && chart === 'shorts_songs') {
     body = {
       chart_results: [
-        { position: 1, title: 'Shorts Song A', artists: [{ name: 'Singer A' }], views: 12000, video_id: 'v1', link: 'https://www.youtube.com/watch?v=v1' },
-        { position: 2, title: 'Shorts Song B', artists: [{ name: 'Singer B' }], views: 8000, video_id: 'v2', link: 'https://www.youtube.com/watch?v=v2' }
+        {
+          position: 1,
+          title: 'Shorts Song A',
+          artists: [{ name: 'Singer A' }],
+          views: 12000,
+          video_id: 'v1',
+          link: 'https://www.youtube.com/watch?v=v1'
+        },
+        {
+          position: 2,
+          title: 'Shorts Song B',
+          artists: [{ name: 'Singer B' }],
+          views: 8000,
+          video_id: 'v2',
+          link: 'https://www.youtube.com/watch?v=v2'
+        }
       ]
     };
   }
@@ -78,7 +97,9 @@ const llmServer = createServer(async (req, res) => {
   const mapping = { items: items.map((item) => ({ id: item.id, nicheId: /motor|drag/i.test(item.text) ? nicheMotorId : null })) };
   res.writeHead(200, { 'content-type': 'text/event-stream' });
   res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(mapping) } }] })}\n\n`);
-  res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 20, completion_tokens: 10 } })}\n\n`);
+  res.write(
+    `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 20, completion_tokens: 10 } })}\n\n`
+  );
   res.write('data: [DONE]\n\n');
   res.end();
 });
@@ -91,19 +112,43 @@ try {
   const llmUrl = await listen(llmServer);
 
   saveSettings({ ...getSettings(), trending_auto: true, trending_hour: 0, trending_region: 'id', serpapi_budget: 250 });
-  nicheMotorId = insertNiche({ name: 'Otomotif', handle: null, description: 'Channel otomotif dan modifikasi motor untuk penonton Indonesia.', audience: null, presetIds: [1], illustration_only: false });
+  nicheMotorId = insertNiche({
+    name: 'Otomotif',
+    handle: null,
+    description: 'Channel otomotif dan modifikasi motor untuk penonton Indonesia.',
+    audience: null,
+    presetIds: [1],
+    illustration_only: false
+  });
   saveTrendKeyword(nicheMotorId, 'modifikasi motor');
-  const nicheEmpty = insertNiche({ name: 'Sains', handle: null, description: 'Channel sains sederhana sehari-hari.', audience: null, presetIds: [1], illustration_only: false });
+  const nicheEmpty = insertNiche({
+    name: 'Sains',
+    handle: null,
+    description: 'Channel sains sederhana sehari-hari.',
+    audience: null,
+    presetIds: [1],
+    illustration_only: false
+  });
   saveTrendKeyword(nicheEmpty, null);
 
   const serpForm = new FormData();
-  serpForm.set('kind', 'web_search'); serpForm.set('protocol', 'serpapi'); serpForm.set('label', 'mock-serp'); serpForm.set('baseUrl', serpUrl); serpForm.set('model', ''); serpForm.set('voice', '');
+  serpForm.set('kind', 'web_search');
+  serpForm.set('protocol', 'serpapi');
+  serpForm.set('label', 'mock-serp');
+  serpForm.set('baseUrl', serpUrl);
+  serpForm.set('model', '');
+  serpForm.set('voice', '');
   const serpId = addProvider(serpForm);
   saveSecret(serpId, 'mock-serp-key');
   saveRoute({ task: 'web_search', provider_id: serpId, fallback_provider_id: null });
 
   const llmForm = new FormData();
-  llmForm.set('kind', 'agent'); llmForm.set('protocol', 'openai'); llmForm.set('label', 'mock-llm'); llmForm.set('baseUrl', `${llmUrl}/v1`); llmForm.set('model', 'mock'); llmForm.set('voice', '');
+  llmForm.set('kind', 'agent');
+  llmForm.set('protocol', 'openai');
+  llmForm.set('label', 'mock-llm');
+  llmForm.set('baseUrl', `${llmUrl}/v1`);
+  llmForm.set('model', 'mock');
+  llmForm.set('voice', '');
   const llmId = addProvider(llmForm);
   saveSecret(llmId, 'mock-llm-key');
   saveRoute({ task: 'agent', provider_id: llmId, fallback_provider_id: null });
@@ -113,7 +158,11 @@ try {
   assert.equal(summary.credits, 3);
   assert.equal(summary.classified, 1, `classified: ${JSON.stringify(summary)}`);
   assert.equal(serpCalls.length, 3);
-  assert.deepEqual(serpCalls.map((c) => `${c.engine}:${c.chart ?? c.q}`).sort(), ['tiktok_discover:modifikasi motor', 'tiktok_discover:tiktok trends', 'youtube_charts:shorts_songs']);
+  assert.deepEqual(serpCalls.map((c) => `${c.engine}:${c.chart ?? c.q}`).sort(), [
+    'tiktok_discover:modifikasi motor',
+    'tiktok_discover:tiktok trends',
+    'youtube_charts:shorts_songs'
+  ]);
   assert.equal(monthCredits(), 3);
   assert.equal(get<{ n: number }>('SELECT COUNT(*) AS n FROM serpapi_calls')?.n, 3);
   assert.equal(llmCalls.length, 1, 'classification uses one model call for the whole list');
@@ -146,13 +195,36 @@ try {
 
   const youtubeSong = listTrends({ date, platform: 'youtube', kind: 'song' })[0];
   assert.ok(youtubeSong);
-  const styleId = Number(run("INSERT INTO styles (slug, name, category, uses, needs) VALUES ('flow-style', 'Flow Style', 'Uji', '[]', '[]')").lastInsertRowid);
+  const styleId = Number(
+    run("INSERT INTO styles (slug, name, category, uses, needs) VALUES ('flow-style', 'Flow Style', 'Uji', '[]', '[]')").lastInsertRowid
+  );
   fs.mkdirSync(path.join(config.dataDir, 'styles', String(styleId), 'v1'), { recursive: true });
-  fs.writeFileSync(path.join(config.dataDir, 'styles', String(styleId), 'v1', 'STYLE.md'), '# Flow Style\n\nA flat, bold vector direction with high-contrast shapes and clean type.\n');
-  run('INSERT INTO style_versions (style_id, version_no, content_ref, content_hash, is_active) VALUES (?, 1, ?, ?, 1)', styleId, `styles/${styleId}/v1/STYLE.md`, 'flow');
+  fs.writeFileSync(
+    path.join(config.dataDir, 'styles', String(styleId), 'v1', 'STYLE.md'),
+    '# Flow Style\n\nA flat, bold vector direction with high-contrast shapes and clean type.\n'
+  );
+  run(
+    'INSERT INTO style_versions (style_id, version_no, content_ref, content_hash, is_active) VALUES (?, 1, ?, ?, 1)',
+    styleId,
+    `styles/${styleId}/v1/STYLE.md`,
+    'flow'
+  );
   const musicVideoId = await createMusicVideo({
-    song: youtubeSong.title, artist: youtubeSong.author ?? 'Artis', topic: 'dari trending', mood: null, duration: 20,
-    styleId, presetId: 1, nicheId: null, syncBeats: false, watermark: false, reviewMode: false, photoSource: 'web', photos: [], sourceLink: youtubeSong.link, file: null
+    song: youtubeSong.title,
+    artist: youtubeSong.author ?? 'Artis',
+    topic: 'dari trending',
+    mood: null,
+    duration: 20,
+    styleId,
+    presetId: 1,
+    nicheId: null,
+    syncBeats: false,
+    watermark: false,
+    reviewMode: false,
+    photoSource: 'web',
+    photos: [],
+    sourceLink: youtubeSong.link,
+    file: null
   });
   const musicVideo = findVideo(musicVideoId);
   const musicSong = findSong(musicVideoId);

@@ -6,8 +6,10 @@ import { CHARS_PER_SECOND } from '../timeline/service.ts';
 import type { Source } from '../videos/model.ts';
 import {
   CHARACTER_POSES,
+  MEDIUMS,
   TRANSITIONS,
   type FilmPlan,
+  type Medium,
   type MusicPlan,
   type MusicScene,
   type PlannedScene,
@@ -67,7 +69,8 @@ export function parsePlan(
     source: image.source === 'generate' ? 'generate' : image.source === 'user' ? 'user' : 'search',
     query: text(image.query),
     prompt: text(image.prompt),
-    shows: text(image.shows)
+    shows: text(image.shows),
+    ...(typeof image.people === 'boolean' ? { people: image.people } : {})
   }));
   const scenes = records(raw.scenes).map((scene): PlannedScene => ({
     id: slug(scene.id),
@@ -77,6 +80,7 @@ export function parsePlan(
     motion: text(scene.motion),
     onScreen: strings(scene.onScreen),
     images: strings(scene.images).map(slug),
+    ...(scene.transition !== undefined ? { transition: text(scene.transition) as Transition } : {}),
     ...(scene.characterExpression !== undefined
       ? { characterExpression: text(scene.characterExpression) as PlannedScene['characterExpression'] }
       : {}),
@@ -85,8 +89,11 @@ export function parsePlan(
   const sources = records(raw.sources)
     .map((source): Source => ({ url: text(source.url), title: text(source.title), claim: text(source.claim) }))
     .filter((source) => /^https?:\/\//.test(source.url));
+  const mediumInvalid = raw.medium !== undefined && !MEDIUMS.includes(raw.medium as Medium);
+  const transitionInvalid = raw.transition !== undefined && !TRANSITIONS.includes(raw.transition as Transition);
   const plan: FilmPlan = {
     look: text(raw.look),
+    medium: MEDIUMS.includes(raw.medium as Medium) ? (raw.medium as Medium) : 'photo',
     transition: TRANSITIONS.includes(raw.transition as Transition) ? (raw.transition as Transition) : 'dissolve',
     narration,
     images,
@@ -97,18 +104,23 @@ export function parsePlan(
   return {
     plan,
     redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) },
-    problems: [...problemsOf(plan, durationS, userKeys, allowWeb, illustrationOnly), ...characterProblems(scenes, characterExpressions)]
+    problems: [
+      ...enumProblems(mediumInvalid, transitionInvalid, scenes),
+      ...problemsOf(plan, durationS, userKeys, allowWeb, illustrationOnly),
+      ...characterProblems(scenes, characterExpressions)
+    ]
   };
 }
 
 function problemsOf(
-  { look, narration, images, scenes }: FilmPlan,
+  { look, medium = 'photo', narration, images, scenes }: FilmPlan,
   durationS: number,
   userKeys: string[],
   allowWeb: boolean,
   illustrationOnly: boolean
 ): string[] {
   const problems: string[] = [];
+  const drawn = medium === 'cartoon' || medium === 'world';
   if (look.length < 40) problems.push('look: describe the art direction in two or more sentences.');
 
   if (!narration.length) problems.push('narration: at least one line is needed.');
@@ -126,7 +138,7 @@ function problemsOf(
     );
   }
 
-  if (!images.length) problems.push('images: the film opens on a picture, so images[0] is required.');
+  if (!drawn && !images.length) problems.push('images: the film opens on a picture, so images[0] is required.');
   if (images.length > MAX_IMAGES) problems.push(`images: at most ${MAX_IMAGES}.`);
   for (const image of images) {
     if (illustrationOnly && image.source !== 'generate') {
@@ -134,6 +146,13 @@ function problemsOf(
         `images "${image.key}": this channel is illustration-only, so every image must use source "generate"; no search, web or user photos are allowed.`
       );
       continue;
+    }
+    if (drawn && image.source === 'search') {
+      problems.push(`images "${image.key}": ${medium} films only allow source "generate" or "user", not "search".`);
+      continue;
+    }
+    if (drawn && image.source === 'generate' && image.people !== false) {
+      problems.push(`images "${image.key}": generated pictures in ${medium} films must set people: false; people are drawn by the stage.`);
     }
     if (image.source === 'user') {
       if (!image.key || !image.shows) problems.push(`images "${image.key}": a photo from the user needs its key and shows.`);
@@ -184,7 +203,8 @@ function problemsOf(
   if (scenes.flatMap((scene) => scene.lines).join('|') !== narration.map((line) => line.id).join('|')) {
     problems.push('scenes: read in order, their lines must be exactly the narration ids in order, each used once.');
   }
-  if (images[0] && scenes[0] && scenes[0].images[0] !== images[0].key)
+  const needOpeningImage = !drawn || userKeys.length > 0;
+  if (needOpeningImage && images[0] && scenes[0] && scenes[0].images[0] !== images[0].key)
     problems.push(`scenes "${scenes[0].id}": the first scene opens on images[0], so its images must start with "${images[0].key}".`);
   for (const image of images) {
     if (!scenes.some((scene) => scene.images.includes(image.key)))
@@ -212,7 +232,8 @@ export function parseMusicPlan(
     source: image.source === 'generate' ? 'generate' : image.source === 'user' ? 'user' : 'search',
     query: text(image.query),
     prompt: text(image.prompt),
-    shows: text(image.shows)
+    shows: text(image.shows),
+    ...(typeof image.people === 'boolean' ? { people: image.people } : {})
   }));
   const scenes = records(raw.scenes).map((scene): MusicScene => ({
     id: slug(scene.id),
@@ -222,6 +243,7 @@ export function parseMusicPlan(
     motion: text(scene.motion),
     onScreen: strings(scene.onScreen).slice(0, 3),
     images: strings(scene.images).map(slug),
+    ...(scene.transition !== undefined ? { transition: text(scene.transition) as Transition } : {}),
     ...(scene.characterExpression !== undefined
       ? { characterExpression: text(scene.characterExpression) as MusicScene['characterExpression'] }
       : {}),
@@ -230,8 +252,11 @@ export function parseMusicPlan(
   const sources = records(raw.sources)
     .map((source): Source => ({ url: text(source.url), title: text(source.title), claim: text(source.claim) }))
     .filter((source) => /^https?:\/\//.test(source.url));
+  const mediumInvalid = raw.medium !== undefined && !MEDIUMS.includes(raw.medium as Medium);
+  const transitionInvalid = raw.transition !== undefined && !TRANSITIONS.includes(raw.transition as Transition);
   const plan: MusicPlan = {
     look: text(raw.look),
+    medium: MEDIUMS.includes(raw.medium as Medium) ? (raw.medium as Medium) : 'photo',
     transition: TRANSITIONS.includes(raw.transition as Transition) ? (raw.transition as Transition) : 'dissolve',
     mood: text(raw.mood),
     images,
@@ -242,18 +267,23 @@ export function parseMusicPlan(
   return {
     plan,
     redraw: { art: changed.art === true, scenes: strings(changed.scenes).map(slug) },
-    problems: [...musicProblems(plan, units, userKeys, allowWeb, illustrationOnly), ...characterProblems(scenes, characterExpressions)]
+    problems: [
+      ...enumProblems(mediumInvalid, transitionInvalid, scenes),
+      ...musicProblems(plan, units, userKeys, allowWeb, illustrationOnly),
+      ...characterProblems(scenes, characterExpressions)
+    ]
   };
 }
 
 function musicProblems(
-  { look, mood, images, scenes }: MusicPlan,
+  { look, medium = 'photo', mood, images, scenes }: MusicPlan,
   units: number,
   userKeys: string[],
   allowWeb: boolean,
   illustrationOnly: boolean
 ): string[] {
   const problems: string[] = [];
+  const drawn = medium === 'cartoon' || medium === 'world';
   if (look.length < 40) problems.push('look: describe the art direction in two or more sentences.');
   if (!mood) problems.push('mood: name the emotional direction of the film in one or two sentences.');
 
@@ -277,6 +307,13 @@ function musicProblems(
         `images "${image.key}": this channel is illustration-only, so every image must use source "generate"; no search, web or user photos are allowed.`
       );
       continue;
+    }
+    if (drawn && image.source === 'search') {
+      problems.push(`images "${image.key}": ${medium} films only allow source "generate" or "user", not "search".`);
+      continue;
+    }
+    if (drawn && image.source === 'generate' && image.people !== false) {
+      problems.push(`images "${image.key}": generated pictures in ${medium} films must set people: false; people are drawn by the stage.`);
     }
     if (image.source === 'user') {
       if (!image.key || !image.shows) problems.push(`images "${image.key}": a photo from the user needs its key and shows.`);
@@ -304,6 +341,18 @@ function musicProblems(
       problems.push(`images "${image.key}": no scene uses it; assign it or remove it.`);
   }
   return [...new Set(problems)];
+}
+
+function enumProblems(mediumInvalid: boolean, transitionInvalid: boolean, scenes: { id: string; transition?: string }[]): string[] {
+  const problems: string[] = [];
+  if (mediumInvalid) problems.push(`medium: must be one of ${MEDIUMS.join(', ')}.`);
+  if (transitionInvalid) problems.push(`transition: must be one of ${TRANSITIONS.join(', ')}.`);
+  for (const scene of scenes) {
+    if (scene.transition !== undefined && !TRANSITIONS.some((item) => item === scene.transition)) {
+      problems.push(`scenes "${scene.id}": transition must be one of ${TRANSITIONS.join(', ')}.`);
+    }
+  }
+  return problems;
 }
 
 function characterProblems(

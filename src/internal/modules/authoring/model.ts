@@ -7,6 +7,9 @@ import type { WebProvider } from '../research/model.ts';
 import type { NarrationLine } from '../timeline/model.ts';
 import type { Source } from '../videos/model.ts';
 
+export const MEDIUMS = ['photo', 'cartoon', 'world'] as const;
+export type Medium = (typeof MEDIUMS)[number];
+
 export const TRANSITIONS = ['cut', 'dissolve', 'push', 'wipe', 'slide', 'zoom', 'iris'] as const;
 export type Transition = (typeof TRANSITIONS)[number];
 
@@ -28,6 +31,8 @@ export interface PlannedScene {
   onScreen: string[];
   /** Keys of the photos it must show. */
   images: string[];
+  /** How this scene comes in; defaults to the film's transition. */
+  transition?: Transition;
   characterExpression?: CharacterExpression | 'none';
   characterPose?: CharacterPose;
 }
@@ -35,6 +40,8 @@ export interface PlannedScene {
 export interface FilmPlan {
   /** Art direction shared by all scenes. */
   look: string;
+  /** Visual medium; missing in an old plan means 'photo'. */
+  medium?: Medium;
   transition: Transition;
   narration: NarrationLine[];
   images: ImageRequest[];
@@ -83,12 +90,16 @@ export interface MusicScene {
   motion: string;
   onScreen: string[];
   images: string[];
+  /** How this scene comes in; defaults to the film's transition. */
+  transition?: Transition;
   characterExpression?: CharacterExpression | 'none';
   characterPose?: CharacterPose;
 }
 
 export interface MusicPlan {
   look: string;
+  /** Visual medium; missing in an old plan means 'photo'. */
+  medium?: Medium;
   transition: Transition;
   /** Mood direction: manual choice or derived from researching the song. */
   mood: string;

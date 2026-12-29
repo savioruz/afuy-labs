@@ -65,8 +65,17 @@ function trace(points: number[][], progress: number, options: Parameters<typeof 
   return { tip, strokes: canvas.strokes };
 }
 
-const corner = [[0, 0], [100, 0], [100, 300]];
-const square = [[0, 0], [100, 0], [100, 100], [0, 100]];
+const corner = [
+  [0, 0],
+  [100, 0],
+  [100, 300]
+];
+const square = [
+  [0, 0],
+  [100, 0],
+  [100, 100],
+  [0, 100]
+];
 
 test('twos holds each drawing and never shows it late', () => {
   let summed = 0;
@@ -160,11 +169,23 @@ test('a trace is measured by length, not by number of points', () => {
 });
 
 test('a smooth trace rounds corners and still passes through every point', () => {
-  const uneven = [[0, 0], [200, 0], [210, 10], [40, 400]];
+  const uneven = [
+    [0, 0],
+    [200, 0],
+    [210, 10],
+    [40, 400]
+  ];
   // Closing the line folds it back by about 150 degrees, so that corner stays the tightest.
-  for (const [closed, limit] of [[false, 0.6], [true, 1.2]] as const) {
+  for (const [closed, limit] of [
+    [false, 0.6],
+    [true, 1.2]
+  ] as const) {
     const drawn = trace(uneven, 1, { closed }).strokes[0].points;
-    for (const [x, y] of uneven) assert.ok(drawn.some((point) => point[0] === x && point[1] === y), `misses ${x},${y}`);
+    for (const [x, y] of uneven)
+      assert.ok(
+        drawn.some((point) => point[0] === x && point[1] === y),
+        `misses ${x},${y}`
+      );
     assert.ok(lengthOf(drawn) > lengthOf(closed ? [...uneven, uneven[0]] : uneven));
     const turns = drawn.slice(2).map((point, i) => {
       const [a, b] = [drawn[i], drawn[i + 1]];
@@ -184,7 +205,15 @@ test('a trace that has not started draws nothing and one past the end stops exac
       assert.deepEqual([tip.x, tip.y], [0, 0]);
     }
     for (const progress of [1, 1.7]) {
-      const { tip, strokes } = trace([[0.1, 0.2], [0.7, 0.3], [33.3, 77.7]], progress, { smooth });
+      const { tip, strokes } = trace(
+        [
+          [0.1, 0.2],
+          [0.7, 0.3],
+          [33.3, 77.7]
+        ],
+        progress,
+        { smooth }
+      );
       assert.ok(tip);
       assert.deepEqual([tip.x, tip.y], [33.3, 77.7]);
       assert.deepEqual(strokes[0].points.at(-1), [33.3, 77.7]);
@@ -209,7 +238,15 @@ test('repeated points change nothing and a line without length is only a place',
   for (const smooth of [true, false]) assert.deepEqual(trace(doubled, 0.6, { smooth }), trace(corner, 0.6, { smooth }));
   for (const closed of [true, false]) {
     for (const progress of [0, 0.5, 1]) {
-      const { tip, strokes } = trace([[5, 6], [5, 6], [5, 6]], progress, { closed, arrow: true });
+      const { tip, strokes } = trace(
+        [
+          [5, 6],
+          [5, 6],
+          [5, 6]
+        ],
+        progress,
+        { closed, arrow: true }
+      );
       assert.deepEqual(tip, { x: 5, y: 6, angle: 0 });
       assert.equal(strokes.length, 0);
     }
@@ -222,7 +259,14 @@ test('fewer than two points are not a line', () => {
 
 test('an arrowhead sits on the tip, points forward and grows with the line', () => {
   const headSize = (width: number) => {
-    const { tip, strokes } = trace([[0, 0], [200, 0]], 0.5, { arrow: true, width, dash: [12, 8] });
+    const { tip, strokes } = trace(
+      [
+        [0, 0],
+        [200, 0]
+      ],
+      0.5,
+      { arrow: true, width, dash: [12, 8] }
+    );
     assert.ok(tip);
     assert.equal(strokes.length, 2);
     assert.deepEqual(strokes[0].dash, [12, 8]);
@@ -244,6 +288,16 @@ test('a trace uses its own style, not the one left on the canvas', () => {
 });
 
 test('coordinates and progress that are not numbers are refused', () => {
-  assert.throws(() => trace([[0, 0], [NaN, 5]], 1), /points\[1\]/);
+  assert.throws(
+    () =>
+      trace(
+        [
+          [0, 0],
+          [NaN, 5]
+        ],
+        1
+      ),
+    /points\[1\]/
+  );
   assert.throws(() => trace(corner, NaN), /progress/);
 });

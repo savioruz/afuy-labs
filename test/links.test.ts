@@ -15,7 +15,11 @@ test('video links are accepted with or without https, channels and other sites r
   assert.equal(yt.url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   assert.equal(parseLink('https://youtu.be/dQw4w9WgXcQ').videoId, 'dQw4w9WgXcQ');
 
-  const fail = (value: string, key: string) => assert.throws(() => parseLink(value), (error: unknown) => error instanceof AppError && error.key === key);
+  const fail = (value: string, key: string) =>
+    assert.throws(
+      () => parseLink(value),
+      (error: unknown) => error instanceof AppError && error.key === key
+    );
   fail('https://www.youtube.com/@channel', 'errors.links.youtubeVideoOnly');
   fail('https://instagram.com/reel/abc', 'errors.links.unsupported');
   fail('', 'errors.links.empty');

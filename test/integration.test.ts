@@ -22,7 +22,12 @@ function runFlow(script: string, timeoutMs = 240_000) {
       STUDIO_LLM_TIMEOUT_MS: '10000',
       STUDIO_LOCALE: 'en'
     };
-    const child = spawnSync(process.execPath, [path.join('test', 'flows', script)], { cwd: root, env, encoding: 'utf8', timeout: timeoutMs });
+    const child = spawnSync(process.execPath, [path.join('test', 'flows', script)], {
+      cwd: root,
+      env,
+      encoding: 'utf8',
+      timeout: timeoutMs
+    });
     const output = `${child.stdout ?? ''}\n${child.stderr ?? ''}`;
     assert.equal(child.status, 0, `${script} failed (status ${child.status}):\n${output.slice(-4000)}`);
     const line = output.split('\n').find((row) => row.startsWith('FLOW_RESULT '));
