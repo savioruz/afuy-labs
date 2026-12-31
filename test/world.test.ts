@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  actorPixelSize,
   mapJointFromBillboard,
   mapReachToBillboard,
   projectPoint,
@@ -60,15 +59,6 @@ test('projectPoint maps world coordinates to design units and checks visibility'
   assert.ok(rolled.y > 960);
 
   assert.throws(() => projectPoint([Number.NaN, 0, 0], camera, 1080, 1920));
-});
-
-test('actorPixelSize clamps billboard resolution between 512 and 1024', () => {
-  const far = actorPixelSize(1.7, 40, 38, 1920);
-  const mid = actorPixelSize(1.7, 6, 38, 1920);
-  const near = actorPixelSize(1.7, 1.5, 38, 1920);
-  assert.equal(far, 512);
-  assert.ok(mid >= 512 && mid <= 1024);
-  assert.equal(near, 1024);
 });
 
 test('billboard reach and joint mapping round-trip in world space', () => {

@@ -121,6 +121,31 @@ export function draw(s) {
       await second.browser.close();
     }
 
+    // The camera moves closer, then holds still: whatever changes after that is the person acting.
+    writeProjectFile(
+      worldProject,
+      'src/scenes/street.js',
+      `export function set(w) {
+  w.light('day');
+  return { actor: w.actor('dancer', { shirt: '#ff00ff' }) };
+}
+export function draw(s) {
+  s.world({ from: [0, 1.2, s.t < 1 ? 12 : 3], at: [0, 1, 0] }, (set) => set.actor.pose({ action: 'walk', t: s.t }));
+}
+`
+    );
+    const acting = await openDemo(worldProject, { w: 1080, h: 1920, gl: true });
+    try {
+      await capture(acting.page, 2.5);
+      assert.notDeepEqual(
+        await capture(acting.page, 3.2),
+        await capture(acting.page, 3.6),
+        'people keep acting after the camera distance changes'
+      );
+    } finally {
+      await acting.browser.close();
+    }
+
     const flat = await openDemo(flatProject, { w: 270, h: 480, gl: false });
     try {
       const resources = (await flat.page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name))) as string[];

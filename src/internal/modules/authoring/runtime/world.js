@@ -5,6 +5,8 @@ const THREE_PATH = '/node_modules/three/build/three.module.js';
 const OUTLINE_INK = '#1c1b1a';
 const SHADOW_SPAN = 24;
 const SHADOW_MAP = 2048;
+/** Fixed for the whole film: a WebGL texture keeps the size of its first upload, so resizing the canvas would freeze the person. */
+const ACTOR_PX = 2048;
 
 export const WORLD_LIGHTS = {
   day: {
@@ -108,11 +110,6 @@ export function projectPoint(point, camera, W, H) {
   const x = (((vx * rx + vy * ry + vz * rz) / (depth * tanHalf * (W / H))) * 0.5 + 0.5) * W;
   const y = (0.5 - ((vx * ux + vy * uy + vz * uz) / (depth * tanHalf)) * 0.5) * H;
   return { x, y, visible: depth < 250 && x >= 0 && x <= W && y >= 0 && y <= H };
-}
-
-export function actorPixelSize(worldHeight, distance, fovDeg, framePxHeight) {
-  const px = (worldHeight / Math.max(0.25, distance * 2 * Math.tan((fovDeg * Math.PI) / 360))) * framePxHeight * 1.5;
-  return Math.round(clamp(px, 512, 1024));
 }
 
 export function mapReachToBillboard(reachWorld, actorPos, actorScale, yaw, figHeight, cx, feetY, figPxHeight) {
@@ -377,7 +374,7 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
       const group = new THREE.Group();
       group.position.set(x, y, z);
       const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 512;
+      canvas.width = canvas.height = ACTOR_PX;
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       const plane = new THREE.Mesh(
@@ -574,14 +571,18 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
             `actor:${planeSize}`
           );
           const worldPos = new THREE.Vector3();
-          const state = { poseOpts: {}, joints: null, yaw: 0, size: 512, figPx: 512 / 1.5, cx: 256, feetY: (512 * 1.4) / 1.5 };
+          const state = {
+            poseOpts: {},
+            joints: null,
+            yaw: 0,
+            size: ACTOR_PX,
+            figPx: ACTOR_PX / 1.5,
+            cx: ACTOR_PX / 2,
+            feetY: (ACTOR_PX * 1.4) / 1.5
+          };
           const paint = () => {
-            if (canvas.width !== state.size) canvas.width = canvas.height = state.size;
             const g = canvas.getContext('2d');
             g.clearRect(0, 0, state.size, state.size);
-            state.figPx = state.size / 1.5;
-            state.cx = state.size / 2;
-            state.feetY = (state.size * 1.4) / 1.5;
             const opts = { ...look, ...state.poseOpts };
             if (Array.isArray(opts.reach)) {
               group.getWorldPosition(worldPos);
@@ -630,9 +631,8 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
           assertFinMap({ 'hero.x': x, 'hero.y': y, 'hero.z': z, 'hero.height': height });
           heroUsed = true;
           const { group, canvas, tex, handle } = makeBillboard(parent, x, y, z, height, height / 2, `hero:${height}`);
-          const state = { poseOpts: { expression: 'neutral', pose: 'standing', t: 0 }, size: 512 };
+          const state = { poseOpts: { expression: 'neutral', pose: 'standing', t: 0 }, size: ACTOR_PX };
           const paint = () => {
-            if (canvas.width !== state.size) canvas.width = canvas.height = state.size;
             const g = canvas.getContext('2d');
             g.clearRect(0, 0, state.size, state.size);
             hero.draw(g, state.size, state.poseOpts);
@@ -689,7 +689,6 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
       actor.group.getWorldPosition(tmpPos);
       const yaw = Math.atan2(camSpec.from[0] - tmpPos.x, camSpec.from[2] - tmpPos.z);
       actor.group.rotation.y = actor.state.yaw = yaw;
-      actor.state.size = actorPixelSize(actor.height * actor.group.scale.y, tmpPos.distanceTo(cam.position), camSpec.fov, pxH);
       if (resetPose) {
         actor.state.poseOpts = actor.isHero ? { expression: 'neutral', pose: 'standing', t: 0 } : {};
         actor.state.joints = null;

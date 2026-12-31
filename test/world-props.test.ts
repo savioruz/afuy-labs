@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { rnd } from '../src/internal/modules/authoring/runtime/kit.js';
 import { buildProp, PROP_NAMES, PROPS } from '../src/internal/modules/authoring/runtime/props.js';
 
 type RecordedCall = {
@@ -87,7 +88,7 @@ type Builder = {
   sign: (x: number, y: number, z: number, w: number, h: number, paint: unknown) => unknown;
   lamp: (x: number, y: number, z: number, opts?: { color?: string; power?: number; reach?: number }) => unknown;
   group: (x: number, y: number, z: number, ry: number, build: (w2: Builder) => void) => unknown;
-  rnd: (seed: number) => number;
+  rnd: (seed: number) => () => number;
 };
 
 function makeFakeBuilder() {
@@ -176,10 +177,7 @@ function makeFakeBuilder() {
         build(child);
         return makeHandle(x, y, z, ry);
       },
-      rnd(seed: number) {
-        const raw = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
-        return raw - Math.floor(raw);
-      }
+      rnd
     };
     return scope;
   }

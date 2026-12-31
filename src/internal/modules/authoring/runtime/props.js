@@ -17,7 +17,7 @@ function tint(hex, delta) {
 }
 
 function rndVal(w, seed, idx) {
-  return w.rnd(seed + idx * 17.31);
+  return w.rnd(seed * 1009 + Math.round(idx * 17.31))();
 }
 
 function pick(w, seed, idx, items) {
@@ -425,11 +425,11 @@ export const PROPS = {
     build(w, options = {}) {
       const asphalt = options.color ?? '#3b424c';
 
-      w.box(0, 0, 0, 4.8, 0.06, 8.0, asphalt, NO_SHADOW);
+      w.box(0, 0, 0, 4.8, 0.012, 8.0, asphalt, NO_SHADOW);
       w.box(-2.55, 0, 0, 0.3, 0.12, 8.0, '#94a3b8');
       w.box(2.55, 0, 0, 0.3, 0.12, 8.0, '#94a3b8');
       for (let i = -3; i <= 3; i += 2) {
-        w.box(0, 0.065, i * 1.0, 0.14, 0.015, 1.1, '#f8fafc', NO_SHADOW);
+        w.box(0, 0.014, i * 1.0, 0.14, 0.01, 1.1, '#f8fafc', NO_SHADOW);
       }
     }
   },
@@ -440,10 +440,10 @@ export const PROPS = {
     build(w, options = {}) {
       const stone = options.color ?? '#cbd5e1';
 
-      w.box(-0.08, 0, 0, 2.22, 0.11, 8.0, stone, NO_SHADOW);
-      w.box(1.1, 0, 0, 0.18, 0.14, 8.0, tint(stone, -24));
+      w.box(-0.08, 0, 0, 2.22, 0.02, 8.0, stone, NO_SHADOW);
+      w.box(1.1, 0, 0, 0.18, 0.05, 8.0, tint(stone, -24));
       for (let i = -3; i <= 3; i++) {
-        w.box(-0.08, 0.115, i * 1.1, 2.15, 0.01, 0.04, tint(stone, -30), NO_SHADOW);
+        w.box(-0.08, 0.022, i * 1.1, 2.15, 0.01, 0.04, tint(stone, -30), NO_SHADOW);
       }
     }
   },
