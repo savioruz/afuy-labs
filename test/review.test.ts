@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { LlmClient, Message, Reply, ToolSpec } from '../src/internal/modules/llm/model.ts';
+import { type Drawing, drawReviewed } from '../src/internal/modules/authoring/director.ts';
+import { readProjectFile, writeProjectFile } from '../src/internal/modules/authoring/repository.ts';
 import { normaliseReview } from '../src/internal/modules/review/dto.ts';
 import { reviewScene } from '../src/internal/modules/review/service.ts';
 import { AppError } from '../src/internal/shared/errors.ts';
@@ -121,8 +123,52 @@ test('reviewScene sends stills and previous as images and returns normalised pro
       { mediaType: 'image/jpeg', base64: Buffer.from('img-3').toString('base64') },
       { mediaType: 'image/jpeg', base64: Buffer.from('img-prev').toString('base64') }
     ]);
-    assert.equal(logs.length, 1);
     assert.match(logs[0], /s1/);
+    assert.match(logs[1], /figure too small — move camera closer/, 'the findings themselves are in the job log');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('drawReviewed looks at every repair and never loses a working scene', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'review-loop-'));
+  const file = 'src/scenes/s1.js';
+  const run = async (reviews: string[][], repair: (round: number) => Drawing, shouldAbort = () => false) => {
+    const seen: string[][] = [];
+    let drawn = 0;
+    let reviewed = 0;
+    await drawReviewed({
+      projectDir: dir,
+      file,
+      id: 's1',
+      known: [],
+      log: () => {},
+      shouldAbort,
+      async draw(_agent, problems) {
+        seen.push(problems.map((problem) => problem.text));
+        drawn += 1;
+        writeProjectFile(dir, file, `version ${drawn}`);
+        return drawn === 1 ? { finished: true, problems: [] } : repair(drawn - 1);
+      },
+      review: async () => reviews[reviewed++] ?? []
+    });
+    return { seen, reviewed, code: readProjectFile(dir, file) };
+  };
+  const done: Drawing = { finished: true, problems: [] };
+  try {
+    assert.deepEqual(await run([[]], () => done), { seen: [[]], reviewed: 1, code: 'version 1' });
+    assert.deepEqual(await run([['a'], []], () => done), { seen: [[], ['a']], reviewed: 2, code: 'version 2' });
+    assert.deepEqual(await run([['a'], ['b'], ['c']], () => done), { seen: [[], ['a'], ['b']], reviewed: 3, code: 'version 3' });
+    const timeout = () => {
+      throw new Error('timeout');
+    };
+    assert.equal((await run([['a']], timeout)).code, 'version 1');
+    const broken: Drawing = { finished: false, problems: [{ fatal: true, text: 'x is not defined' }] };
+    assert.equal((await run([['a'], ['b']], (round) => (round === 1 ? done : broken))).code, 'version 2');
+    await assert.rejects(
+      run([['a']], timeout, () => true),
+      /timeout/
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

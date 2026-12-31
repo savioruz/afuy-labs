@@ -16,6 +16,29 @@ export function creditsStart(lines, duration) {
   return duration - start >= CREDITS_MIN_S ? start : null;
 }
 
+/** Length of the channel end card on a music short, which has no last word to follow. */
+const MUSIC_CREDITS_S = 3.35;
+
+/** @param {number} duration @returns {number} */
+export const musicCreditsStart = (duration) => Math.max(0, duration - MUSIC_CREDITS_S);
+
+/**
+ * Storyboard moments: the opening, every scene once its entrances have settled, and the end card.
+ * The last scene shares its window with the end card, so it is measured up to where the card starts.
+ * @param {{start: number, end: number}[]} windows
+ * @param {number} duration
+ * @param {number | null} creditsFrom
+ * @returns {number[]}
+ */
+export function previewMoments(windows, duration, creditsFrom) {
+  const until = creditsFrom ?? duration;
+  const settled = windows
+    .filter(({ start }) => start < until)
+    .map(({ start, end }) => start + (Math.min(end, until) - start) * 0.65)
+    .filter((t) => t > 1);
+  return [...new Set([0.5, ...settled, ...(creditsFrom === null ? [] : [duration - 0.4])])];
+}
+
 /**
  * Give every scene its window on the film's clock. Windows touch each other: the first
  * starts at 0 and the last ends with the film, so no frame is left without a scene.

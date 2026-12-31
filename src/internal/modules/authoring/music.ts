@@ -11,7 +11,7 @@ import { clientFor } from '../llm/service.ts';
 import type { Timeline } from '../timeline/model.ts';
 import { writeTiming } from '../timeline/service.ts';
 import { runAgent } from './agent.ts';
-import { reviewSceneStills } from './director.ts';
+import { drawReviewed, reviewSceneStills } from './director.ts';
 import type { AuthorState, MusicAuthorInput, MusicPlan, MusicScene, Problem, Redraw } from './model.ts';
 import { musicPlannerSystem, musicPlannerTask, musicSceneSystem, musicSceneTask } from './prompt.ts';
 import {
@@ -26,6 +26,7 @@ import {
   sceneFile,
   writeMusicStage
 } from './repository.ts';
+import { musicCreditsStart } from './runtime/schedule.js';
 import { castImages, drawArt, fetchImages } from './service.ts';
 import { fileTools, researchTools, submitMusicPlanTool } from './tools.ts';
 import { probe } from './validator.ts';
@@ -219,38 +220,44 @@ async function drawMusicScene(
   const bpm = input.song.sync ? input.song.bpm : null;
   const windows = sceneWindows(plan, unitS);
   const window = windows.find((item) => item.id === scene.id)!;
-  let problems: Problem[] | null = null;
-  let reviewed = false;
-  for (const attempt of [1, 2]) {
-    const finished = await runAgent({
-      name: attempt === 1 ? scene.id : `${scene.id} #2`,
-      client,
-      system,
-      task: musicSceneTask({
-        plan,
-        scene,
-        unitS,
-        bpm,
-        images: scene.images.flatMap((key) => images.find((image) => image.key === key) ?? []),
-        current: readProjectFile(projectDir, file),
-        note,
-        problems: problems ?? known,
-        illustrationOnly: Boolean(input.channel?.illustrationOnly)
-      }),
-      tools: fileTools({
-        projectDir,
-        file,
-        check: async () => Object.values(await probe(projectDir, size, { scene: scene.id }, shouldAbort)).flat(),
-        onProblems: (found) => (problems = found)
-      }),
-      maxTurns: SCENE_TURNS,
-      log,
-      shouldAbort
-    });
-    if (!(finished || usable(problems))) continue;
-    if (attempt === 1 && !reviewed) {
-      reviewed = true;
-      const findings = await reviewSceneStills({
+  await drawReviewed({
+    projectDir,
+    file,
+    id: scene.id,
+    known,
+    log,
+    shouldAbort,
+    async draw(agent, problems) {
+      let found: Problem[] | null = null;
+      const finished = await runAgent({
+        name: agent,
+        client,
+        system,
+        task: musicSceneTask({
+          plan,
+          scene,
+          unitS,
+          bpm,
+          images: scene.images.flatMap((key) => images.find((image) => image.key === key) ?? []),
+          current: readProjectFile(projectDir, file),
+          note,
+          problems,
+          illustrationOnly: Boolean(input.channel?.illustrationOnly)
+        }),
+        tools: fileTools({
+          projectDir,
+          file,
+          check: async () => Object.values(await probe(projectDir, size, { scene: scene.id }, shouldAbort)).flat(),
+          onProblems: (problems) => (found = problems)
+        }),
+        maxTurns: SCENE_TURNS,
+        log,
+        shouldAbort
+      });
+      return { finished, problems: found };
+    },
+    review: () =>
+      reviewSceneStills({
         projectDir,
         size,
         client,
@@ -261,22 +268,9 @@ async function drawMusicScene(
         scene,
         narration: '',
         window,
+        contentEnd: input.channel ? musicCreditsStart(input.durationS) : input.durationS,
         previous
-      });
-      if (findings.length) {
-        problems = [...(problems ?? []), ...findings.map((text) => ({ fatal: false, text }))];
-        continue;
-      }
-    }
-    return;
-  }
-  throwNotDrawable(scene.id, problems);
-}
-
-function throwNotDrawable(id: string, problems: Problem[] | null): never {
-  throw new AppError('errors.authoring.notDrawable', {
-    label: t('errors.authoring.sceneLabel', { id }),
-    reason: problems?.find((problem) => problem.fatal)?.text ?? t('errors.authoring.agentNoFile')
+      })
   });
 }
 
@@ -299,5 +293,3 @@ async function checkMusicFilm(studio: MusicStudio) {
   if (broken.length) throw new AppError('errors.authoring.filmNotRenderable', { scene: broken[0][0], reason: broken[0][1][0].text });
   input.log(t('logs.authoring.filmChecked', { n: plan.scenes.length }));
 }
-
-const usable = (problems: Problem[] | null) => problems !== null && !problems.some((problem) => problem.fatal);

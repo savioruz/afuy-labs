@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { parseMusicPlan, parsePlan } from '../src/internal/modules/authoring/dto.ts';
 import { NO_PEOPLE_PROMPT_SUFFIX, sceneSystem } from '../src/internal/modules/authoring/prompt.ts';
 import { inspectScene } from '../src/internal/modules/authoring/runtime/inspect.js';
-import { creditsStart, scheduleScenes } from '../src/internal/modules/authoring/runtime/schedule.js';
+import { creditsStart, previewMoments, scheduleScenes } from '../src/internal/modules/authoring/runtime/schedule.js';
 import { castImages } from '../src/internal/modules/authoring/service.ts';
 import { submitPlanTool } from '../src/internal/modules/authoring/tools.ts';
 import { sourceProblems } from '../src/internal/modules/authoring/validator.ts';
@@ -350,4 +350,14 @@ test('castImages forces an opener only for photo films, and world prompts appear
   );
   assert.ok(worldPrompt.includes('3D WORLD API') && worldPrompt.includes('shophouse') && worldPrompt.includes('cloud-puff'));
   assert.ok(!cartoonPrompt.includes('3D WORLD API'));
+});
+
+test('the storyboard shows the last scene before the end card covers it', () => {
+  const windows = [
+    { start: 0, end: 4 },
+    { start: 4, end: 14 }
+  ];
+  // The end card covers the last scene from second 9.
+  assert.deepEqual(previewMoments(windows, 14, 9), [0.5, 2.6, 7.25, 13.6]);
+  assert.deepEqual(previewMoments(windows, 14, null), [0.5, 2.6, 10.5]);
 });

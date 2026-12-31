@@ -19,7 +19,7 @@ import { imageSize } from '../render/service.ts';
 import type { Timeline } from '../timeline/model.ts';
 import { estimateTimeline, readNarration, tailSeconds, writeTiming } from '../timeline/service.ts';
 import { runAgent } from './agent.ts';
-import { reviewSceneStills } from './director.ts';
+import { assertDrawable, drawReviewed, reviewSceneStills } from './director.ts';
 import type { AuthorInput, AuthorState, FilmPlan, Medium, PlannedScene, Problem, Redraw } from './model.ts';
 import {
   artSystem,
@@ -44,7 +44,7 @@ import {
   sceneFile,
   writeStage
 } from './repository.ts';
-import { scheduleScenes } from './runtime/schedule.js';
+import { creditsStart, scheduleScenes } from './runtime/schedule.js';
 import { fileTools, researchTools, submitPlanTool } from './tools.ts';
 import { probe } from './validator.ts';
 
@@ -312,7 +312,7 @@ export async function drawArt(
     log,
     shouldAbort
   });
-  assertUsable(t('errors.authoring.artLabel'), finished, problems);
+  assertDrawable(t('errors.authoring.artLabel'), { finished, problems });
   state.art = true;
   saveState(projectDir, state);
 }
@@ -356,43 +356,45 @@ async function drawScene(
 ) {
   const { projectDir, size, log, shouldAbort } = input;
   const file = sceneFile(scene.id);
-  let problems: Problem[] | null = null;
-  let reviewed = false;
-  // A second, fresh agent often solves what the first one got stuck on.
-  for (const attempt of [1, 2]) {
-    const finished = await runAgent({
-      name: attempt === 1 ? scene.id : `${scene.id} #2`,
-      client,
-      system,
-      task: sceneTask({
-        plan,
-        scene,
-        window,
-        lines: timeline.lines.filter((line) => scene.lines.includes(line.id)),
-        images: scene.images.flatMap((key) => images.find((image) => image.key === key) ?? []),
-        current: readProjectFile(projectDir, file),
-        note,
-        problems: problems ?? known,
-        illustrationOnly: Boolean(input.channel?.illustrationOnly)
-      }),
-      tools: fileTools({
-        projectDir,
-        file,
-        check: async () => Object.values(await probe(projectDir, size, { scene: scene.id }, shouldAbort)).flat(),
-        onProblems: (found) => (problems = found)
-      }),
-      maxTurns: SCENE_TURNS,
-      log,
-      shouldAbort
-    });
-    if (!(finished || usable(problems))) continue;
-    if (attempt === 1 && !reviewed) {
-      reviewed = true;
-      const spoken = timeline.lines
-        .filter((line) => scene.lines.includes(line.id))
-        .map((line) => line.text)
-        .join(' ');
-      const findings = await reviewSceneStills({
+  const lines = timeline.lines.filter((line) => scene.lines.includes(line.id));
+  await drawReviewed({
+    projectDir,
+    file,
+    id: scene.id,
+    known,
+    log,
+    shouldAbort,
+    async draw(agent, problems) {
+      let found: Problem[] | null = null;
+      const finished = await runAgent({
+        name: agent,
+        client,
+        system,
+        task: sceneTask({
+          plan,
+          scene,
+          window,
+          lines,
+          images: scene.images.flatMap((key) => images.find((image) => image.key === key) ?? []),
+          current: readProjectFile(projectDir, file),
+          note,
+          problems,
+          illustrationOnly: Boolean(input.channel?.illustrationOnly)
+        }),
+        tools: fileTools({
+          projectDir,
+          file,
+          check: async () => Object.values(await probe(projectDir, size, { scene: scene.id }, shouldAbort)).flat(),
+          onProblems: (problems) => (found = problems)
+        }),
+        maxTurns: SCENE_TURNS,
+        log,
+        shouldAbort
+      });
+      return { finished, problems: found };
+    },
+    review: () =>
+      reviewSceneStills({
         projectDir,
         size,
         client,
@@ -401,18 +403,12 @@ async function drawScene(
         plan,
         medium: plan.medium ?? 'photo',
         scene,
-        narration: spoken,
+        narration: lines.map((line) => line.text).join(' '),
         window,
+        contentEnd: (input.channel && creditsStart(timeline.lines, timeline.duration)) ?? timeline.duration,
         previous
-      });
-      if (findings.length) {
-        problems = [...(problems ?? []), ...findings.map((text) => ({ fatal: false, text }))];
-        continue;
-      }
-    }
-    return;
-  }
-  assertUsable(t('errors.authoring.sceneLabel', { id: scene.id }), false, problems);
+      })
+  });
 }
 
 /** Draw the whole film once; scenes that only break together with the others get one repair. */
@@ -434,14 +430,4 @@ async function checkFilm(studio: Studio) {
   }
   if (broken.length) throw new AppError('errors.authoring.filmNotRenderable', { scene: broken[0][0], reason: broken[0][1][0].text });
   input.log(t('logs.authoring.filmChecked', { n: plan.scenes.length }));
-}
-
-const usable = (problems: Problem[] | null) => problems !== null && !problems.some((problem) => problem.fatal);
-
-function assertUsable(label: string, finished: boolean, problems: Problem[] | null) {
-  if (finished || usable(problems)) return;
-  throw new AppError('errors.authoring.notDrawable', {
-    label,
-    reason: problems?.find((problem) => problem.fatal)?.text ?? t('errors.authoring.agentNoFile')
-  });
 }

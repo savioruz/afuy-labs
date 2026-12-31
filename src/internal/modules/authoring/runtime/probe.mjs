@@ -1,4 +1,4 @@
-// Checks a film in the real renderer: node probe.mjs <project> --size WxH [--scene <id> | --art] [--shots <dir>]
+// Checks a film in the real renderer: node probe.mjs <project> --size WxH [--scene <id> | --art] [--shots <dir> --at <s,s,…>]
 // Runs with the lemo-opuscar bundle as working directory. The last line is "PROBE <json>",
 // a map from scene id (or "art") to its problems.
 import fs from 'node:fs';
@@ -7,12 +7,12 @@ import { pathToFileURL } from 'node:url';
 import { inspectArt, inspectScene } from './inspect.js';
 
 const STEP_S = 0.2;
-const SHOT_FRACS = [0.12, 0.5, 0.85];
 const [project, ...args] = process.argv.slice(2);
 const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const [w, h] = flag('--size').split('x').map(Number);
 const scene = flag('--scene');
 const shotsDir = flag('--shots');
+const shotTimes = (flag('--at') ?? '').split(',').filter(Boolean).map(Number);
 const artOnly = args.includes('--art');
 
 function hasSetExport(projectDir, sceneId, isArtOnly) {
@@ -51,8 +51,8 @@ if (artOnly || stage.broken.art) {
       });
       if (shotsDir && scene === item.id && item.hasDraw) {
         fs.mkdirSync(shotsDir, { recursive: true });
-        for (const [shotIndex, frac] of SHOT_FRACS.entries()) {
-          await page.evaluate((t) => window.render(t), item.start + item.dur * frac);
+        for (const [shotIndex, at] of shotTimes.entries()) {
+          await page.evaluate((t) => window.render(t), at);
           await page.screenshot({ path: path.join(shotsDir, `${scene}-${shotIndex + 1}.jpg`), type: 'jpeg', quality: 80 });
         }
       }

@@ -192,6 +192,14 @@ function smoothOutlineGeometry(geom) {
   return clone;
 }
 
+/** True when a painted sheet leaves part of itself see-through; a few soft edge pixels do not count. */
+function seeThrough(g, w, h) {
+  const { data } = g.getImageData(0, 0, w, h);
+  let clear = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 250) clear += 1;
+  return clear > w * h * 0.001;
+}
+
 export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, hero }) {
   const THREE = await import(THREE_PATH);
   const pxW = Math.max(1, Math.round(W * scale));
@@ -210,6 +218,10 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
 
   const [geomCache, outlineGeomCache, matCache, outlineMatCache, scenes] = [new Map(), new Map(), new Map(), new Map(), new Map()];
   const cam = new THREE.PerspectiveCamera(38, W / H, 0.1, 250);
+  const signGeom = (w, h, clear) =>
+    clear
+      ? cachedGeom(`sheet:${w}:${h}`, () => new THREE.PlaneGeometry(w, h).translate(0, 0, 0.02))
+      : cachedGeom(`sign:${w}:${h}`, () => new THREE.BoxGeometry(w, h, 0.04));
   const cachedGeom = (k, fn) => (geomCache.has(k) ? geomCache.get(k) : geomCache.set(k, fn()).get(k));
   const cachedOutline = (k, g) =>
     outlineGeomCache.has(k) ? outlineGeomCache.get(k) : outlineGeomCache.set(k, smoothOutlineGeometry(g)).get(k);
@@ -240,7 +252,9 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
       color,
       gradientMap,
       map,
+      // A glowing picture glows in its own colours; without the map it would wash out to white.
       emissive: glow > 0 ? new THREE.Color(color) : new THREE.Color(0x000000),
+      emissiveMap: glow > 0 ? map : null,
       emissiveIntensity: glow
     });
   }
@@ -296,7 +310,7 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
   function add(id, set) {
     if (typeof set !== 'function') throw new Error(`Scene "${id}" must export set(w) to build a 3D world.`);
     const scene = new THREE.Scene();
-    const [resetList, actors] = [[], []];
+    const [resetList, actors, signs, notes] = [[], [], [], []];
     const groundRef = { mat: null, baseColor: '#7a8f5c' };
     let [lampCount, heroUsed, inSet, inPlace] = [0, false, true, false];
     const sunLight = new THREE.DirectionalLight('#fff8e8', 1.85);
@@ -343,21 +357,29 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
       if (!inSet) throw new Error(`w.${name}() can only be called inside set(w).`);
     };
 
-    function addMesh(parent, x, y, z, geomKey, geom, yOffset, color, options = {}, minDim = 1, paintSize = [256, 256]) {
-      const { rx = 0, ry = 0, rz = 0, outline = true, shadow = true, glow = 0, paint } = options;
+    function addMesh(parent, x, y, z, geomKey, geom, yOffset, color, options = {}, minDim = 1, sheet = null) {
+      const { rx = 0, ry = 0, rz = 0, glow = 0, paint } = options;
+      const clear = Boolean(sheet?.clear);
+      const [outline, shadow] = [!clear && (options.outline ?? true), !clear && (options.shadow ?? true)];
       assertFinMap({ x, y, z, rx, ry, rz, glow });
       const group = new THREE.Group();
       group.position.set(x, y, z);
       group.rotation.set(rx, ry, rz);
-      let map = null;
-      if (typeof paint === 'function') {
+      let map = sheet?.tex ?? null;
+      if (!map && typeof paint === 'function') {
         const c = document.createElement('canvas');
-        [c.width, c.height] = paintSize;
-        paint(c.getContext('2d'), c.width, c.height);
+        c.width = c.height = 256;
+        const g = c.getContext('2d');
+        // Whatever the paint leaves open shows the colour of the body, not black.
+        g.fillStyle = color;
+        g.fillRect(0, 0, 256, 256);
+        paint(g, 256, 256);
         map = new THREE.CanvasTexture(c);
         map.colorSpace = THREE.SRGBColorSpace;
       }
-      const mesh = new THREE.Mesh(geom, toonMat(paint ? '#ffffff' : color, glow, map));
+      const material = toonMat(map ? '#ffffff' : color, glow, map);
+      if (clear) Object.assign(material, { transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(geom, material);
       mesh.position.y = yOffset;
       mesh.castShadow = mesh.receiveShadow = Boolean(shadow);
       group.add(mesh);
@@ -368,6 +390,49 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
       }
       parent.add(group);
       return makeHandle(group, resetList);
+    }
+
+    /** The picture of a sign: painted once in set(w), and drawn over again by handle.paint() for a frame. */
+    function makeSheet(px, ph, paint) {
+      const canvas = document.createElement('canvas');
+      canvas.width = px;
+      canvas.height = ph;
+      const g = canvas.getContext('2d');
+      const sheet = { texts: [], liveTexts: [], live: false, fresh: false };
+      let target = sheet.texts;
+      const fillText = g.fillText.bind(g);
+      g.fillText = (value, ...rest) => {
+        fillText(value, ...rest);
+        if (g.globalAlpha > 0.35) target.push(String(value));
+      };
+      if (typeof paint === 'function') paint(g, px, ph);
+      else {
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, px, ph);
+      }
+      sheet.clear = seeThrough(g, px, ph);
+      sheet.tex = new THREE.CanvasTexture(canvas);
+      sheet.tex.colorSpace = THREE.SRGBColorSpace;
+      let base = null;
+      sheet.restore = () => {
+        g.reset();
+        g.drawImage(base, 0, 0);
+        target = sheet.liveTexts = [];
+        sheet.live = false;
+        sheet.tex.needsUpdate = true;
+      };
+      sheet.draw = (picture) => {
+        if (!base) {
+          base = document.createElement('canvas');
+          base.width = px;
+          base.height = ph;
+          base.getContext('2d').drawImage(canvas, 0, 0);
+        }
+        sheet.restore();
+        picture(g, px, ph);
+        sheet.live = sheet.fresh = true;
+      };
+      return sheet;
     }
 
     function makeBillboard(parent, x, y, z, planeSize, yOffset, key) {
@@ -434,6 +499,11 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
         box(x, y, z, w, h, d, color, opts) {
           guardSet('box');
           assertFinMap({ width: w, height: h, depth: d });
+          // y equal to half the height is the mark of a wall placed by its centre.
+          if (parent === scene && h >= 1 && Math.max(w, d) >= 1 && y > 0.4 && Math.abs(y - h / 2) < 0.02 && !opts?.rx && !opts?.rz)
+            notes.push(
+              `w.box(${x}, ${y}, ${z}, ${w}, ${h}, ${d}, …) floats ${y} m above the ground: y is the BOTTOM of a box, not its centre. Use y = 0 for a wall or a body that stands on the floor`
+            );
           const k = `box:${w}:${h}:${d}`;
           return addMesh(
             parent,
@@ -505,21 +575,20 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
         sign(x, y, z, w, h, paint, opts = {}) {
           guardSet('sign');
           assertFinMap({ 'sign.width': w, 'sign.height': h });
-          const ch = Math.max(128, Math.min(1024, Math.round((512 * h) / Math.max(0.01, w))));
-          const k = `sign:${w}:${h}`;
-          return addMesh(
-            parent,
-            x,
-            y,
-            z,
-            k,
-            cachedGeom(k, () => new THREE.BoxGeometry(w, h, 0.04)),
-            h / 2,
-            '#ffffff',
-            { ...opts, paint },
-            0.22,
-            [512, ch]
-          );
+          const { px = 512 } = opts;
+          assertFinite(px, 'sign.px');
+          const cw = Math.round(clamp(px, 128, 2048));
+          const ch = Math.round(clamp((cw * h) / Math.max(0.01, w), 128, Math.max(1024, cw)));
+          const sheet = makeSheet(cw, ch, paint);
+          signs.push(sheet);
+          const handle = addMesh(parent, x, y, z, `sign:${w}:${h}`, signGeom(w, h, sheet.clear), h / 2, '#ffffff', opts, 0.22, sheet);
+          sheet.handle = handle;
+          handle.paint = (picture) => {
+            if (!inPlace) throw new Error('sign.paint() can only be called inside place().');
+            if (typeof picture !== 'function') throw new Error('sign.paint(draw) needs a function (g, w, h) => { … }.');
+            sheet.draw(picture);
+          };
+          return handle;
         },
         lamp(x, y, z, { color = '#ffd99e', power = 1, reach = 8 } = {}) {
           guardSet('lamp');
@@ -658,6 +727,8 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
       handles,
       resetList,
       actors,
+      signs,
+      notes,
       heroUsed,
       sunLight,
       getLight: () => activeLight,
@@ -695,12 +766,15 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
       } else actor.paint();
     };
     for (const actor of entry.actors) syncActor(actor, true);
+    for (const sheet of entry.signs) sheet.fresh = false;
     entry.setInPlace(true);
     try {
       if (typeof place === 'function') place(entry.handles);
     } finally {
       entry.setInPlace(false);
     }
+    // A frame that does not paint a sign shows its set(w) picture, whichever frame came before.
+    for (const sheet of entry.signs) if (sheet.live && !sheet.fresh) sheet.restore();
     for (const actor of entry.actors) syncActor(actor, false);
     // Snap directional shadow target to texel steps around camera.at to stop shadow swimming.
     const { sun } = entry.getLight();
@@ -723,5 +797,14 @@ export async function createWorlds({ W, H, scale, art, drawFigure, buildProp, he
     g.drawImage(renderer.domElement, 0, 0, W, H);
     return { project: (point) => projectPoint(point, camSpec, W, H) };
   }
-  return { add, render, usesHero: (id) => Boolean(scenes.get(id)?.heroUsed) };
+  return {
+    add,
+    render,
+    usesHero: (id) => Boolean(scenes.get(id)?.heroUsed),
+    /** Texts on the visible signs of the frame drawn last. */
+    texts: (id) =>
+      (scenes.get(id)?.signs ?? []).filter((sheet) => sheet.handle.visible).flatMap((sheet) => [...sheet.texts, ...sheet.liveTexts]),
+    /** Mistakes seen while the set was built. */
+    notes: (id) => scenes.get(id)?.notes ?? []
+  };
 }

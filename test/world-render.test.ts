@@ -146,6 +146,58 @@ export function draw(s) {
       await acting.browser.close();
     }
 
+    // Signs: see-through paint, a glowing picture in its own colour, and a live board.
+    writeProjectFile(
+      worldProject,
+      'src/scenes/street.js',
+      `export function set(w) {
+  w.light('day');
+  w.ground({ color: '#ffffff' });
+  w.box(0, 1.35, -3, 3, 2.7, 0.1, '#ffffff');
+  const fill = (color, x0, x1) => (g, a, b) => { g.fillStyle = color; g.fillRect(a * x0, 0, a * (x1 - x0), b); };
+  w.sign(-0.7, 1, 0, 0.6, 0.6, fill('#ff0000', 0, 0.5), { outline: false });
+  w.sign(0, 1, 0, 0.6, 0.6, fill('#0000ff', 0, 1), { glow: 1, outline: false });
+  return { board: w.sign(0.7, 1, 0, 0.6, 0.6, fill('#ffff00', 0, 1), { outline: false }) };
+}
+export function draw(s) {
+  const view = s.world({ from: [0, 1.3, 7], at: [0, 1.3, 0] }, (set) => {
+    if (s.t < 1) set.board.paint((g, a, b) => { g.fillStyle = '#00ff00'; g.fillRect(0, 0, a, b); g.fillStyle = '#000000'; g.fillText('LIVE', 9, 40); });
+  });
+  window.SPOTS = [[-0.85, 1.3, 0.02], [-0.55, 1.3, 0.02], [0, 1.3, 0.02], [0.7, 1.3, 0.02]].map((p) => view.project(p));
+}
+`
+    );
+    const signs = await openDemo(worldProject, { w: 270, h: 480, gl: true, q: 'probe=1&scene=street' });
+    try {
+      const look = (time: number) =>
+        signs.page.evaluate((t: number) => {
+          const view = window as unknown as Window & { render: (time: number) => void; SPOTS: { x: number; y: number }[] };
+          view.render(t);
+          const canvas = document.querySelector('canvas') as HTMLCanvasElement;
+          const g = canvas.getContext('2d')!;
+          return view.SPOTS.map(({ x, y }) => Array.from(g.getImageData((x / 1080) * 270, (y / 1080) * 270, 1, 1).data.slice(0, 3)));
+        }, time) as Promise<number[][]>;
+      const later = await look(3.5);
+      const [painted, clear, glow, board] = later;
+      assert.ok(painted[0] > 150 && painted[1] < 90, `painted half is red: ${painted}`);
+      assert.ok(Math.min(...clear) > 110, `unpainted half shows what is behind it: ${clear}`);
+      assert.ok(glow[2] > 180 && glow[0] < 90, `a glowing sign keeps its colour: ${glow}`);
+      assert.ok(board[0] > 150 && board[2] < 90, `the board starts yellow: ${board}`);
+      const live = (await look(2.5))[3];
+      assert.ok(live[1] > 150 && live[0] < 90, `the live picture is green: ${live}`);
+      assert.deepEqual(await look(3.5), later, 'a live picture does not leak into other frames');
+      const found = (await signs.page.evaluate(() => {
+        const { PROBE } = window as unknown as {
+          PROBE: { scenes: { notes: string[] }[]; scan: (i: number, s: number) => { signTexts: string[] }[] };
+        };
+        return { notes: PROBE.scenes[1].notes, texts: PROBE.scan(1, 1.5).map((sample) => sample.signTexts) };
+      })) as { notes: string[]; texts: string[][] };
+      assert.match(found.notes.join(), /y is the BOTTOM/);
+      assert.deepEqual(found.texts, [['LIVE'], []]);
+    } finally {
+      await signs.browser.close();
+    }
+
     const flat = await openDemo(flatProject, { w: 270, h: 480, gl: false });
     try {
       const resources = (await flat.page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name))) as string[];

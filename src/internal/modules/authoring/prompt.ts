@@ -334,8 +334,9 @@ Builder w:
 - w.ground({ color, paint, repeat, size = 60 })       paint(g, w, h) draws a tileable ground texture
 - w.box(x, y, z, width, height, depth, color, opts), w.cylinder(x, y, z, radius, height, color, opts),
   w.cone(x, y, z, radius, height, color, opts), w.ball(x, y, z, radius, color, opts)
-  Anchor is base-centre (lowest point for ball). opts: { rx, ry, rz, outline = true, shadow = true, glow = 0, paint, round, radiusTop }.
-- w.sign(x, y, z, width, height, paint, opts)         upright canvas picture, base-centre anchor
+  x and z are the centre, y is the BOTTOM (lowest point for ball): a 2.7 m wall that stands on the floor has y = 0, never y = 1.35. opts: { rx, ry, rz, outline = true, shadow = true, glow = 0, paint, round, radiusTop }.
+- w.sign(x, y, z, width, height, paint, opts)         upright canvas picture, y is its bottom. What paint(g, w, h) leaves transparent stays see-through (soft shadows, light shafts: rx = -Math.PI / 2 lays it on the floor).
+  opts.px = 512 is the picture width in pixels; use 1400 for a board that fills the frame.
 - w.lamp(x, y, z, { color, power, reach })            point light without shadow (max 4 per scene)
 - w.group(x, y, z, ry, build)                         build(w2) receives a local-coordinate builder
 - w.prop(name, x, y, z, { ry, scale, color, accent, seed, shadow, outline })
@@ -346,7 +347,10 @@ Builder w:
 
 Handles: every call returns a handle with mutable x, y, z, rx, ry, rz, scale, visible.
 - actor.pose({ action, mood, t, facing, speed, phase, talking, look, reach })   reach is world [x, y, z]; actor.joint(name) -> [x, y, z] inside place after pose.
+- sign.paint((g, w, h) => { … })   inside place: draws over the sign's own picture for this frame only. Put animated charts, screens and writing on boards this way, in pixels of w × h; it needs no projection and follows the camera.
 - hero.pose({ expression, pose, t })
+People are flat cards facing the camera. Whoever uses a desk, laptop or stove sits or stands BESIDE it in x and faces it (facing 1 right, -1 left), with the object 0.35 to 0.55 m away at the same z or slightly nearer the camera; an object behind the person is hidden by the body. Aim reach at the object itself.
+view.project(...).visible is false for a point outside the frame. Use it to skip one label at that point, never to skip a whole drawing.
 
 Example world scene:
 export function set(w) {

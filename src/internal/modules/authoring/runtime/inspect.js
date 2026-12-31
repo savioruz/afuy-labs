@@ -18,6 +18,7 @@ const FULL_SCENE = 0.35;
 const OPENING_LIT = 0.3;
 const SCENE_LIT = 0.2;
 const percent = (share) => `${Math.round(share * 100)}%`;
+const squash = (value) => value.toLowerCase().replace(/\s+/g, '');
 const digits = (value) => value.replace(/[^\d]/g, '');
 
 /** Share of thumbnail cells that differ visibly. */
@@ -59,8 +60,8 @@ function settled(sample, previous) {
 }
 
 /**
- * @param {{loaded: boolean, hasDraw: boolean, dur: number, images: string[], facts: {value: string, unit: string, at: number, end: number}[]}} scene
- * @param {{t: number, error?: string, texts: any[], photos: any[], thumb: number[], bare: number[]}[]} samples
+ * @param {{loaded: boolean, hasDraw: boolean, dur: number, images: string[], facts: {value: string, unit: string, at: number, end: number}[], onScreen?: string[], notes?: string[]}} scene
+ * @param {{t: number, error?: string, texts: any[], signTexts?: string[], photos: any[], thumb: number[], bare: number[]}[]} samples
  * @param {{H: number, opening: boolean, medium?: 'photo' | 'cartoon' | 'world'}} film
  * @returns {Problem[]}
  */
@@ -115,6 +116,21 @@ export function inspectScene(scene, samples, { H, opening, medium = 'photo' }) {
         )
       );
     }
+  }
+
+  for (const note of scene.notes ?? []) problems.push(should(note));
+  for (const label of scene.onScreen ?? []) {
+    // Joined, so a label that wraps or is set word by word still counts.
+    const shown = (sample) =>
+      squash([...sample.texts.filter((item) => item.alpha > 0.35).map((item) => item.text), ...(sample.signTexts ?? [])].join('')).includes(
+        squash(label)
+      );
+    if (!samples.some(shown))
+      problems.push(
+        should(
+          `the text "${label}" belongs on screen but is never drawn in the whole scene; check that the code that draws it really runs (an early return, a "visible" test, a wrong time) and that what it labels is there too`
+        )
+      );
   }
 
   const reported = new Set();

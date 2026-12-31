@@ -933,6 +933,7 @@ const en: Record<keyof typeof id, string> = {
   'logs.authoring.filmChecked': 'film check passed: {n} scenes',
   'logs.review.ok': 'review {id}: ok',
   'logs.review.problems': 'review {id}: {n} problems',
+  'logs.review.kept': 'repair of {id} failed, keeping the earlier version: {reason}',
   'logs.review.skipped': 'review {id} skipped: {reason}',
   'logs.render.cancel': 'cancelled; stopping the process',
   'logs.render.timeout': 'timeout {seconds} s; stopping the process',

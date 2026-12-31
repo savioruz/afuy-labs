@@ -61,6 +61,21 @@ test('cartoon and world scenes warn when a frame is too uniform', () => {
   assert.ok(problems.some((p) => !p.fatal && /too uniform/.test(p.text)));
 });
 
+test('planned texts that never appear and floating walls are reported', () => {
+  const about = (over: object, frame: object = {}) =>
+    inspectScene(
+      info(over),
+      frames(() => frame),
+      { H, opening: false, medium: 'world' }
+    ).map((problem) => problem.text);
+  const row = (text: string, alpha = 1) => ({ text, alpha, size: 60, x0: 100, x1: 500, y0: 400, y1: 460 });
+  assert.match(about({ onScreen: ['Tingkat stres'] })[0], /"Tingkat stres" belongs on screen but is never drawn/);
+  assert.match(about({ onScreen: ['Tingkat stres'] }, { texts: [row('Tingkat stres', 0.1)] })[0], /never drawn/);
+  assert.deepEqual(about({ onScreen: ['Tingkat stres'] }, { texts: [row('TINGKAT'), { ...row('stres'), y0: 470, y1: 530 }] }), []);
+  assert.deepEqual(about({ onScreen: ['Tingkat stres'] }, { signTexts: ['Tingkat stres'] }), []);
+  assert.deepEqual(about({ notes: ['a wall floats'] }), ['a wall floats']);
+});
+
 test('inspectArt checks palette, fonts, background and contrast', () => {
   const ok = {
     broken: {},

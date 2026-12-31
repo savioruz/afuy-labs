@@ -931,6 +931,7 @@ export default {
   'logs.authoring.filmChecked': 'pemeriksaan film lolos: {n} adegan',
   'logs.review.ok': 'review {id}: lolos',
   'logs.review.problems': 'review {id}: {n} masalah',
+  'logs.review.kept': 'perbaikan {id} gagal, versi sebelumnya dipakai: {reason}',
   'logs.review.skipped': 'review {id} dilewati: {reason}',
   'logs.render.cancel': 'dibatalkan; menghentikan proses',
   'logs.render.timeout': 'timeout {seconds} s; proses dihentikan',

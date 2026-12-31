@@ -16,6 +16,8 @@ export const REVIEW_SYSTEM_PROMPT = [
   '- Mixed drawing styles in one frame.',
   '- Unreadable text (too small, low contrast, clipped) or overlapping text/elements.',
   '- Stills that look identical even though the scene motion specification requires movement.',
+  '- Something promised by the picture or on-screen text is missing: an empty board, screen or chart, or a text that never appears.',
+  '- Broken sets: walls or furniture that float or leave a gap at the floor, black or solid patches where a soft shadow or light should be.',
   '- Lighting that hides or muddies the subject.',
   '',
   'For each real defect (at most 4, ordered by impact), state:',

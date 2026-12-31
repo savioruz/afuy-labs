@@ -41,12 +41,12 @@ export async function probe(
   size: FrameSize,
   part: { scene: string } | 'art' | 'film',
   shouldAbort: () => boolean,
-  shots?: { dir: string }
+  shots?: { dir: string; times: number[] }
 ): Promise<Record<string, Problem[]>> {
   // Half resolution: the stage works in design units, so layout and checks stay the same.
   const half = (side: number) => Math.round(side / 4) * 2;
   const target = part === 'film' ? [] : part === 'art' ? ['--art'] : ['--scene', part.scene];
-  const shotArgs = shots && typeof part === 'object' ? ['--shots', shots.dir] : [];
+  const shotArgs = shots && typeof part === 'object' ? ['--shots', shots.dir, '--at', shots.times.join(',')] : [];
   const { code, out } = await runTool({
     cmd: config.nodeBin,
     args: [PROBE, projectDir, '--size', `${half(size.width)}x${half(size.height)}`, ...target, ...shotArgs],

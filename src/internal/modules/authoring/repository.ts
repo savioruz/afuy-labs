@@ -139,10 +139,11 @@ export function writeStage(
     mode: 'narrated',
     medium: plan.medium ?? 'photo',
     transition: plan.transition,
-    scenes: scenes.map(({ id, lines, images: keys, transition, characterExpression, characterPose }) => ({
+    scenes: scenes.map(({ id, lines, onScreen, images: keys, transition, characterExpression, characterPose }) => ({
       id,
       lines,
       images: keys,
+      onScreen,
       transition,
       characterExpression,
       characterPose: characterPose ?? 'standing'
@@ -169,11 +170,12 @@ export function writeMusicStage(
     mode: 'music',
     medium: plan.medium ?? 'photo',
     transition: plan.transition,
-    scenes: scenes.map(({ id, beats, images: keys, transition, characterExpression, characterPose }) => ({
+    scenes: scenes.map(({ id, beats, onScreen, images: keys, transition, characterExpression, characterPose }) => ({
       id,
       lines: [],
       beats,
       images: keys,
+      onScreen,
       transition,
       characterExpression,
       characterPose: characterPose ?? 'standing'

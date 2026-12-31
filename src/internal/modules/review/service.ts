@@ -38,7 +38,10 @@ export async function reviewScene({ client, stills, previous, assignment, look, 
       return { status: 'skipped', problems: [] };
     }
     if (result.status === 'ok') log(t('logs.review.ok', { id: assignment.id }));
-    else log(t('logs.review.problems', { id: assignment.id, n: result.problems.length }));
+    else {
+      log(t('logs.review.problems', { id: assignment.id, n: result.problems.length }));
+      for (const problem of result.problems) log(`  · ${problem}`);
+    }
     return result;
   } catch (error) {
     if (error instanceof AppError && error.key === 'errors.llm.cancelled') throw error;

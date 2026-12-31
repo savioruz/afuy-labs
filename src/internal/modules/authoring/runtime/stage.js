@@ -8,7 +8,7 @@ import { loadCharacter } from './character.js';
 import { drawFigure } from './figures.js';
 import { clamp, ease, lerp, noise, rnd, seg, wrapText } from './kit.js';
 import { drawPlane, spring, tracePath, twos } from './motion.js';
-import { creditsStart, scheduleScenes } from './schedule.js';
+import { creditsStart, musicCreditsStart, scheduleScenes } from './schedule.js';
 
 const W = 1080;
 const MARGIN = 72;
@@ -115,6 +115,7 @@ if (scenes.some((scene) => typeof scene?.set === 'function')) {
 
 let texts = [];
 let shownPhotos = [];
+let signTexts = [];
 
 const toDesign = (x, y) => {
   const m = g.getTransform();
@@ -344,6 +345,7 @@ function drawScene(index, t, onBackground) {
   paint(() => art.background?.({ ...s, t, cache: artCache }));
   onBackground?.();
   paint(() => scenes[index]?.draw?.(s));
+  signTexts = worlds?.texts(film.scenes[index].id) ?? [];
   if (character && film.scenes[index].characterExpression !== 'none' && !worlds?.usesHero?.(film.scenes[index].id)) {
     const expression = film.scenes[index].characterExpression || 'idle';
     const pose = film.scenes[index].characterPose ?? 'standing';
@@ -454,7 +456,8 @@ if (probing) {
       loaded: Boolean(scenes[index]),
       hasDraw: typeof scenes[index]?.draw === 'function',
       dur: contexts[index].dur,
-      facts: contexts[index].facts
+      facts: contexts[index].facts,
+      notes: worlds?.notes(scene.id) ?? []
     })),
     /** Draw scene `index` every `step` seconds and report what each frame shows. */
     scan(index, step) {
@@ -464,7 +467,7 @@ if (probing) {
         let bare = null;
         try {
           drawScene(index, start + t, () => (bare = thumbnail()));
-          samples.push({ t, texts, photos: shownPhotos, thumb: thumbnail(), bare });
+          samples.push({ t, texts, signTexts, photos: shownPhotos, thumb: thumbnail(), bare });
         } catch (error) {
           samples.push({ t, error: sourceLine(error) });
           break;
@@ -477,7 +480,7 @@ if (probing) {
 
 // ---- the channel end card, drawn by the studio over the last scene
 
-const creditsFrom = film.credits ? (musicMode ? Math.max(0, DUR - 3.35) : creditsStart(LINES, DUR)) : null;
+const creditsFrom = film.credits ? (musicMode ? musicCreditsStart(DUR) : creditsStart(LINES, DUR)) : null;
 const LOGO_SIZE = 200;
 const LOGO_GAP = 36;
 const NAME_SIZE = 76;
