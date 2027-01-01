@@ -100,7 +100,7 @@ A vertical 9:16 cartoon staged like a paper theatre. Flat, boldly outlined peopl
 ## Building the set
 - Build each set from three to five planes with \`s.depth(camera, z, draw)\`, drawn from far to near. Use z of about 4 for sky or the far wall, 2 for the middle ground, 1 for the subject and 0.6 for the foreground. A fifth plane may sit near 3 or 1.4.
 - Pass the same camera to every plane of a frame, and lay each plane out in normal frame coordinates.
-- Extend skies, walls and floors beyond the frame by about 15% of its width and height on every side, so a pan never shows an edge. Keep \`camera.x\` within about 90 units of centre; a longer move needs wider planes.
+- Extend skies, walls and floors beyond the frame by about 30% of its width and height on every side, so a pan never shows an edge. Move \`camera.x\` 150 to 250 units across the scene; a longer move needs wider planes.
 - Give each plane one job and a clear silhouette: skyline, shop fronts, street with people, passing railing. Fill the tall frame from top to bottom.
 - Let a foreground object frame the subject from a side or a lower corner: a door frame, a plant, a shelf edge, a parked bicycle. It must never cover a face, a hand at work or text.
 
@@ -127,6 +127,37 @@ A vertical 9:16 cartoon staged like a paper theatre. Flat, boldly outlined peopl
 
 ## Boundaries
 No soft airbrushed gradients, blur, glossy 3D rendering or photographic cut-outs. No shaking or spinning camera. Keep text and faces inside the safe area. Use only original characters and places; do not imitate an existing show, film or game.
+`
+  },
+  {
+    key: 'cartoon-world',
+    name: 'Cartoon World 3D',
+    line: 'Thick-outlined 2D characters acting inside a toon-shaded 3D street or room.',
+    uses: ['Storytelling', 'Comedy', 'Explainers'],
+    category: 'Cartoons',
+    base: null,
+    content: `# Cartoon World 3D — Style Prompt
+
+## Essence
+A vertical 9:16 cartoon where flat, thick-outlined 2D people act inside a lit, toon-shaded 3D world. Spaces have real depth, long ground shadows and changing camera angles, while the cast stays crisp and readable on a phone. Invent original characters and locations for every production.
+
+## Building the 3D set
+- Stage every scene in \`set(w)\` and render it with \`s.world(camera, place)\`. Keep the ground at \`y = 0\` and scale props and buildings to a 1.7 m person.
+- Choose a \`w.light\` preset (\`day\`, \`morning\`, \`sunset\`, \`night\`, \`indoor\`, \`rain\`) to set the mood and cast long shadows across the floor or street. Use \`w.lamp\` sparingly for warm pools in dark or indoor shots.
+- Anchor the frame with foreground objects near the camera — a doorway edge, a pot plant, a parked motorbike, a table corner — so depth reads at once without blocking faces or hands.
+- Build streets and rooms from \`w.prop\` entries, \`w.box\`, \`w.cylinder\` and \`w.sign\` with \`paint\` textures so surfaces never look bare.
+
+## Camera and motion
+- Use low and high camera angles to give weight to a moment: a low angle looking up at a speaker, a higher three-quarter view to show a room's layout.
+- Move the camera once per scene with a clear story reason, travelling 0.6 to 3 m or shifting \`fov\` by 5 to 12 degrees from start to end.
+- Stagger character entrances over 0.4 to 0.7 s with a long ease-out, hold 0.3 to 0.6 s before a payoff and after a reaction, and use anticipation before big actions.
+
+## People and props
+- Keep every named person consistent through \`s.art.cast\` and place them with \`w.actor\`, or \`w.hero\` when a main character exists.
+- Connect hands to props: read \`actor.joint\` or pass \`reach\` in world coordinates so a hand touches a coffee glass, door handle or desk.
+
+## Boundaries
+No photorealistic textures, no soft airbrushed blur, no floating actors without ground contact and no static locked camera. Keep 2D labels inside the safe area and clear of faces. Use only original characters and places; do not imitate an existing show, film or game.
 `
   }
 ];

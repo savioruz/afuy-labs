@@ -8,7 +8,7 @@ import { loadCharacter } from './character.js';
 import { drawFigure } from './figures.js';
 import { clamp, ease, lerp, noise, rnd, seg, wrapText } from './kit.js';
 import { drawPlane, spring, tracePath, twos } from './motion.js';
-import { creditsStart, scheduleScenes } from './schedule.js';
+import { creditsStart, musicCreditsStart, scheduleScenes } from './schedule.js';
 
 const W = 1080;
 const MARGIN = 72;
@@ -53,6 +53,11 @@ async function load(name, file) {
   }
 }
 
+function sourceLine(error) {
+  const at = /src\/((?:scenes\/)?[\w-]+\.js)[^:]*:(\d+)/.exec(String(error?.stack ?? ''));
+  return `${error?.message ?? error}${at ? ` (src/${at[1]} line ${at[2]})` : ''}`;
+}
+
 const photos = new Map();
 let creditsLogo = null;
 const art = (await load('art', '../src/art.js')) ?? {};
@@ -77,10 +82,40 @@ const [scenes, drawCaptions, character] = await Promise.all([
 // Canvas text does not trigger font loading, so every bundled face is loaded up front.
 await Promise.all([...document.fonts].map((face) => face.load()));
 
+const hero = character
+  ? {
+      draw(ctx, size, { expression = 'idle', pose = 'standing', t = 0 } = {}) {
+        if (film.character?.render_type === 'code') {
+          const w = size * (300 / 420);
+          character.draw(ctx, expression, (size - w) / 2, 0, w, size, t, pose);
+        } else {
+          character.draw(ctx, expression, 0, 0, size, size, t, pose);
+        }
+      }
+    }
+  : null;
+
+let worlds = null;
+if (scenes.some((scene) => typeof scene?.set === 'function')) {
+  const [{ createWorlds }, { buildProp }] = await Promise.all([import('./world.js'), import('./props.js')]);
+  worlds = await createWorlds({ W, H, scale, art, drawFigure, buildProp, hero });
+  for (const [index, scene] of scenes.entries()) {
+    if (typeof scene?.set !== 'function') continue;
+    const { id } = film.scenes[index];
+    try {
+      worlds.add(id, scene.set);
+    } catch (error) {
+      if (!probing) throw error;
+      broken[id] = sourceLine(error);
+    }
+  }
+}
+
 // ---- what the current frame shows, for the checker and window.TEXTS
 
 let texts = [];
 let shownPhotos = [];
+let signTexts = [];
 
 const toDesign = (x, y) => {
   const m = g.getTransform();
@@ -282,7 +317,13 @@ const contexts = film.scenes.map((scene, index) => {
     dur: end - start,
     lines: LINES.filter((line) => scene.lines.includes(line.id)).map(shift),
     facts: FACTS.filter((fact) => scene.lines.includes(fact.line)).map((fact) => ({ ...shift(fact), at: fact.at - start })),
-    cache: memo()
+    cache: memo(),
+    world:
+      typeof scenes[index]?.set === 'function'
+        ? (camera, place) => worlds.render(scene.id, g, camera, place)
+        : () => {
+            throw new Error('export function set(w) to use s.world');
+          }
   };
 });
 const artCache = memo();
@@ -304,7 +345,8 @@ function drawScene(index, t, onBackground) {
   paint(() => art.background?.({ ...s, t, cache: artCache }));
   onBackground?.();
   paint(() => scenes[index]?.draw?.(s));
-  if (character && film.scenes[index].characterExpression !== 'none') {
+  signTexts = worlds?.texts(film.scenes[index].id) ?? [];
+  if (character && film.scenes[index].characterExpression !== 'none' && !worlds?.usesHero?.(film.scenes[index].id)) {
     const expression = film.scenes[index].characterExpression || 'idle';
     const pose = film.scenes[index].characterPose ?? 'standing';
     const rig = film.character?.render_type === 'rig';
@@ -369,7 +411,8 @@ function drawFilm(t) {
   const found = windows.findIndex((window) => t < window.end);
   const index = found < 0 ? windows.length - 1 : found;
   const p = (t - windows[index].start) / TRANSITION_S;
-  const blend = index > 0 && p < 1 && scenes[index - 1] ? BLENDS[film.transition] : null;
+  const transition = film.scenes[index].transition ?? film.transition;
+  const blend = index > 0 && p < 1 && scenes[index - 1] ? BLENDS[transition] : null;
   if (blend) {
     drawScene(index - 1, t);
     heldContext.clearRect(0, 0, held.width, held.height);
@@ -399,24 +442,22 @@ function thumbnail() {
   );
 }
 
-function sourceLine(error) {
-  const at = /src\/((?:scenes\/)?[\w-]+\.js)[^:]*:(\d+)/.exec(String(error?.stack ?? ''));
-  return `${error?.message ?? error}${at ? ` (src/${at[1]} line ${at[2]})` : ''}`;
-}
-
 if (probing) {
   window.PROBE = {
     broken,
     H,
+    medium: film.medium ?? 'photo',
     palette: art.palette ?? null,
     fonts: art.fonts ?? null,
     hasBackground: typeof art.background === 'function',
     scenes: film.scenes.map((scene, index) => ({
       ...scene,
+      start: windows[index].start,
       loaded: Boolean(scenes[index]),
       hasDraw: typeof scenes[index]?.draw === 'function',
       dur: contexts[index].dur,
-      facts: contexts[index].facts
+      facts: contexts[index].facts,
+      notes: worlds?.notes(scene.id) ?? []
     })),
     /** Draw scene `index` every `step` seconds and report what each frame shows. */
     scan(index, step) {
@@ -426,7 +467,7 @@ if (probing) {
         let bare = null;
         try {
           drawScene(index, start + t, () => (bare = thumbnail()));
-          samples.push({ t, texts, photos: shownPhotos, thumb: thumbnail(), bare });
+          samples.push({ t, texts, signTexts, photos: shownPhotos, thumb: thumbnail(), bare });
         } catch (error) {
           samples.push({ t, error: sourceLine(error) });
           break;
@@ -439,7 +480,7 @@ if (probing) {
 
 // ---- the channel end card, drawn by the studio over the last scene
 
-const creditsFrom = film.credits ? (musicMode ? Math.max(0, DUR - 3.35) : creditsStart(LINES, DUR)) : null;
+const creditsFrom = film.credits ? (musicMode ? musicCreditsStart(DUR) : creditsStart(LINES, DUR)) : null;
 const LOGO_SIZE = 200;
 const LOGO_GAP = 36;
 const NAME_SIZE = 76;

@@ -23,7 +23,7 @@
     "check:js": "bun scripts/check-js.mjs",
     "audit": "bun audit",
     "test": "bun test test",
-    "test:unit": "sh -c 'd=$(mktemp -d /tmp/afuy-unit-XXXXXX); trap \"rm -rf \\\"\\$d\\\"\" EXIT; STUDIO_DATA=\"$d\" STUDIO_SECRET_KEY_FILE=\"$d/secret.key\" bun test test/assist.test.ts test/authoring.test.ts test/captions.test.ts test/character-authoring.test.ts test/i18n.test.ts test/links.test.ts test/llm.test.ts test/music.test.ts test/niches.test.ts test/figures.test.ts test/motion-kit.test.ts test/styles-examples.test.ts test/trending.test.ts test/videos.test.ts'",
+    "test:unit": "sh -c 'd=$(mktemp -d /tmp/afuy-unit-XXXXXX); trap \"rm -rf \\\"\\$d\\\"\" EXIT; STUDIO_DATA=\"$d\" STUDIO_SECRET_KEY_FILE=\"$d/secret.key\" bun test test/assist.test.ts test/authoring.test.ts test/captions.test.ts test/character-authoring.test.ts test/i18n.test.ts test/links.test.ts test/llm.test.ts test/music.test.ts test/niches.test.ts test/figures.test.ts test/inspect.test.ts test/motion-kit.test.ts test/review.test.ts test/world.test.ts test/world-props.test.ts test/styles-examples.test.ts test/trending.test.ts test/videos.test.ts'",
     "reset-password": "bun scripts/reset-password.mjs",
     "desktop:build": "bun scripts/desktop-build.mjs"
   },

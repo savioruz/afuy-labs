@@ -28,16 +28,30 @@ function clickWav(bpm: number, seconds: number): Buffer {
     data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, amp)) * 32767), i * 2);
   }
   const head = Buffer.alloc(44);
-  head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVE', 8);
-  head.write('fmt ', 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
-  head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34);
-  head.write('data', 36); head.writeUInt32LE(data.length, 40);
+  head.write('RIFF', 0);
+  head.writeUInt32LE(36 + data.length, 4);
+  head.write('WAVE', 8);
+  head.write('fmt ', 12);
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate * 2, 28);
+  head.writeUInt16LE(2, 32);
+  head.writeUInt16LE(16, 34);
+  head.write('data', 36);
+  head.writeUInt32LE(data.length, 40);
   return Buffer.concat([head, data]);
 }
 
 const dummyProvider = (kind: 'agent' | 'tts', label: string) => {
   const form = new FormData();
-  form.set('kind', kind); form.set('protocol', 'openai'); form.set('label', label); form.set('baseUrl', 'http://127.0.0.1:9/v1'); form.set('model', 'mock'); form.set('voice', '');
+  form.set('kind', kind);
+  form.set('protocol', 'openai');
+  form.set('label', label);
+  form.set('baseUrl', 'http://127.0.0.1:9/v1');
+  form.set('model', 'mock');
+  form.set('voice', '');
   const id = addProvider(form);
   saveSecret(id, 'mock-key');
   saveRoute({ task: kind, provider_id: id, fallback_provider_id: null });
@@ -46,13 +60,20 @@ const dummyProvider = (kind: 'agent' | 'tts', label: string) => {
 let exitCode = 0;
 try {
   saveSettings({ ...getSettings(), review_mode: false, subagents: 1, render_workers: 2, music_max_duration: 4 });
-  const styleId = Number(run("INSERT INTO styles (slug, name, category, uses, needs) VALUES ('flow-style', 'Flow Style', 'Uji', '[]', '[]')").lastInsertRowid);
+  const styleId = Number(
+    run("INSERT INTO styles (slug, name, category, uses, needs) VALUES ('flow-style', 'Flow Style', 'Uji', '[]', '[]')").lastInsertRowid
+  );
   fs.mkdirSync(path.join(config.dataDir, 'styles', String(styleId), 'v1'), { recursive: true });
   fs.writeFileSync(
     path.join(config.dataDir, 'styles', String(styleId), 'v1', 'STYLE.md'),
     '# Flow Style\n\nA flat, bold vector direction with high-contrast shapes, dark ground and one warm accent colour.\n'
   );
-  run('INSERT INTO style_versions (style_id, version_no, content_ref, content_hash, is_active) VALUES (?, 1, ?, ?, 1)', styleId, `styles/${styleId}/v1/STYLE.md`, 'flow');
+  run(
+    'INSERT INTO style_versions (style_id, version_no, content_ref, content_hash, is_active) VALUES (?, 1, ?, ?, 1)',
+    styleId,
+    `styles/${styleId}/v1/STYLE.md`,
+    'flow'
+  );
   dummyProvider('agent', 'mock-agent');
   dummyProvider('tts', 'mock-tts');
 
@@ -60,8 +81,21 @@ try {
   const wav = clickWav(120, 8);
   const file = new File([new Uint8Array(wav)], 'klik.wav', { type: 'audio/wav' });
   const videoId = await createMusicVideo({
-    song: 'Klik Uji', artist: 'Mesin', topic: 'uji alur musik', mood: 'energetic', duration: null,
-    styleId, presetId: 1, nicheId: null, syncBeats: true, watermark: false, reviewMode: false, photoSource: 'web', photos: [], sourceLink: null, file
+    song: 'Klik Uji',
+    artist: 'Mesin',
+    topic: 'uji alur musik',
+    mood: 'energetic',
+    duration: null,
+    styleId,
+    presetId: 1,
+    nicheId: null,
+    syncBeats: true,
+    watermark: false,
+    reviewMode: false,
+    photoSource: 'web',
+    photos: [],
+    sourceLink: null,
+    file
   });
   const video = findVideo(videoId);
   const song = findSong(videoId);
@@ -75,8 +109,21 @@ try {
 
   // Without a file: manual duration, no beat grid, no stored audio.
   const plainId = await createMusicVideo({
-    song: 'Lagu Manual', artist: 'Artis', topic: null, mood: null, duration: 12,
-    styleId, presetId: 1, nicheId: null, syncBeats: true, watermark: false, reviewMode: false, photoSource: 'web', photos: [], sourceLink: null, file: null
+    song: 'Lagu Manual',
+    artist: 'Artis',
+    topic: null,
+    mood: null,
+    duration: 12,
+    styleId,
+    presetId: 1,
+    nicheId: null,
+    syncBeats: true,
+    watermark: false,
+    reviewMode: false,
+    photoSource: 'web',
+    photos: [],
+    sourceLink: null,
+    file: null
   });
   const plainSong = findSong(plainId);
   assert.equal(plainSong?.file, null);
@@ -96,7 +143,17 @@ try {
     transition: 'dissolve',
     mood: 'energetic, determined',
     images: [],
-    scenes: [{ id: 'pulse', beats: units, beat: 'A pulse grows and settles on every beat.', picture: 'A bright circle in the middle over a blue field.', motion: 'The circle pulses with each beat and drifts slowly.', onScreen: ['UJI'], images: [] }],
+    scenes: [
+      {
+        id: 'pulse',
+        beats: units,
+        beat: 'A pulse grows and settles on every beat.',
+        picture: 'A bright circle in the middle over a blue field.',
+        motion: 'The circle pulses with each beat and drifts slowly.',
+        onScreen: ['UJI'],
+        images: []
+      }
+    ],
     sources: []
   };
   fs.mkdirSync(path.join(dir, 'src/scenes'), { recursive: true });
@@ -123,17 +180,27 @@ try {
   assert.equal(outcome, 'done');
   finishJob(job.id);
   const stages = listStages(job.id).map((stage) => `${stage.name}:${stage.status}`);
-  assert.ok(stages.every((stage) => stage.endsWith(':done')), stages.join(' '));
+  assert.ok(
+    stages.every((stage) => stage.endsWith(':done')),
+    stages.join(' ')
+  );
 
   const done = findVideo(videoId);
   assert.equal(done?.status, 'ready_for_review');
   const final = path.join(config.dataDir, 'videos', String(videoId), 'final.mp4');
   assert.ok(fs.existsSync(final), 'final MP4 written');
-  const streams = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', final], { encoding: 'utf8' }).stdout.trim().split('\n').filter(Boolean);
+  const streams = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', final], { encoding: 'utf8' })
+    .stdout.trim()
+    .split('\n')
+    .filter(Boolean);
   assert.deepEqual(streams, ['video'], 'music final has no audio stream');
-  const duration = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', final], { encoding: 'utf8' }).stdout.trim());
+  const duration = Number(
+    spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', final], { encoding: 'utf8' }).stdout.trim()
+  );
   assert.ok(Math.abs(duration - 4) < 0.4, `final duration ${duration}`);
-  const assets = listAssets(videoId).map((asset) => asset.kind).sort();
+  const assets = listAssets(videoId)
+    .map((asset) => asset.kind)
+    .sort();
   assert.deepEqual(assets, ['final', 'poster'], 'only picture assets, no narration');
   const previews = fs.readdirSync(path.join(dir, 'preview')).filter((name) => name.endsWith('.jpg'));
   assert.ok(previews.length >= 2, `previews: ${previews.join(', ')}`);

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawFigure, FIGURE_ACTIONS, FIGURE_MOODS, poseFigure } from '../src/internal/modules/authoring/runtime/figures.js';
+import {
+  drawFigure,
+  FIGURE_ACTIONS,
+  FIGURE_BUILDS,
+  FIGURE_HAIR_STYLES,
+  FIGURE_MOODS,
+  FIGURE_OUTFITS,
+  poseFigure
+} from '../src/internal/modules/authoring/runtime/figures.js';
 
 type Point = { x: number; y: number };
 
@@ -56,7 +64,7 @@ test('feet stay on or above the ground, and only a run leaves it', () => {
       assert.ok(lowest < EPSILON, `${action} is under the ground at ${t}`);
       if (lowest < -EPSILON) airborne = true;
     }
-    assert.equal(airborne, action === 'run', `${action} airborne`);
+    assert.equal(airborne, action === 'run' || action === 'cheer-jump', `${action} airborne`);
   }
 });
 
@@ -156,4 +164,116 @@ test('drawing leaves the context as it was and never emits a broken number', () 
         }
         assert.equal(depth, 0);
       }
+});
+
+test('transitions keep bone lengths, stay continuous, and keep planted feet still', () => {
+  const boneLengths = (pose: ReturnType<typeof poseFigure>) => [
+    distance(pose.neck, pose.head),
+    distance(pose.hip, pose.neck),
+    distance(pose.neck, pose.elbowLeft),
+    distance(pose.neck, pose.elbowRight),
+    distance(pose.elbowLeft, pose.handLeft),
+    distance(pose.elbowRight, pose.handRight),
+    distance(pose.hip, pose.kneeLeft),
+    distance(pose.hip, pose.kneeRight),
+    distance(pose.kneeLeft, pose.footLeft),
+    distance(pose.kneeRight, pose.footRight)
+  ];
+  const expected = boneLengths(poseFigure('stand', 0));
+  const pairs: [string, string][] = [
+    ['stand', 'wave'],
+    ['think', 'celebrate'],
+    ['sit', 'stand'],
+    ['walk', 'run'],
+    ['phone', 'give']
+  ];
+  const jointNames = [
+    'head',
+    'neck',
+    'hip',
+    'elbowLeft',
+    'elbowRight',
+    'handLeft',
+    'handRight',
+    'kneeLeft',
+    'kneeRight',
+    'footLeft',
+    'footRight'
+  ] as const;
+
+  for (const [fromAction, toAction] of pairs) {
+    const from = { action: fromAction, at: 0.3, over: 0.45 };
+    let prev = poseFigure(toAction, 0.2, { from });
+    for (let t = 0.2 + 1 / 60; t <= 0.85; t += 1 / 60) {
+      const curr = poseFigure(toAction, t, { from });
+      const actual = boneLengths(curr);
+      for (const [i, length] of expected.entries())
+        assert.ok(Math.abs(actual[i] - length) < EPSILON, `${fromAction}->${toAction} bone ${i} at ${t}`);
+      for (const name of jointNames) {
+        const step = distance(prev[name], curr[name]);
+        assert.ok(step < 0.06, `${fromAction}->${toAction} ${name} jumped ${step} at ${t}`);
+      }
+      prev = curr;
+    }
+  }
+
+  const base = poseFigure('stand', 0.5);
+  for (let t = 0.3; t <= 0.75; t += 0.03) {
+    const blended = poseFigure('wave', t, { from: { action: 'stand', at: 0.3, over: 0.45 } });
+    assert.ok(distance(blended.footLeft, base.footLeft) < EPSILON, `planted left foot slid at ${t}`);
+    assert.ok(distance(blended.footRight, base.footRight) < EPSILON, `planted right foot slid at ${t}`);
+  }
+});
+
+test('run has a genuine airborne phase and a wide stride', () => {
+  let maxSpread = 0;
+  let bothAirborne = false;
+  for (const t of times) {
+    const { footLeft, footRight } = poseFigure('run', t);
+    maxSpread = Math.max(maxSpread, Math.abs(footRight.x - footLeft.x));
+    if (footLeft.y < -0.02 && footRight.y < -0.02) bothAirborne = true;
+  }
+  assert.ok(bothAirborne, 'run has an airborne phase with both feet off the ground');
+  assert.ok(maxSpread > 0.36, `run stride spread ${maxSpread} should be wide`);
+});
+
+test('all builds, hair styles, outfits, accessories, and mood takes draw cleanly', () => {
+  for (const build of FIGURE_BUILDS)
+    for (const hairStyle of FIGURE_HAIR_STYLES)
+      for (const outfit of FIGURE_OUTFITS) {
+        const { g, log } = recorder();
+        drawFigure(g, 200, 900, 720, {
+          action: 'type',
+          mood: 'happy',
+          from: { action: 'stand', mood: 'sad', at: 0.1, over: 0.45 },
+          t: 0.3,
+          shirt: '#336699',
+          pants: '#222833',
+          hair: '#553311',
+          shoes: '#111111',
+          build,
+          hairStyle,
+          outfit,
+          glasses: true,
+          beard: true,
+          light: 1,
+          talking: true
+        });
+        let depth = 0;
+        for (const [i, call] of log.entries()) {
+          if (call === 'save()') depth++;
+          if (call === 'restore()') depth--;
+          assert.ok(depth > 0 || i === log.length - 1, `${build} ${hairStyle} ${outfit}: outside save/restore`);
+          assert.ok(!/NaN|undefined|Infinity/.test(call), `${build} ${hairStyle} ${outfit}: ${call}`);
+        }
+        assert.equal(depth, 0);
+      }
+
+  const { g } = recorder();
+  assert.throws(() => drawFigure(g, 0, 0, 100, { build: 'giant' }), /"giant".*slim, round/);
+  assert.throws(() => drawFigure(g, 0, 0, 100, { hairStyle: 'mohawk' }), /"mohawk".*short, spiky/);
+  assert.throws(() => drawFigure(g, 0, 0, 100, { outfit: 'tux' }), /"tux".*tee, shirt/);
+  assert.throws(() => drawFigure(g, 0, 0, 100, { from: { action: 'fly', at: 0 } }), /"fly"/);
+  assert.throws(() => drawFigure(g, 0, 0, 100, { from: { mood: 'bored', at: 0 } }), /"bored"/);
+  assert.throws(() => drawFigure(g, 0, 0, 100, { from: { at: 0, over: 0 } }), /greater than 0/);
 });

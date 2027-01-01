@@ -4,8 +4,13 @@ export interface ToolCall {
   input: Record<string, unknown>;
 }
 
+export interface MessageImage {
+  mediaType: 'image/jpeg' | 'image/png';
+  base64: string;
+}
+
 export type Message =
-  | { role: 'user'; text: string }
+  | { role: 'user'; text: string; images?: MessageImage[] }
   | { role: 'assistant'; text: string; calls: ToolCall[] }
   | { role: 'tool'; callId: string; content: string };
 

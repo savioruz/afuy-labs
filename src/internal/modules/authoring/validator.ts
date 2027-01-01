@@ -40,14 +40,16 @@ export async function probe(
   projectDir: string,
   size: FrameSize,
   part: { scene: string } | 'art' | 'film',
-  shouldAbort: () => boolean
+  shouldAbort: () => boolean,
+  shots?: { dir: string; times: number[] }
 ): Promise<Record<string, Problem[]>> {
   // Half resolution: the stage works in design units, so layout and checks stay the same.
   const half = (side: number) => Math.round(side / 4) * 2;
   const target = part === 'film' ? [] : part === 'art' ? ['--art'] : ['--scene', part.scene];
+  const shotArgs = shots && typeof part === 'object' ? ['--shots', shots.dir, '--at', shots.times.join(',')] : [];
   const { code, out } = await runTool({
     cmd: config.nodeBin,
-    args: [PROBE, projectDir, '--size', `${half(size.width)}x${half(size.height)}`, ...target],
+    args: [PROBE, projectDir, '--size', `${half(size.width)}x${half(size.height)}`, ...target, ...shotArgs],
     timeoutMs: PROBE_TIMEOUT_MS,
     shouldAbort
   });

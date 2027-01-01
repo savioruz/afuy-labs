@@ -16,7 +16,7 @@ const exampleKeys = () =>
 
 test('studio examples need no library, and the forked one waits for its base style', { skip }, () => {
   ensureStyleExamples();
-  assert.deepEqual(exampleKeys(), ['layered-cartoon', 'stickman-notebook']);
+  assert.deepEqual(exampleKeys(), ['cartoon-world', 'layered-cartoon', 'stickman-notebook']);
   for (const key of exampleKeys()) {
     const detail = styleWithVersions(findExampleStyle(key)!.id)!;
     assert.equal(detail.style.origin, 'custom');
@@ -27,7 +27,7 @@ test('studio examples need no library, and the forked one waits for its base sty
   }
 
   ensureStyleExamples();
-  assert.equal(countStyles(), 2);
+  assert.equal(countStyles(), 3);
 
   const base = insertStyle(toStyleMetadata('scifi-toon', { en: 'Sci-fi Toon', category_en: 'Cartoons' }, null));
   ensureStyleExamples();
@@ -36,7 +36,7 @@ test('studio examples need no library, and the forked one waits for its base sty
   const baseVersion = createVersion(base, '# Sci-fi Toon\n', 'import');
   ensureStyleExamples();
   ensureStyleExamples();
-  assert.deepEqual(exampleKeys(), ['everyday-toon', 'layered-cartoon', 'stickman-notebook']);
+  assert.deepEqual(exampleKeys(), ['cartoon-world', 'everyday-toon', 'layered-cartoon', 'stickman-notebook']);
   const toon = styleWithVersions(findExampleStyle('everyday-toon')!.id)!;
   assert.equal(toon.style.source_style_id, base);
   assert.equal(toon.style.category, 'Cartoons');
@@ -49,4 +49,8 @@ test('studio examples need no library, and the forked one waits for its base sty
 
 test('film agents receive every chapter of the examples', () => {
   for (const { key, content } of STYLE_EXAMPLES) assert.equal(styleContract(content, 9_000), content.trim(), key);
+  const world = STYLE_EXAMPLES.find((example) => example.key === 'cartoon-world');
+  assert.ok(world && world.name === 'Cartoon World 3D' && world.base === null && world.category === 'Cartoons');
+  const layered = STYLE_EXAMPLES.find((example) => example.key === 'layered-cartoon');
+  assert.ok(layered && layered.content.includes('150 to 250') && layered.content.includes('30%'));
 });

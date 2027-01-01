@@ -32,9 +32,18 @@ const anthropicStart =
   event({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: toolInput.slice(0, 20) } });
 const anthropicEnd =
   event({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: toolInput.slice(20) } }) +
-  event({ type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { input_tokens: 2, cache_read_input_tokens: 100, cache_creation_input_tokens: 50, output_tokens: 30 } }) +
+  event({
+    type: 'message_delta',
+    delta: { stop_reason: 'tool_use' },
+    usage: { input_tokens: 2, cache_read_input_tokens: 100, cache_creation_input_tokens: 50, output_tokens: 30 }
+  }) +
   event({ type: 'message_stop' });
-const expected = { text: 'Baik', calls: [{ id: 't1', name: 'write_file', input: JSON.parse(toolInput) }], truncated: false, usage: { in: 152, out: 30 } };
+const expected = {
+  text: 'Baik',
+  calls: [{ id: 't1', name: 'write_file', input: JSON.parse(toolInput) }],
+  truncated: false,
+  usage: { in: 152, out: 30 }
+};
 
 test('anthropic: a slow reply is streamed and reassembled from arbitrary chunks', async () => {
   const { client, bodies, close } = await provider('anthropic', [
@@ -59,7 +68,10 @@ test('anthropic: a slow reply is streamed and reassembled from arbitrary chunks'
 test('anthropic: a reply that breaks off or reports an error is retried, never half used', async () => {
   const { client, notices, close } = await provider('anthropic', [
     (res) => void res.writeHead(200, { 'content-type': 'text/event-stream' }).end(anthropicStart),
-    (res) => void res.writeHead(200, { 'content-type': 'text/event-stream' }).end(anthropicStart + event({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } })),
+    (res) =>
+      void res
+        .writeHead(200, { 'content-type': 'text/event-stream' })
+        .end(anthropicStart + event({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } })),
     (res) => void res.writeHead(200, { 'content-type': 'text/event-stream' }).end(anthropicStart + anthropicEnd)
   ]);
   const reply = await client.send('system', [{ role: 'user', text: 'hai' }]);
@@ -123,4 +135,68 @@ test('cancelling the job drops a request that is still waiting for the model', a
   assert.ok(Date.now() - started < 4000);
   server.closeAllConnections();
   server.close();
+});
+
+test('anthropic: user messages keep wire format without images and place image blocks before text', async () => {
+  const { client, bodies, close } = await provider('anthropic', [
+    (res) => void res.writeHead(200, { 'content-type': 'text/event-stream' }).end(anthropicStart + anthropicEnd),
+    (res) => void res.writeHead(200, { 'content-type': 'text/event-stream' }).end(anthropicStart + anthropicEnd)
+  ]);
+  await client.send('system', [{ role: 'user', text: 'hai' }]);
+  await client.send('system', [
+    {
+      role: 'user',
+      text: 'cek',
+      images: [
+        { mediaType: 'image/jpeg', base64: 'AAA=' },
+        { mediaType: 'image/png', base64: 'BBB=' }
+      ]
+    }
+  ]);
+  close();
+  assert.deepEqual(bodies[0].messages, [{ role: 'user', content: [{ type: 'text', text: 'hai' }] }]);
+  assert.deepEqual(bodies[1].messages, [
+    {
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AAA=' } },
+        { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'BBB=' } },
+        { type: 'text', text: 'cek' }
+      ]
+    }
+  ]);
+});
+
+test('openai: user messages keep string content without images and use image_url data URLs with images', async () => {
+  const ok =
+    event({ choices: [{ delta: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] }) +
+    event({ choices: [], usage: { prompt_tokens: 1, completion_tokens: 1 } }) +
+    event('[DONE]');
+  const { client, bodies, close } = await provider('openai', [
+    (res) => void res.writeHead(200, { 'content-type': 'text/event-stream' }).end(ok),
+    (res) => void res.writeHead(200, { 'content-type': 'text/event-stream' }).end(ok)
+  ]);
+  await client.send('system', [{ role: 'user', text: 'hai' }]);
+  await client.send('system', [
+    {
+      role: 'user',
+      text: 'cek',
+      images: [{ mediaType: 'image/jpeg', base64: 'AAA=' }]
+    }
+  ]);
+  close();
+  assert.deepEqual(bodies[0].messages, [
+    { role: 'system', content: 'system' },
+    { role: 'user', content: 'hai' }
+  ]);
+  assert.deepEqual(bodies[1].messages, [
+    { role: 'system', content: 'system' },
+    {
+      role: 'user',
+      content: [
+        { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAA=' } },
+        { type: 'text', text: 'cek' }
+      ]
+    }
+  ]);
 });

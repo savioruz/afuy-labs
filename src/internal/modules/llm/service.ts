@@ -132,7 +132,15 @@ function openAIClient({ base_url, model, secret }: LlmEndpoint, hooks: LlmHooks)
   const base = base_url.replace(/\/+$/, '');
   const url = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
   const toWire = (message: Message) => {
-    if (message.role === 'user') return { role: 'user', content: message.text };
+    if (message.role === 'user') {
+      if (!message.images?.length) return { role: 'user', content: message.text };
+      const parts: object[] = message.images.map((image) => ({
+        type: 'image_url',
+        image_url: { url: `data:${image.mediaType};base64,${image.base64}` }
+      }));
+      if (message.text) parts.push({ type: 'text', text: message.text });
+      return { role: 'user', content: parts };
+    }
     if (message.role === 'tool') return { role: 'tool', tool_call_id: message.callId, content: message.content };
     const calls = message.calls.map((call) => ({
       id: call.id,
@@ -240,6 +248,14 @@ function anthropicClient({ base_url, model, secret }: LlmEndpoint, hooks: LlmHoo
       for (const message of messages) {
         const role = message.role === 'assistant' ? 'assistant' : 'user';
         const content: object[] = [];
+        if (message.role === 'user' && message.images?.length) {
+          for (const image of message.images) {
+            content.push({
+              type: 'image',
+              source: { type: 'base64', media_type: image.mediaType, data: image.base64 }
+            });
+          }
+        }
         if (message.role === 'tool') content.push({ type: 'tool_result', tool_use_id: message.callId, content: message.content });
         else if (message.text) content.push({ type: 'text', text: message.text });
         if (message.role === 'assistant')

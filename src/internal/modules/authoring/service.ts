@@ -19,8 +19,18 @@ import { imageSize } from '../render/service.ts';
 import type { Timeline } from '../timeline/model.ts';
 import { estimateTimeline, readNarration, tailSeconds, writeTiming } from '../timeline/service.ts';
 import { runAgent } from './agent.ts';
-import type { AuthorInput, AuthorState, FilmPlan, PlannedScene, Problem, Redraw } from './model.ts';
-import { artSystem, artTask, ILLUSTRATION_PROMPT_SUFFIX, plannerSystem, plannerTask, sceneSystem, sceneTask } from './prompt.ts';
+import { assertDrawable, drawReviewed, reviewSceneStills } from './director.ts';
+import type { AuthorInput, AuthorState, FilmPlan, Medium, PlannedScene, Problem, Redraw } from './model.ts';
+import {
+  artSystem,
+  artTask,
+  ILLUSTRATION_PROMPT_SUFFIX,
+  NO_PEOPLE_PROMPT_SUFFIX,
+  plannerSystem,
+  plannerTask,
+  sceneSystem,
+  sceneTask
+} from './prompt.ts';
 import {
   ART_FILE,
   carryOver,
@@ -34,7 +44,7 @@ import {
   sceneFile,
   writeStage
 } from './repository.ts';
-import { scheduleScenes } from './runtime/schedule.js';
+import { creditsStart, scheduleScenes } from './runtime/schedule.js';
 import { fileTools, researchTools, submitPlanTool } from './tools.ts';
 import { probe } from './validator.ts';
 
@@ -198,30 +208,32 @@ async function makePlan(input: AuthorInput, client: LlmClient, previous: FilmPla
 
 export async function fetchImages(
   { projectDir, language, images: routes, photos, log, channel }: AuthorInput,
-  plan: { images: ImageRequest[]; sources: FilmPlan['sources'] }
+  plan: { medium?: Medium; images: ImageRequest[]; sources: FilmPlan['sources'] }
 ): Promise<ProjectImage[]> {
   const illustrationOnly = Boolean(channel?.illustrationOnly);
+  const medium = plan.medium ?? 'photo';
+  const drawn = medium === 'cartoon' || medium === 'world';
   const ready = readImages(projectDir);
   const missing = plan.images.filter((request) => !ready.some((image) => image.key === request.key));
   if (!missing.length) return ready;
   const user = illustrationOnly ? [] : missing.filter((request) => request.source === 'user');
   const web = missing
     .filter((request) => request.source !== 'user')
-    .map((request) =>
-      illustrationOnly
-        ? {
-            ...request,
-            prompt: request.prompt.includes(ILLUSTRATION_PROMPT_SUFFIX) ? request.prompt : `${request.prompt} ${ILLUSTRATION_PROMPT_SUFFIX}`
-          }
-        : request
-    );
+    .map((request) => {
+      let prompt = request.prompt;
+      if (illustrationOnly && !prompt.includes(ILLUSTRATION_PROMPT_SUFFIX)) prompt = `${prompt} ${ILLUSTRATION_PROMPT_SUFFIX}`;
+      if (drawn && !prompt.includes(NO_PEOPLE_PROMPT_SUFFIX)) prompt = `${prompt} ${NO_PEOPLE_PROMPT_SUFFIX}`;
+      return prompt === request.prompt ? request : { ...request, prompt };
+    });
   const copied = user.flatMap((request) => {
     const index = Number(request.key.slice(4)) - 1;
     const source = photos[index];
     const image = source && copyUserPhoto(projectDir, request, source, index, log);
     return image ? [image] : [];
   });
-  const acquired = web.length ? await acquireImages(web, { projectDir, language, routes, log, allowSearch: !illustrationOnly }) : [];
+  const acquired = web.length
+    ? await acquireImages(web, { projectDir, language, routes, log, allowSearch: !illustrationOnly && !drawn })
+    : [];
   const images = [...ready, ...copied, ...acquired];
   saveImages(projectDir, images, plan);
   return images;
@@ -261,20 +273,24 @@ function copyUserPhoto(
   }
 }
 
-/** Leave out pictures that were not found; the film still opens on one when there is any. */
-export function castImages<S extends { images: string[] }>(plan: { images: ImageRequest[]; scenes: S[] }, images: ProjectImage[]): S[] {
+/** Leave out pictures that were not found; a photo film still opens on one when there is any. */
+export function castImages<S extends { images: string[] }>(
+  plan: { medium?: Medium; images: ImageRequest[]; scenes: S[] },
+  images: ProjectImage[]
+): S[] {
   const found = new Set(images.map((image) => image.key));
+  const medium = plan.medium ?? 'photo';
   return plan.scenes.map((scene, index) => {
     const keys = scene.images.filter((key) => found.has(key));
     const opener = plan.images.find((image) => found.has(image.key));
-    return { ...scene, images: index === 0 && !keys.length && opener ? [opener.key] : keys };
+    return { ...scene, images: medium === 'photo' && index === 0 && !keys.length && opener ? [opener.key] : keys };
   });
 }
 
 export async function drawArt(
   input: AuthorInput,
   client: LlmClient,
-  plan: { look: string; scenes: { id: string; picture: string }[] },
+  plan: { look: string; scenes: { id: string; picture: string }[]; medium?: Medium },
   state: AuthorState,
   prepare: () => void
 ) {
@@ -284,7 +300,7 @@ export async function drawArt(
   const finished = await runAgent({
     name: 'art',
     client,
-    system: artSystem(input),
+    system: artSystem(input, plan),
     task: artTask(plan, readProjectFile(projectDir, ART_FILE)),
     tools: fileTools({
       projectDir,
@@ -296,7 +312,7 @@ export async function drawArt(
     log,
     shouldAbort
   });
-  assertUsable(t('errors.authoring.artLabel'), finished, problems);
+  assertDrawable(t('errors.authoring.artLabel'), { finished, problems });
   state.art = true;
   saveState(projectDir, state);
 }
@@ -312,7 +328,10 @@ async function drawScenes(studio: Studio, scenes: PlannedScene[], known: Record<
     try {
       const window = windows.find((item) => item.id === scene.id);
       if (!window) throw new AppError('errors.authoring.sceneNoWindow');
-      await drawScene(studio, system, scene, window, known[scene.id] ?? []);
+      const earlier = studio.plan.scenes.indexOf(scene);
+      const previousId = earlier > 0 ? studio.plan.scenes[earlier - 1].id : null;
+      const previous = previousId ? { id: previousId, window: windows.find((item) => item.id === previousId)! } : null;
+      await drawScene(studio, system, scene, window, known[scene.id] ?? [], previous);
       state.scenes = [...new Set([...state.scenes, scene.id])];
       saveState(input.projectDir, state);
       input.log(t('logs.authoring.sceneDone', { id: scene.id, seconds: ((Date.now() - started) / 1000).toFixed(0) }));
@@ -332,41 +351,64 @@ async function drawScene(
   system: string,
   scene: PlannedScene,
   window: { start: number; end: number },
-  known: Problem[]
+  known: Problem[],
+  previous: { id: string; window: { start: number; end: number } } | null
 ) {
   const { projectDir, size, log, shouldAbort } = input;
   const file = sceneFile(scene.id);
-  let problems: Problem[] | null = null;
-  // A second, fresh agent often solves what the first one got stuck on.
-  for (const attempt of [1, 2]) {
-    const finished = await runAgent({
-      name: attempt === 1 ? scene.id : `${scene.id} #2`,
-      client,
-      system,
-      task: sceneTask({
-        plan,
-        scene,
-        window,
-        lines: timeline.lines.filter((line) => scene.lines.includes(line.id)),
-        images: scene.images.flatMap((key) => images.find((image) => image.key === key) ?? []),
-        current: readProjectFile(projectDir, file),
-        note,
-        problems: problems ?? known,
-        illustrationOnly: Boolean(input.channel?.illustrationOnly)
-      }),
-      tools: fileTools({
+  const lines = timeline.lines.filter((line) => scene.lines.includes(line.id));
+  await drawReviewed({
+    projectDir,
+    file,
+    id: scene.id,
+    known,
+    log,
+    shouldAbort,
+    async draw(agent, problems) {
+      let found: Problem[] | null = null;
+      const finished = await runAgent({
+        name: agent,
+        client,
+        system,
+        task: sceneTask({
+          plan,
+          scene,
+          window,
+          lines,
+          images: scene.images.flatMap((key) => images.find((image) => image.key === key) ?? []),
+          current: readProjectFile(projectDir, file),
+          note,
+          problems,
+          illustrationOnly: Boolean(input.channel?.illustrationOnly)
+        }),
+        tools: fileTools({
+          projectDir,
+          file,
+          check: async () => Object.values(await probe(projectDir, size, { scene: scene.id }, shouldAbort)).flat(),
+          onProblems: (problems) => (found = problems)
+        }),
+        maxTurns: SCENE_TURNS,
+        log,
+        shouldAbort
+      });
+      return { finished, problems: found };
+    },
+    review: () =>
+      reviewSceneStills({
         projectDir,
-        file,
-        check: async () => Object.values(await probe(projectDir, size, { scene: scene.id }, shouldAbort)).flat(),
-        onProblems: (found) => (problems = found)
-      }),
-      maxTurns: SCENE_TURNS,
-      log,
-      shouldAbort
-    });
-    if (finished || usable(problems)) return;
-  }
-  assertUsable(t('errors.authoring.sceneLabel', { id: scene.id }), false, problems);
+        size,
+        client,
+        log,
+        shouldAbort,
+        plan,
+        medium: plan.medium ?? 'photo',
+        scene,
+        narration: lines.map((line) => line.text).join(' '),
+        window,
+        contentEnd: (input.channel && creditsStart(timeline.lines, timeline.duration)) ?? timeline.duration,
+        previous
+      })
+  });
 }
 
 /** Draw the whole film once; scenes that only break together with the others get one repair. */
@@ -388,14 +430,4 @@ async function checkFilm(studio: Studio) {
   }
   if (broken.length) throw new AppError('errors.authoring.filmNotRenderable', { scene: broken[0][0], reason: broken[0][1][0].text });
   input.log(t('logs.authoring.filmChecked', { n: plan.scenes.length }));
-}
-
-const usable = (problems: Problem[] | null) => problems !== null && !problems.some((problem) => problem.fatal);
-
-function assertUsable(label: string, finished: boolean, problems: Problem[] | null) {
-  if (finished || usable(problems)) return;
-  throw new AppError('errors.authoring.notDrawable', {
-    label,
-    reason: problems?.find((problem) => problem.fatal)?.text ?? t('errors.authoring.agentNoFile')
-  });
 }

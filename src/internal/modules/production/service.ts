@@ -14,7 +14,7 @@ import { readCharacter, readPlan, snapshotCharacter } from '../authoring/reposit
 import { authorMusic } from '../authoring/music.ts';
 import type { AuthorInput, MusicPlan } from '../authoring/model.ts';
 import { authorFilm, startProject } from '../authoring/service.ts';
-import { creditsStart, scheduleScenes } from '../authoring/runtime/schedule.js';
+import { creditsStart, musicCreditsStart, previewMoments, scheduleScenes } from '../authoring/runtime/schedule.js';
 import { writeCaptions } from '../captions/service.ts';
 import { findCharacterVersion } from '../characters/service.ts';
 import type { Job } from '../jobs/model.ts';
@@ -319,16 +319,11 @@ function previousProject(videoId: number, jobId: number): string | null {
   return dirs.find((dir) => readPlan(dir) !== null) ?? dirs.find((dir) => readNarration(dir).length > 0) ?? null;
 }
 
-/** The opening frame, every scene once its entrances have settled, and the end card. */
 function previewTimes(workspace: string, hintSeconds: number, credits: boolean): number[] {
   const plan = readPlan(workspace);
   if (!plan) throw new AppError('errors.authoring.noPlan');
   const { lines, duration }: Timeline = estimateTimeline(plan.narration, hintSeconds, tailSeconds(credits));
-  const endFrom = credits ? creditsStart(lines, duration) : null;
-  const settled = scheduleScenes(plan.scenes, lines, duration)
-    .map(({ start, end }) => start + (end - start) * 0.65)
-    .filter((t) => t > 1 && (endFrom === null || t < endFrom));
-  return [...new Set([0.5, ...settled, ...(credits ? [duration - 0.4] : [])])];
+  return previewMoments(scheduleScenes(plan.scenes, lines, duration), duration, credits ? creditsStart(lines, duration) : null);
 }
 
 /** Author for a music short: the song decides the beat grid, the planner fills the mood. */
@@ -364,21 +359,18 @@ function authorMusicForMusicVideo(video: Video, shared: Omit<AuthorInput, 'durat
   });
 }
 
-/** Storyboard stills of a music short: opening, every scene at its settled moment, end card. */
 function previewTimesMusic(workspace: string, videoId: number, credits: boolean): number[] {
   const plan = readPlan(workspace) as unknown as MusicPlan | null;
   const song = findSong(videoId);
   if (!plan || !song) throw new AppError('errors.authoring.noPlan');
   const grid = musicGrid(song.duration_s, song.bpm, song.sync_beats === 1);
   let cursor = 0;
-  const settled = plan.scenes.map((scene) => {
+  const windows = plan.scenes.map((scene) => {
     const start = cursor;
     cursor += scene.beats * grid.unitS;
-    return start + (cursor - start) * 0.65;
+    return { start, end: cursor };
   });
-  // The music end card starts 3.35 s before the end; keep settled scene previews clear of it.
-  const sceneTimes = settled.filter((t) => t > 1 && (!credits || t <= song.duration_s - 3.4));
-  return [...new Set([0.5, ...sceneTimes, ...(credits ? [song.duration_s - 0.4] : [])])];
+  return previewMoments(windows, song.duration_s, credits ? musicCreditsStart(song.duration_s) : null);
 }
 
 /** The uploaded score, a generated one, or none. */

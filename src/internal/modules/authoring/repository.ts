@@ -104,8 +104,10 @@ export function saveImages(projectDir: string, images: ProjectImage[], plan: { s
 function copyRuntime(projectDir: string) {
   fs.mkdirSync(path.join(projectDir, 'runtime'), { recursive: true });
   fs.copyFileSync(path.join(RUNTIME, 'index.html'), path.join(projectDir, 'index.html'));
-  for (const file of ['stage.js', 'schedule.js', 'kit.js', 'figures.js', 'motion.js', 'character.js'])
+  for (const file of ['stage.js', 'schedule.js', 'kit.js', 'figures.js', 'motion.js', 'character.js', 'world.js', 'props.js'])
     fs.copyFileSync(path.join(RUNTIME, file), path.join(projectDir, 'runtime', file));
+  const figureLook = path.join(RUNTIME, 'figure-look.js');
+  if (fs.existsSync(figureLook)) fs.copyFileSync(figureLook, path.join(projectDir, 'runtime', 'figure-look.js'));
   fs.copyFileSync(path.join(MODULES, 'captions', 'runtime', 'captions.js'), path.join(projectDir, 'runtime', 'captions.js'));
 }
 
@@ -135,11 +137,14 @@ export function writeStage(
   const logo = copyChannelLogo(projectDir, channel);
   writeJson(projectDir, 'film.json', {
     mode: 'narrated',
+    medium: plan.medium ?? 'photo',
     transition: plan.transition,
-    scenes: scenes.map(({ id, lines, images: keys, characterExpression, characterPose }) => ({
+    scenes: scenes.map(({ id, lines, onScreen, images: keys, transition, characterExpression, characterPose }) => ({
       id,
       lines,
       images: keys,
+      onScreen,
+      transition,
       characterExpression,
       characterPose: characterPose ?? 'standing'
     })),
@@ -163,12 +168,15 @@ export function writeMusicStage(
   const logo = copyChannelLogo(projectDir, channel);
   writeJson(projectDir, 'film.json', {
     mode: 'music',
+    medium: plan.medium ?? 'photo',
     transition: plan.transition,
-    scenes: scenes.map(({ id, beats, images: keys, characterExpression, characterPose }) => ({
+    scenes: scenes.map(({ id, beats, onScreen, images: keys, transition, characterExpression, characterPose }) => ({
       id,
       lines: [],
       beats,
       images: keys,
+      onScreen,
+      transition,
       characterExpression,
       characterPose: characterPose ?? 'standing'
     })),

@@ -288,6 +288,28 @@ planner ─▶ plan.json ─┬─▶ pictures (studio)  ─┐
   tools. They are created when the Styles page is opened.
 - `s.figure` is the supporting cast. The character chosen for a video is still drawn by the studio.
 
+## 3D world and visual review
+
+- A film has a medium: `photo` (unchanged), `cartoon`, or `world`: 2D people with thick outlines and
+  toon-shaded 3D sets, lit by six light presets, built from a library of 53 everyday props, with a real
+  camera. A scene whose file exports `set(w)` builds its world once and places it every frame with
+  `s.world(camera, place)`. Three.js ships inside the Lemo-Opuscar bundle and is loaded only for world films.
+- In cartoon and world films, people are always drawn by the stage. Generated pictures carry a no-people
+  suffix, and the first scene no longer needs a picture.
+- People gained `from` transitions (anticipation, overshoot, settle), builds, hair styles, outfits,
+  glasses, a cel shade side, seven more actions and better walk and run cycles.
+- A film uses 2 to 4 transitions; each scene can choose how it comes in.
+- After a scene passes the checks, a reviewer that can see images receives three stills (12, 50, 85
+  percent, before the channel end card) and one of the previous scene, and may send at most four concrete
+  findings, each a must or advice. Only a must causes a repair; every repair is reviewed again, for at
+  most two repairs per scene. All findings are in the job log. A repair that fails gives the earlier working version back. A provider that cannot read images
+  skips the review with a log line.
+- A drawing agent ends its job with `finish`. A clean save alone does not, so a repair can take several edits.
+- The checker also reports planned on-screen texts that never appear and walls that float.
+- `w.sign` keeps transparent paint see-through, and `sign.paint()` draws animated charts and screens on
+  a board inside the 3D set.
+- **Cartoon World 3D** is a third editable example style for this medium.
+
 ## Creating a video
 
 - The sidebar groups the create flows under **Buat video** (Create video). Stage 1 ships

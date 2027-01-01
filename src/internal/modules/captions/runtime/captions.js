@@ -114,12 +114,25 @@ function draw(g, cue, t, vw, vh) {
         }
       }
     });
+  // Soft dark rounded backing behind the rows so captions stay readable over bright busy scenes.
+  if (rows.length) {
+    const padX = size * 0.45;
+    const padY = size * 0.28;
+    const boxW = Math.max(0, ...rows.map((row) => row.width)) + padX * 2;
+    const boxTop = bottom - (rows.length - 1) * lineHeight - size * 0.88 - padY;
+    const boxH = bottom + size * 0.28 + padY - boxTop;
+    g.fillStyle = 'rgba(12,12,12,0.45)';
+    g.beginPath();
+    g.roundRect((vw - boxW) / 2, boxTop, boxW, boxH, size * 0.35);
+    g.fill();
+  }
   // All outlines first: a later outline must not eat into the previous glyph's fill.
   g.shadowColor = 'rgba(0,0,0,0.45)';
   g.shadowBlur = size * 0.35;
   g.shadowOffsetY = size * 0.06;
   each((text, x, y) => g.strokeText(text, x, y));
   g.shadowColor = 'transparent';
+  g.fillStyle = '#ffffff';
   each((text, x, y) => g.fillText(text, x, y));
   g.restore();
 }

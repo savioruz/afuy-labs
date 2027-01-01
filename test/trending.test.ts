@@ -36,20 +36,40 @@ test('TikTok Discover gives videos, songs ranked by use, and hashtags ranked by 
   assert.equal(songs.length, 1);
   assert.equal(songs[0].rank, 1);
   assert.equal(songs[0].raw && (songs[0].raw as { uses: number }).uses, 2);
-  assert.deepEqual(tags.map((tag) => tag.title), ['#otomotif', '#drag', '#fyp']);
+  assert.deepEqual(
+    tags.map((tag) => tag.title),
+    ['#otomotif', '#drag', '#fyp']
+  );
   assert.equal(videos[0].title, 'Drag bike 201 meter #drag #otomotif #drag');
   assert.equal(videos[0].durationS, 12);
   assert.equal(rows[0].kind, 'song');
 });
 
 test('YouTube Shorts songs keep chart order and artists', () => {
-  const rows = parseYouTubeShorts({ chart_results: [{ position: 1, title: 'Song A', artists: [{ name: 'One' }, { name: 'Two' }], views: 9000, link: 'https://www.youtube.com/watch?v=x' }] });
-  assert.deepEqual(rows.map((row) => [row.platform, row.kind, row.title, row.author, row.rank, row.plays]), [['youtube', 'song', 'Song A', 'One, Two', 1, 9000]]);
+  const rows = parseYouTubeShorts({
+    chart_results: [
+      { position: 1, title: 'Song A', artists: [{ name: 'One' }, { name: 'Two' }], views: 9000, link: 'https://www.youtube.com/watch?v=x' }
+    ]
+  });
+  assert.deepEqual(
+    rows.map((row) => [row.platform, row.kind, row.title, row.author, row.rank, row.plays]),
+    [['youtube', 'song', 'Song A', 'One, Two', 1, 9000]]
+  );
 });
 
 test('batch classification takes only known channel ids and ignores unknown items', () => {
-  const mapped = parseBatchClassification('Here you go: {"items":[{"id":1,"nicheId":3},{"id":2,"nicheId":99},{"id":3,"nicheId":null}]}', new Set([3]));
-  assert.deepEqual([...mapped.entries()], [[1, 3], [2, null], [3, null]]);
+  const mapped = parseBatchClassification(
+    'Here you go: {"items":[{"id":1,"nicheId":3},{"id":2,"nicheId":99},{"id":3,"nicheId":null}]}',
+    new Set([3])
+  );
+  assert.deepEqual(
+    [...mapped.entries()],
+    [
+      [1, 3],
+      [2, null],
+      [3, null]
+    ]
+  );
   assert.throws(() => parseBatchClassification('no json here', new Set()));
 });
 
