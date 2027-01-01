@@ -25,7 +25,14 @@ export interface ReviewInput {
   log: (line: string) => void;
 }
 
+export interface ReviewProblem {
+  /** Worth a repair; the others are advice for the job log. */
+  must: boolean;
+  text: string;
+}
+
 export interface ReviewResult {
+  /** 'problems' when at least one of them is a must. */
   status: 'ok' | 'problems' | 'skipped';
-  problems: string[];
+  problems: ReviewProblem[];
 }

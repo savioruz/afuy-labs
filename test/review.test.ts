@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { LlmClient, Message, Reply, ToolSpec } from '../src/internal/modules/llm/model.ts';
+import { runAgent } from '../src/internal/modules/authoring/agent.ts';
+import type { Problem } from '../src/internal/modules/authoring/model.ts';
+import { fileTools } from '../src/internal/modules/authoring/tools.ts';
 import { type Drawing, drawReviewed } from '../src/internal/modules/authoring/director.ts';
 import { readProjectFile, writeProjectFile } from '../src/internal/modules/authoring/repository.ts';
 import { normaliseReview } from '../src/internal/modules/review/dto.ts';
@@ -26,42 +29,43 @@ function fakeClient(handler: (system: string, messages: Message[], tools?: ToolS
   };
 }
 
-test('normaliseReview handles pass, fix caps, blank dropping and malformed payloads', () => {
-  assert.deepEqual(normaliseReview({ verdict: 'pass', problems: [{ where: 'top', what: 'ignored', fix: 'ignored' }] }), {
-    status: 'ok',
-    problems: []
-  });
+test('normaliseReview puts musts first, caps, drops blanks and refuses malformed payloads', () => {
+  assert.deepEqual(normaliseReview({ problems: [] }), { status: 'ok', problems: [] });
+  assert.deepEqual(
+    normaliseReview({ problems: [{ severity: 'should', where: 'feet', what: 'faint shadow', fix: 'darken it' }] }),
+    { status: 'ok', problems: [{ must: false, text: 'feet: faint shadow — darken it' }] },
+    'advice alone passes the scene'
+  );
 
   assert.deepEqual(
     normaliseReview({
-      verdict: 'fix',
       problems: [
-        { where: '  ', what: '', fix: '' },
-        { where: 'center', what: 'hero too small', fix: 'set height to 1.9' },
-        { where: 'bottom', what: 'hand in caption band', fix: 'raise hero y by 0.2' },
+        { severity: 'must', where: '  ', what: '', fix: '' },
+        { severity: 'should', where: 'center', what: 'hero too small', fix: 'set height to 1.9' },
+        { severity: 'must', where: 'bottom', what: 'hand in caption band', fix: 'raise hero y by 0.2' },
         { where: 'left', what: 'missing shadow', fix: 'enable shadow: true' },
         { where: 'top', what: 'text clipped', fix: 'reduce font size' },
-        { where: 'right', what: 'extra 5th item', fix: 'should be dropped' }
+        { severity: 'must', where: 'right', what: 'board is empty', fix: 'draw the chart' }
       ]
     }),
     {
       status: 'problems',
       problems: [
-        'center: hero too small — set height to 1.9',
-        'bottom: hand in caption band — raise hero y by 0.2',
-        'left: missing shadow — enable shadow: true',
-        'top: text clipped — reduce font size'
+        { must: true, text: 'bottom: hand in caption band — raise hero y by 0.2' },
+        { must: true, text: 'left: missing shadow — enable shadow: true' },
+        { must: true, text: 'top: text clipped — reduce font size' },
+        { must: true, text: 'right: board is empty — draw the chart' }
       ]
     }
   );
 
-  assert.deepEqual(normaliseReview({ verdict: 'fix', problems: [{ where: 'top', what: ' ', fix: ' ' }] }), {
+  assert.deepEqual(normaliseReview({ problems: [{ severity: 'must', where: 'top', what: ' ', fix: ' ' }] }), {
     status: 'ok',
     problems: []
   });
 
-  assert.equal(normaliseReview({ verdict: 'maybe', problems: [] }), null);
-  assert.equal(normaliseReview({ verdict: 'fix', problems: 'not-an-array' }), null);
+  assert.equal(normaliseReview({}), null);
+  assert.equal(normaliseReview({ problems: 'not-an-array' }), null);
 });
 
 test('reviewScene sends stills and previous as images and returns normalised problems', async () => {
@@ -84,8 +88,7 @@ test('reviewScene sends stills and previous as images and returns normalised pro
             id: 'c1',
             name: 'submit_review',
             input: {
-              verdict: 'fix',
-              problems: [{ where: 'center', what: 'figure too small', fix: 'move camera closer' }]
+              problems: [{ severity: 'must', where: 'center', what: 'figure too small', fix: 'move camera closer' }]
             }
           }
         ],
@@ -110,7 +113,7 @@ test('reviewScene sends stills and previous as images and returns normalised pro
 
     assert.deepEqual(result, {
       status: 'problems',
-      problems: ['center: figure too small — move camera closer']
+      problems: [{ must: true, text: 'center: figure too small — move camera closer' }]
     });
     assert.equal(seen.length, 1);
     assert.equal(seen[0].tools?.length, 1);
@@ -185,7 +188,7 @@ test('reviewScene returns skipped on no tool call, malformed reply or provider e
       fakeClient(() => ({ text: 'looks fine', calls: [], truncated: false, usage: { in: 1, out: 1 } })),
       fakeClient(() => ({
         text: '',
-        calls: [{ id: 'c1', name: 'submit_review', input: { verdict: 'bad' } }],
+        calls: [{ id: 'c1', name: 'submit_review', input: { problems: 'bad' } }],
         truncated: false,
         usage: { in: 1, out: 1 }
       })),
@@ -235,6 +238,54 @@ test('reviewScene rethrows job cancellation', async () => {
       }),
       (error: unknown) => error instanceof AppError && error.key === 'errors.llm.cancelled'
     );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a drawing agent works on until it calls finish', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'finish-'));
+  const file = 'src/scenes/s1.js';
+  const edit = (from: string, to: string) => ({ name: 'edit_file', input: { old_string: from, new_string: to } });
+  const finish = { name: 'finish', input: {} };
+  const play = async (turns: { name: string; input: Record<string, unknown> }[][], verdicts: Problem[][] = []) => {
+    writeProjectFile(dir, file, 'const laptop = 1;\nconst dust = 1;\n');
+    const heard: string[] = [];
+    let turn = 0;
+    const finished = await runAgent({
+      name: 's1',
+      client: fakeClient((_system, messages) => {
+        const last = messages.at(-1)!;
+        if (last.role === 'tool') heard.push(last.content);
+        const calls = (turns[turn++] ?? []).map((call, index) => ({ id: `${turn}-${index}`, ...call }));
+        return { text: '', calls, truncated: false, usage: { in: 1, out: 1 } };
+      }),
+      system: '',
+      task: '',
+      tools: fileTools({ projectDir: dir, file, check: async () => verdicts.shift() ?? [], onProblems: () => {} }),
+      maxTurns: 9,
+      log: () => {},
+      shouldAbort: () => false
+    });
+    return { finished, turns: turn, heard, code: readProjectFile(dir, file) };
+  };
+  try {
+    const spread = await play([[edit('laptop = 1', 'laptop = 2')], [edit('dust = 1', 'dust = 2'), finish]]);
+    assert.equal(spread.code, 'const laptop = 2;\nconst dust = 2;\n', 'a clean first edit does not end the job');
+    assert.deepEqual([spread.finished, spread.turns], [true, 2], 'finish may come with the last edit');
+
+    const early = await play([[finish], [edit('laptop = 1', 'laptop = 2'), finish]]);
+    assert.match(early.heard[0], /Nothing was saved yet/);
+    assert.equal(early.finished, true);
+
+    const fatal = [{ fatal: true, text: 'x is not defined' }];
+    const broken = await play([[edit('laptop = 1', 'laptop = x'), finish], [finish], [finish], [finish]], [fatal]);
+    assert.equal(broken.finished, false, 'a broken file is never finished');
+    assert.match(broken.heard[0], /MUST: x is not defined/);
+
+    const minor = [{ fatal: false, text: 'text is small' }];
+    const polished = await play([[edit('laptop = 1', 'laptop = 2')], [finish], [finish], [finish]], [minor]);
+    assert.deepEqual([polished.finished, polished.turns], [true, 4], 'minor problems are refused twice, then accepted');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

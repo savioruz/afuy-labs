@@ -420,10 +420,13 @@ ${FONTS}
 
 ${characterBlock(character, medium)}
 
-Call write_file once with the whole file. It is drawn at once and you get a list of problems or "Done".
+Call write_file once with the whole file. It is drawn at once and you get the list of problems. Fix them with edit_file, then call finish.
 
 ${styleBlock(style, ART_STYLE_CHARS)}`;
 }
+
+/** Problems as the agents read them, in tasks and in tool replies. */
+export const problemList = (problems: Problem[]) => problems.map(({ fatal, text }) => `- ${fatal ? 'MUST' : 'SHOULD'}: ${text}`).join('\n');
 
 export function artTask(
   plan: { look: string; medium?: Medium; scenes: { id: string; picture: string }[] },
@@ -491,8 +494,10 @@ ${overRule}
 ${illustrationNote}${characterBlock(character, medium)}
 
 WORK
-- Call write_file once with the whole file, at most 180 lines. It is drawn in the real renderer and you get a list of problems or "Done".
+- Call write_file once with the whole file, at most 180 lines. It is drawn in the real renderer and you get the list of problems.
 - Fix problems with edit_file. Fix every MUST; fix a SHOULD unless it is wrong for this scene.
+- A change that touches several places needs all of them: the set, the drawing and the old code it replaces. Send those edit_file calls together in one reply. A helper that nothing calls changes nothing.
+- Call finish when everything asked for is in the file, in the same reply as your last edit.
 
 <art_file>
 ${art}
@@ -570,7 +575,7 @@ export function sceneTask({
     parts.push(
       `The file exists already. Change only what this assignment needs, with edit_file where possible:\n<code>\n${current}\n</code>`
     );
-  if (problems.length) parts.push(`Problems found in it:\n${problems.map((problem) => `- ${problem.text}`).join('\n')}`);
+  if (problems.length) parts.push(`Problems found in it:\n${problemList(problems)}`);
   return parts.join('\n\n');
 }
 
@@ -709,8 +714,10 @@ MUSIC SHORT
 ${illustrationNote}${characterBlock(input.character, medium)}
 
 WORK
-- Call write_file once with the whole file, at most 180 lines. It is drawn in the real renderer and you get a list of problems or "Done".
+- Call write_file once with the whole file, at most 180 lines. It is drawn in the real renderer and you get the list of problems.
 - Fix problems with edit_file. Fix every MUST; fix a SHOULD unless it is wrong for this scene.
+- A change that touches several places needs all of them: the set, the drawing and the old code it replaces. Send those edit_file calls together in one reply. A helper that nothing calls changes nothing.
+- Call finish when everything asked for is in the file, in the same reply as your last edit.
 
 <art_file>
 ${art}
@@ -786,6 +793,6 @@ export function musicSceneTask({
     parts.push(
       `The file exists already. Change only what this assignment needs, with edit_file where possible:\n<code>\n${current}\n</code>`
     );
-  if (problems.length) parts.push(`Problems found in it:\n${problems.map((problem) => `- ${problem.text}`).join('\n')}`);
+  if (problems.length) parts.push(`Problems found in it:\n${problemList(problems)}`);
   return parts.join('\n\n');
 }

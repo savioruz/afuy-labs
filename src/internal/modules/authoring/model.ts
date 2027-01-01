@@ -64,7 +64,7 @@ export interface AuthorState {
 }
 
 export interface Problem {
-  /** The film cannot be rendered like this; other problems only make it worse. */
+  /** Has to be fixed: the film cannot be rendered like this, or the reviewer rejected it. Others only make it worse. */
   fatal: boolean;
   text: string;
 }

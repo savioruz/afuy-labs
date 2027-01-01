@@ -12,14 +12,15 @@ import {
   type Problem,
   type Redraw
 } from './model.ts';
+import { problemList } from './prompt.ts';
 import { readProjectFile, writeProjectFile } from './repository.ts';
 import { sourceProblems } from './validator.ts';
 
 /** What the planner may spend before it has to commit to a plan. */
 const MAX_SEARCHES = 8;
 const MAX_PAGES = 5;
-/** After this many checked versions a file with only minor problems is accepted. */
-const POLISH_ROUNDS = 3;
+/** How often finish is refused over minor problems before the file is accepted with them. */
+const POLISH_REFUSALS = 2;
 
 const string = (description: string) => ({ type: 'string', description });
 const object = (properties: object, required = Object.keys(properties)) => ({ type: 'object', properties, required });
@@ -191,22 +192,24 @@ interface FileJob {
   onProblems: (problems: Problem[]) => void;
 }
 
-/** write_file and edit_file bound to one file. Every save is checked and the verdict is the reply. */
+/**
+ * write_file, edit_file and finish bound to one file. Every save is checked and the verdict is the
+ * reply. Only the agent knows whether a clean save was its last step, so it ends the job itself.
+ */
 export function fileTools({ projectDir, file, check, onProblems }: FileJob): AgentTool[] {
-  let rounds = 0;
+  let refusals = 0;
+  let last: Problem[] | null = null;
   const save = async (code: string) => {
     let problems = sourceProblems(code);
     // Keep broken source too: the agent edits it by its own line numbers.
     writeProjectFile(projectDir, file, code);
-    if (!problems.length) {
-      problems = await check();
-      rounds += 1;
-    }
+    if (!problems.length) problems = await check();
+    last = problems;
     onProblems(problems);
-    const fatal = problems.some((problem) => problem.fatal);
-    if (!problems.length || (!fatal && rounds >= POLISH_ROUNDS)) return { content: 'Saved and checked. Done.', finished: true };
     return {
-      content: `Saved ${file}, then drawn in the renderer. Fix these, preferably with one edit_file call per place:\n${problems.map(({ fatal: hard, text }) => `- ${hard ? 'MUST' : 'SHOULD'}: ${text}`).join('\n')}`
+      content: problems.length
+        ? `Saved ${file}, then drawn in the renderer. Fix these, preferably with one edit_file call per place:\n${problemList(problems)}`
+        : `Saved ${file} and drawn in the renderer: no problems found. Make the changes that are still missing, then call finish.`
     };
   };
   return [
@@ -232,6 +235,21 @@ export function fileTools({ projectDir, file, check, onProblems }: FileJob): Age
       async run({ content }) {
         const code = String(content ?? '');
         return code.trim() ? save(code) : { content: 'content is empty; nothing was saved.' };
+      }
+    },
+    {
+      name: 'finish',
+      description: `Declare ${file} complete: everything the assignment asks for is in it and every helper you added is used. May follow the last save in the same reply.`,
+      parameters: object({}),
+      readOnly: false,
+      async run() {
+        if (!last) return { content: 'Nothing was saved yet; use edit_file or write_file first.' };
+        const fatal = last.some((problem) => problem.fatal);
+        if (fatal || (last.length && refusals < POLISH_REFUSALS)) {
+          refusals += 1;
+          return { content: `Not finished. Fix these first:\n${problemList(last)}` };
+        }
+        return { content: 'Done.', finished: true };
       }
     }
   ];

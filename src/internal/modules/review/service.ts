@@ -37,11 +37,9 @@ export async function reviewScene({ client, stills, previous, assignment, look, 
       log(t('logs.review.skipped', { id: assignment.id, reason: 'malformed reply' }));
       return { status: 'skipped', problems: [] };
     }
-    if (result.status === 'ok') log(t('logs.review.ok', { id: assignment.id }));
-    else {
-      log(t('logs.review.problems', { id: assignment.id, n: result.problems.length }));
-      for (const problem of result.problems) log(`  · ${problem}`);
-    }
+    const musts = result.problems.filter((problem) => problem.must).length;
+    log(musts ? t('logs.review.problems', { id: assignment.id, n: musts }) : t('logs.review.ok', { id: assignment.id }));
+    for (const { must, text: finding } of result.problems) log(`  · ${t(must ? 'logs.review.must' : 'logs.review.should')}: ${finding}`);
     return result;
   } catch (error) {
     if (error instanceof AppError && error.key === 'errors.llm.cancelled') throw error;

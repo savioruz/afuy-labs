@@ -301,9 +301,10 @@ planner ─▶ plan.json ─┬─▶ pictures (studio)  ─┐
 - A film uses 2 to 4 transitions; each scene can choose how it comes in.
 - After a scene passes the checks, a reviewer that can see images receives three stills (12, 50, 85
   percent, before the channel end card) and one of the previous scene, and may send at most four concrete
-  fixes. Every repair is reviewed again, for at most two repairs per scene; the findings are in the job
-  log. A repair that fails gives the earlier working version back. A provider that cannot read images
+  findings, each a must or advice. Only a must causes a repair; every repair is reviewed again, for at
+  most two repairs per scene. All findings are in the job log. A repair that fails gives the earlier working version back. A provider that cannot read images
   skips the review with a log line.
+- A drawing agent ends its job with `finish`. A clean save alone does not, so a repair can take several edits.
 - The checker also reports planned on-screen texts that never appear and walls that float.
 - `w.sign` keeps transparent paint see-through, and `sign.paint()` draws animated charts and screens on
   a board inside the 3D set.

@@ -47,7 +47,7 @@ async function shoot(input: DirectorInput, sceneId: string, times: number[], dir
     .filter(({ file }) => fs.existsSync(file));
 }
 
-/** Returns review problems to hand back to the scene agent, or an empty list when the frame passes. */
+/** Returns what the scene agent has to repair, or an empty list when the scene passes. Advice only goes to the log. */
 export async function reviewSceneStills(input: DirectorInput): Promise<string[]> {
   try {
     const { start, end } = input.window;
@@ -80,7 +80,7 @@ export async function reviewSceneStills(input: DirectorInput): Promise<string[]>
       medium: mediumOf(input.medium),
       log: input.log
     });
-    return result.status === 'problems' ? result.problems : [];
+    return result.problems.filter((problem) => problem.must).map((problem) => problem.text);
   } catch (error) {
     // A cancelled job stops here; any other failure must not fail a film that passed its checks.
     if (error instanceof Error && error.message && input.shouldAbort()) throw error;
@@ -132,7 +132,7 @@ export async function drawReviewed({ projectDir, file, id, known, log, shouldAbo
     if (!findings.length || round > REPAIRS) return;
     const working = readProjectFile(projectDir, file);
     try {
-      const repaired = await draw(`${id} fix ${round}`, [...(drawing.problems ?? []), ...findings.map((text) => ({ fatal: false, text }))]);
+      const repaired = await draw(`${id} fix ${round}`, [...(drawing.problems ?? []), ...findings.map((text) => ({ fatal: true, text }))]);
       assertDrawable(label, repaired);
       drawing = repaired;
     } catch (error) {
